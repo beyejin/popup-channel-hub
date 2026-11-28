@@ -1,6 +1,11 @@
 // 가짜 샘플 데이터입니다. 실명·연락처를 넣지 않습니다.
 // 2·3·4번은 1번이 끝나기 전에도 이 데이터로 개발합니다.
-import type { ContactSummary, ContactThread, Me } from "../types";
+import type { ContactSummary, ContactThread, DashboardConfig, Me } from "../types";
+
+/** 5번 온보딩이 끝나기 전까지 4번 화면이 쓰는 대시보드 구성 */
+export const sampleDashboardConfig: DashboardConfig = {
+  blocks: ["openQuestions", "myPromises", "decided", "deadlines"],
+};
 
 export const sampleMe: Me = {
   aliases: [
@@ -55,6 +60,13 @@ export const sampleSummary: ContactSummary = {
   myPromises: [{ text: "금요일까지 시안 최종본 전달", messageIds: ["kakao:popup-room:2"] }],
   openQuestions: [
     { text: "반입 시간: 오픈 전날 밤 10시 가능 여부", messageIds: ["slack:C000POP:1700000000.000100"] },
+  ],
+  deadlines: [
+    {
+      text: "시안 최종본 전달",
+      dueAt: "2026-11-21T23:59:00+09:00",
+      messageIds: ["kakao:popup-room:2"],
+    },
   ],
   generatedAt: "2026-11-28T00:00:00+09:00",
 };

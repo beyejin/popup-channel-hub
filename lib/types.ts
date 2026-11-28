@@ -55,8 +55,40 @@ export interface ContactSummary {
   myPromises: SummaryItem[];
   /** 아직 답하지 않은 상대의 질문 */
   openQuestions: SummaryItem[];
+  /** 대화에 나온 일정·마감 (deadlines 블록용) */
+  deadlines?: DeadlineItem[];
   generatedAt: string;
 }
+
+/** 일정·마감 항목. 날짜를 특정할 수 없으면 dueAt을 비워 둡니다 */
+export interface DeadlineItem extends SummaryItem {
+  /** ISO 8601 */
+  dueAt?: string;
+}
+
+/** 대시보드에 놓을 수 있는 블록 */
+export type BlockId =
+  | "decided" // 정한 것
+  | "myPromises" // 내 약속
+  | "openQuestions" // 미답 질문
+  | "deadlines" // 일정·마감
+  | "recentMessages"; // 채널별 최근 메시지 원문
+
+/** 온보딩 결과로 정해지는 대시보드 구성 (5번 온보딩의 출력, 4번 화면의 입력) */
+export interface DashboardConfig {
+  /** 화면에 보여 줄 순서대로 */
+  blocks: BlockId[];
+}
+
+/** 온보딩 질문 하나와 선택지. 선택지마다 추천 블록이 연결됩니다 */
+export interface OnboardingQuestion {
+  id: string;
+  text: string;
+  options: { id: string; label: string; blocks: BlockId[] }[];
+}
+
+/** 질문 ID → 고른 선택지 ID */
+export type OnboardingAnswers = Record<string, string>;
 
 /** 이 앱을 쓰는 사람(나)의 채널별 신원. 묶기와 요약에서 나와 상대를 구분할 때 씁니다 */
 export interface Me {
