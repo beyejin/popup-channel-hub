@@ -34,7 +34,7 @@ cp .env.example .env.local   # ANTHROPIC_API_KEY 입력
 npm run dev
 ```
 
-기능 분담과 데이터 흐름은 [ARCHITECTURE.md](ARCHITECTURE.md), 작업 규칙은 [CLAUDE.md](CLAUDE.md)를 봅니다.
+기능 분담과 데이터 흐름은 [ARCHITECTURE.md](ARCHITECTURE.md), 작업 규칙은 [CLAUDE.md](CLAUDE.md), 팀원별 세션 브리프는 [BRIEFS.md](BRIEFS.md)를 봅니다.
 
 ## 할 일
 
