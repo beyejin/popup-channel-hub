@@ -23,7 +23,7 @@ git switch -c <브랜치 이름>
 ## 1번 파서 + 2번 상대 묶기
 
 ```text
-popup-channel-hub 저장소에서 1번 파서와 2번 상대 묶기를 맡았습니다. CLAUDE.md와 ARCHITECTURE.md를 먼저 읽어 주세요.
+popup-channel-hub 저장소에서 1번 파서와 2번 상대 묶기를 맡았습니다. AGENTS.md와 ARCHITECTURE.md를 먼저 읽어 주세요.
 
 할 일
 1. lib/parsers/kakao.ts의 parseKakaoExport: 카톡 대화 내보내기 .txt를 Message[]로 바꿉니다. 여러 줄 메시지는 합치고, 날짜 구분선·입장/퇴장 같은 시스템 줄은 버립니다.
@@ -38,7 +38,7 @@ popup-channel-hub 저장소에서 1번 파서와 2번 상대 묶기를 맡았습
 ## 3번 맥락 요약
 
 ```text
-popup-channel-hub 저장소에서 3번 맥락 요약을 맡았습니다. CLAUDE.md와 ARCHITECTURE.md를 먼저 읽어 주세요.
+popup-channel-hub 저장소에서 3번 맥락 요약을 맡았습니다. AGENTS.md와 ARCHITECTURE.md를 먼저 읽어 주세요.
 
 할 일
 1. lib/summary/index.ts의 summarizeThread: ContactThread 하나를 Claude API(@anthropic-ai/sdk, 모델 claude-opus-5-5)로 한 번 호출해 ContactSummary를 만듭니다. 구조화 출력(output_config.format)으로 decided, myPromises, openQuestions, deadlines를 받습니다.
@@ -54,7 +54,7 @@ popup-channel-hub 저장소에서 3번 맥락 요약을 맡았습니다. CLAUDE.
 ## 4번 블록 화면
 
 ```text
-popup-channel-hub 저장소에서 4번 화면을 맡았습니다. CLAUDE.md와 ARCHITECTURE.md를 먼저 읽어 주세요. UI는 @astryxdesign/core 컴포넌트로 만듭니다.
+popup-channel-hub 저장소에서 4번 화면을 맡았습니다. AGENTS.md와 ARCHITECTURE.md를 먼저 읽어 주세요. UI는 @astryxdesign/core 컴포넌트로 만듭니다.
 
 할 일
 1. 파일 업로드 화면: 카톡 .txt와 슬랙 .json을 여러 개 올릴 수 있게 합니다. 1번이 끝나기 전에는 업로드 후 sampleThreads를 보여 줍니다.
@@ -70,7 +70,7 @@ popup-channel-hub 저장소에서 4번 화면을 맡았습니다. CLAUDE.md와 A
 ## 5번 온보딩
 
 ```text
-popup-channel-hub 저장소에서 5번 온보딩을 맡았습니다. CLAUDE.md와 ARCHITECTURE.md를 먼저 읽어 주세요. UI는 @astryxdesign/core 컴포넌트로 만듭니다.
+popup-channel-hub 저장소에서 5번 온보딩을 맡았습니다. AGENTS.md와 ARCHITECTURE.md를 먼저 읽어 주세요. UI는 @astryxdesign/core 컴포넌트로 만듭니다.
 
 할 일
 1. lib/onboarding/index.ts의 onboardingQuestions를 3~5개로 다듬습니다. 질문은 고객 인터뷰를 겸하므로 의견이 아니라 실제 행동을 묻습니다(예: "최근에 놓치거나 다시 확인한 것은?").
