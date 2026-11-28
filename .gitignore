@@ -7,3 +7,4 @@ data/private/
 next-env.d.ts
 *.tsbuildinfo
 !.env.example
+.idea/
