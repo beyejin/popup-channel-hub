@@ -6,8 +6,12 @@
 - 실제 대화 파일은 `data/private/`에만 두고 커밋하지 않습니다. 샘플 데이터에 실명·연락처를 넣지 않습니다.
 - `ANTHROPIC_API_KEY`는 `.env.local`에만 둡니다. Claude API 호출은 서버 코드(`lib/summary/`, `app/api/`)에서만 합니다.
 - 완료라고 말하기 전에 `npm run typecheck`와 `npm run build`가 통과하는지 확인합니다.
-- 기능 브랜치(`feat/1-parser` 같은 이름)에서 작업하고, main에 합치기 전에 `git pull --rebase origin main`으로 최신 상태를 받습니다.
+- 브랜치를 만들지 않고 `main`에서 바로 작업합니다. 시작 전과 푸시 전에 `git pull --rebase origin main`으로 최신 상태를 받고, 커밋한 뒤 바로 푸시합니다.
+- 여러 명이 동시에 `main`에 올리므로 맡은 기능 폴더만 바꾸고 커밋은 작게 나눕니다. 충돌이 나면 다른 사람의 변경을 지우지 말고 멈춰서 사용자에게 확인합니다.
 - 커밋 메시지: `type: 한국어 변경 내용` (예: `feat: 카톡 내보내기 파서 추가`)
+- 설계 결정(대안 중 무엇을 왜 골랐는지)은 `docs/adr/`에 남깁니다. 팀 합의 전에는 상태를 `proposed`로 둡니다.
+- 세션을 끝내기 전에 다음 사람이 바로 이어받을 수 있게 README의 할 일 체크와 남은 문제를 갱신합니다.
+- 이 파일은 항상 적용되는 짧은 규칙만 둡니다. 자세한 설명은 `ARCHITECTURE.md`·`docs/`로 연결하고, 규칙은 실제로 반복된 실수가 생겼을 때 한 줄씩 추가합니다.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

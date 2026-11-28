@@ -2,12 +2,12 @@
 
 팀원마다 아래 브리프 하나를 Claude Code 세션 첫 메시지로 붙여 넣습니다. 담당 배정은 2026-11-28에 정했습니다.
 
-| 담당 (GitHub) | 기능 | 브랜치 |
-| --- | --- | --- |
-| `yunsnng` | 1번 파서 + 2번 상대 묶기 | `feat/1-2-parser-grouping` |
-| `beyejin` | 3번 맥락 요약 | `feat/3-summary` |
-| `song6788` | 4번 블록 화면 | `feat/4-dashboard` |
-| `W0ongDang` | 5번 온보딩 | `feat/5-onboarding` |
+| 담당 (GitHub) | 기능 |
+| --- | --- |
+| `yunsnng` | 1번 파서 + 2번 상대 묶기 |
+| `beyejin` | 3번 맥락 요약 |
+| `song6788` | 4번 블록 화면 |
+| `W0ongDang` | 5번 온보딩 |
 
 공통 시작 순서:
 
@@ -15,7 +15,6 @@
 git clone https://github.com/beyejin/popup-channel-hub.git
 cd popup-channel-hub
 npm install
-git switch -c <브랜치 이름>
 ```
 
 ---
