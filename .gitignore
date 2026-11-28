@@ -3,3 +3,7 @@
 node_modules/
 .DS_Store
 data/private/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+!.env.example
