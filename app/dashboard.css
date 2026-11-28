@@ -1,0 +1,29 @@
+.dashboard { max-width: 1500px; margin: auto; padding: 28px; color: #24303a; }
+.dashboard * { box-sizing: border-box; }
+.top, .summaryHeader, .upload { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.top p, .muted { color: #687784; }
+.top a { color: #315e54; font-weight: 600; }
+.upload { justify-content: flex-start; flex-wrap: wrap; padding: 18px; margin: 24px 0; background: #edf4f1; border-radius: 12px; }
+.upload input:not([type=file]) { margin-left: 8px; padding: 8px; border: 1px solid #cbd7d2; border-radius: 6px; }
+.uploadButton, .summaryHeader button { background: #315e54; color: white; border: 0; border-radius: 7px; padding: 10px 14px; cursor: pointer; }
+.uploadButton input { display: none; }
+.upload span, small { color: #687784; font-size: 13px; }
+.columns { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(280px, 0.85fr); gap: 16px; align-items: start; }
+.panel { border: 1px solid #e0e8e4; border-radius: 12px; padding: 18px; background: white; min-width: 0; }
+.panel h2 { font-size: 18px; margin: 0 0 16px; }
+.contact, .item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 12px; border-radius: 8px; cursor: pointer; color: inherit; }
+.contact small { display: block; margin-top: 6px; }
+.contact.active, .item:hover { background: #edf4f1; }
+.messages { max-height: 70vh; overflow-y: auto; }
+.message { padding: 14px; border-bottom: 1px solid #edf0ee; scroll-margin: 20px; }
+.message div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.message p { white-space: pre-wrap; line-height: 1.5; margin-bottom: 0; overflow-wrap: anywhere; }
+.message.highlight { background: #fff4c8; border-radius: 8px; }
+.summaryHeader h2 { margin: 0; }
+.summaryHeader button:disabled { opacity: .6; }
+.block { border-top: 1px solid #edf0ee; padding-top: 12px; margin-top: 18px; }
+.block h3 { font-size: 15px; margin: 0 0 6px; }
+.item { line-height: 1.5; padding: 9px; }
+.muted { font-size: 14px; }
+@media (max-width: 900px) { .columns { grid-template-columns: 1fr; } .messages { max-height: 400px; } }
+@media (max-width: 500px) { .dashboard { padding: 16px; } .top { align-items: flex-start; flex-direction: column; } }

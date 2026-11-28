@@ -1,0 +1,4 @@
+[
+  { "user": "U001", "display_name": "상대", "text": "확인했습니다", "ts": "1795838400.000001" },
+  { "user": "U001", "subtype": "channel_join", "text": "joined", "ts": "1795838300.000001" }
+]

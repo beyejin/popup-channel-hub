@@ -1,14 +1,15 @@
-// 담당: 1번 파서 (슬랙)
 import type { Message } from "../types";
 
-/**
- * 슬랙 내보내기의 채널 하루치 .json(메시지 배열)을 Message[]로 바꿉니다.
- * - subtype이 있는 시스템 메시지(입장 등)는 버립니다.
- * - senderId에 슬랙 user ID를, senderName에 표시 이름을 넣습니다.
- * - 결과는 sentAt 오름차순입니다.
- */
+/** 슬랙 채널의 하루치 내보내기를 시간순 메시지로 변환합니다. */
 export function parseSlackExport(json: unknown, conversationId: string): Message[] {
-  void json;
-  void conversationId;
-  throw new Error("TODO(1번 파서): parseSlackExport 구현");
+  if (!Array.isArray(json)) throw new TypeError("슬랙 내보내기는 메시지 배열이어야 합니다.");
+  const messages: Message[] = [];
+  for (const entry of json) {
+    if (!entry || typeof entry !== "object" || entry.subtype != null || typeof entry.user !== "string" || typeof entry.text !== "string" || typeof entry.ts !== "string") continue;
+    const timestamp = Number(entry.ts) * 1000;
+    if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) continue;
+    const senderName = typeof entry.display_name === "string" && entry.display_name ? entry.display_name : typeof entry.username === "string" && entry.username ? entry.username : entry.user;
+    messages.push({ id: `slack:${conversationId}:${entry.ts}`, channel: "slack", conversationId, senderId: entry.user, senderName, text: entry.text, sentAt: new Date(timestamp).toISOString() });
+  }
+  return messages.sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 }

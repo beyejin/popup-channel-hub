@@ -1,14 +1,36 @@
-// 담당: 1번 파서 (카톡)
 import type { Message } from "../types";
 
-/**
- * 카톡 대화 내보내기 .txt 내용을 Message[]로 바꿉니다.
- * - 여러 줄 메시지는 한 메시지로 합칩니다.
- * - 날짜 구분선·입장/퇴장 안내 같은 시스템 줄은 버립니다.
- * - 결과는 sentAt 오름차순입니다.
- */
+/** 카카오톡 텍스트 내보내기를 시간순 메시지로 변환합니다. */
 export function parseKakaoExport(raw: string, conversationId: string): Message[] {
-  void raw;
-  void conversationId;
-  throw new Error("TODO(1번 파서): parseKakaoExport 구현");
+  const messages: Message[] = [];
+  let date = "";
+  let current: Message | undefined;
+  const lines = raw.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
+
+  for (const [index, line] of lines.entries()) {
+    const dateLine = line.match(/^-+\s*(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일.*-+$/);
+    if (dateLine) {
+      date = `${dateLine[1]}-${dateLine[2].padStart(2, "0")}-${dateLine[3].padStart(2, "0")}`;
+      current = undefined;
+      continue;
+    }
+    const mobile = line.match(/^(.+?),\s*(오전|오후)\s*(\d{1,2}):(\d{2})\s*:\s?(.*)$/);
+    const desktop = line.match(/^\[(.+?)\]\s*\[(오전|오후)\s*(\d{1,2}):(\d{2})\]\s?(.*)$/);
+    const full = line.match(/^(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일\s*(오전|오후)\s*(\d{1,2}):(\d{2}),\s*(.+?)\s*:\s?(.*)$/);
+    if (full || ((mobile || desktop) && date)) {
+      const match = mobile || desktop;
+      const senderName = full ? full[7] : match![1];
+      const period = full ? full[4] : match![2];
+      const hour = Number(full ? full[5] : match![3]) % 12 + (period === "오후" ? 12 : 0);
+      const minute = full ? full[6] : match![4];
+      const day = full ? `${full[1]}-${full[2].padStart(2, "0")}-${full[3].padStart(2, "0")}` : date;
+      current = { id: `kakao:${conversationId}:${messages.length + 1}`, channel: "kakao", conversationId, senderName, text: full ? full[8] : match![5], sentAt: `${day}T${String(hour).padStart(2, "0")}:${minute}:00+09:00` };
+      messages.push(current);
+    } else if (/^(?:.*님이 (?:들어왔습니다|나갔습니다|퇴장하셨습니다)|.*님을 초대했습니다)\.?$/.test(line)) {
+      current = undefined;
+    } else if (current && (line || index < lines.length - 1)) {
+      current.text += `\n${line}`;
+    }
+  }
+  return messages.sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 }
