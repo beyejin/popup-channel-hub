@@ -37,7 +37,7 @@ npm run dev
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
 - [작업 검증 루프](docs/작업-검증-루프.md): 작업 단위, 실패 처리와 인수인계 방법
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
-- [기존 데모 구조](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 담당 범위(예진·태웅)
+- [구조와 담당 범위](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 폴더별 담당(예진·태웅)과 기존 데모 구조
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
 ## 할 일과 남은 문제
@@ -68,10 +68,14 @@ npm run dev
 - [ ] Gmail 실제 3개월 가져오기·신규 메일 자동 동기화, 여러 답장 스레드와 Slack 앱 실제 읽기 검증
 - [ ] 도구 출력에 노출된 데스크톱 클라이언트 보안 비밀번호(`****f954`) 사용 중지 여부 콘솔에서 확인
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
-- [ ] MVP 구조 초안 팀 검토 후 채널 연결 방식, 공통 메시지 타입과 기존 담당 범위 확정
+- [x] MVP 구조와 담당 범위 정리: [ARCHITECTURE](ARCHITECTURE.md)에 MVP 폴더별 담당 표, 공통 메시지 형식은 `lib/messages`로 확정. 빈 `lib/summaries`·`lib/preferences` 삭제, 온보딩은 MVP 제외
+- [x] 공통 메시지 형식 보강: `mergeImport`(다시 가져와도 신원·대화방 하나), `connectionId`, 슬랙 DM 대화방 구성원, 숨은 참조, 첨부 이름, 원문 링크 (TC-S34~S36). 예진 확인 필요
+- [x] 상대별 답변 여부 1차 규칙(`lib/inquiries`)과 `/inbox` 답변 대기 표시·걸러 보기 (TC-S32, S37, 가짜 데이터)
+- [ ] 답변 여부 1차 규칙으로 사용자 테스트 후 문의 단위와 후속 단계(TC-S33) 정하기
+- [ ] 슬랙·Gmail 연결 구현 시 `mergeImport`와 DM `memberIdentityIds` 채우기, 받는 사람 없는 메시지의 `direction` 확인
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
 - [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
-- [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
+- [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면, 답변 여부, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
 - [ ] 1차 MVP 구현과 기능별 검증
   - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
   - [x] Google 로그인(Better Auth 1.7, ADR 0011): Supabase 서울 프로젝트에 로그인 표 생성([0001_auth.sql](lib/db/migrations/0001_auth.sql)), `/login` 버튼 연결, 로컬에서 학교 계정 로그인과 세션 저장 확인. 같은 Google 프로젝트에서 전에 허용한 `gmail.readonly`가 로그인 토큰에 섞여 와서 로그인 토큰은 저장하지 않음. DB 연결은 Supabase CA 인증서(`lib/db/supabase-ca.ts`, 2031-04 만료)로 검증
