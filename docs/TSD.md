@@ -1,6 +1,6 @@
 # 팝업 채널 허브 기술 설계 (TSD)
 
-- 상태: `proposed` · 팀 합의 전
+- 상태: `accepted` (2026-11-30 예진 검토 완료)
 - 대상 버전: 1차 MVP
 - 관련 문서: [제품 요구사항(PRD)](prd.md), [DB 설계](DATABASE.md), [테스트 케이스](TEST_CASE.md), [설계 결정(ADR)](adr/)
 
