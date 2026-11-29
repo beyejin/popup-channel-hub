@@ -15,7 +15,7 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | AI            | Claude API(`@anthropic-ai/sdk`, 모델 `claude-opus-5-5`), 구조화 출력 | 현재 데모에서 사용 중. 새 MVP 유지 여부 미정([아직 정하지 않은 것(11)](#11-아직-정하지-않은-것))    |
 | 배포          | Vercel                                                               | 현재 데모 기준                                                                                      |
 | 채널 연결     | Gmail API, Slack Web API·Events API                                  | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
-| 로그인        | Google 계정                                                          | [PRD 사용자와 권한(4)](prd.md#4-사용자와-권한)                                                      |
+| 로그인        | Google 계정                                                          | [PRD 사용자와 권한(4)](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)          |
 | 저장소        | PostgreSQL                                                           | 예진 선택, 팀 검토 전([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                               |
 | 자동 테스트   | Vitest                                                               | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md))                                        |
 | API 직접 확인 | IntelliJ HTTP Client                                                 | API 요청·응답 확인                                                                                  |
