@@ -3,7 +3,7 @@
 - 상태: `proposed` · 팀 합의 전
 - 대상 버전: 1차 MVP
 - 마지막 정리: 2026-11-29
-- 관련 문서: [기술 설계(TSD)](tsd.md), [DB 설계](database.md), [테스트 케이스](test-case.md), [설계 결정(ADR)](adr/)
+- 관련 문서: [기술 설계(TSD)](TSD.md), [DB 설계](DATABASE.md), [테스트 케이스](test-case.md), [설계 결정(ADR)](adr/)
 - 문서 형식 참고: [team-todo-codex의 PRD·TSD·TEST_CASE 구성](https://github.com/Gachon-Cocone-School/team-todo-codex/tree/main/docs), [Atlassian PRD 가이드](https://www.atlassian.com/agile/product-management/requirements)
 
 ## 1. 개요
@@ -198,7 +198,7 @@
 
 - 카톡과 인스타그램 DM의 연결 방식, 지원 계정 유형, 갱신 방식과 파일 처리.
 - 채널 연결 방식: 우리 서버가 Gmail·슬랙 API를 직접 호출할지([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)), 공식 MCP를 쓸지([연결 확인 기록](연결-확인-기록.md))
-- 데이터 저장소, 암호화 방식, 보관 기간과 AI 공급자([기술 설계 11절](tsd.md#11-아직-정하지-않은-것))
+- 데이터 저장소, 암호화 방식, 보관 기간과 AI 공급자([기술 설계 11절](TSD.md#11-아직-정하지-않은-것))
 - 동기화 실패 복구와 재시도, Gmail 가져올 기간을 바꿀 때의 적용 방식
 - 주제를 만들고 이름을 바꾸는 방식, 새 메시지가 기존 주제를 바꿔야 할 때의 처리, 여러 사람이 있는 메일의 분류 기준
 - 요약 종류를 나중에 바꾸는 방식, `전체 맥락` 요약의 정확한 범위, 답했는지 판단하기 어려운 질문의 처리
