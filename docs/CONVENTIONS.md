@@ -46,7 +46,7 @@
 - 객체 모양은 `interface`, 유니언과 조합은 `type`으로 정의한다.
 - named export만 쓴다. default export는 Next가 요구하는 파일(`page`, `layout` 등)에만 쓴다.
 - 타입만 가져올 때는 `import type`을 쓴다.
-- 다른 기능은 `@/lib/...` 절대 경로로, 같은 폴더 안은 `./` 상대 경로로 가져온다.
+- `app/`에서는 `@/lib/...` 절대 경로로 가져온다. `lib/` 안에서는 상대 경로(`../messages`)로 가져온다. Vitest에 `@/` 별칭을 설정하지 않았기 때문이다.
 - import 순서는 정하지 않는다.
 
 ## 오류 처리
