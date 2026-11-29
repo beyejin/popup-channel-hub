@@ -100,11 +100,13 @@ lib/search/             검색
 ### 4-2. 슬랙
 
 - 슬랙 앱을 사용자 토큰(OAuth)으로 설치한다. DM, 그룹 DM, 공개·비공개 채널을 읽는 범위만 요청한다.
-- 처음 연결할 때만 `conversations.history`·`conversations.replies`로 최근 60일 기록을 가져온다([PRD 슬랙 연결](prd.md#6-2-슬랙-연결)).
-- 마켓플레이스 밖 앱은 기록 읽기가 분당 1회·15개로 제한되므로, 처음 가져오기는 백그라운드 작업 큐에서 대화방 단위로 나눠 실행한다. 대화방별 진행 위치(cursor)를 저장해 끊기면 이어서 가져오고, DM → 그룹 DM → 채널, 최근 → 과거 순으로 가져온다([ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)).
-- 연결 직후부터 Events API를 켜서, 처음 가져오기와 겹치는 메시지는 원본 ID로 중복을 막는다.
-- 이후 새 메시지는 Events API로 받는다. 이벤트 요청은 `SLACK_SIGNING_SECRET`으로 검증한다.
-- API 약관 원문을 확인한 결과, 조직 밖에 배포하는 앱은 다른 조직의 메시지로 영구 사본·색인·장기 저장소를 만들 수 없다. 위 설계는 외부 배포 시 막힐 가능성이 높아 구현을 보류하고 방향을 다시 정한다([ADR 0005 약관 확인 결과](adr/0005-슬랙-데이터-입력-방식.md#약관-확인-결과-2026-11-30)).
+- **메시지를 저장하지 않는다.** API 약관은 다른 조직 데이터의 영구 사본·색인·장기 저장과 사용자 요청과 무관한 백그라운드 수집을 금지하고, 허용하는 임시 보관의 기간을 정하지 않는다([ADR 0005 약관 확인 결과](adr/0005-슬랙-데이터-입력-방식.md#약관-확인-결과-2026-11-30)). 서버에는 토큰과 워크스페이스·사용자 ID만 둔다.
+- 화면이 `POST /api/connections/slack/messages`를 부르면 `conversations.list`·`history`·`replies`로 최근 60일을 읽어 `ImportBatch`로 바꿔 응답으로만 돌려준다(`lib/connections/slack`의 `loadSlackMessages`). 이름은 `users.info`로 그때그때 묻는다.
+- DM → 그룹 DM → 채널 순으로, 한 대화방의 기록 쪽과 스레드 답글을 다 읽은 뒤 다음 대화방으로 간다.
+- 한도(`429`)에 걸리면 받은 데까지와 `resume`(남은 대화방 ID와 슬랙 커서), `Retry-After` 초를 돌려준다. 화면은 기다린 뒤 `resume`을 다시 보내 이어서 불러온다. 서버는 진행 위치를 저장하지 않는다.
+- 마켓플레이스 밖에 배포한 앱은 기록 읽기가 분당 1회·15개로 제한되어 이 방식이 매우 느리다. 팀 워크스페이스 안에서만 쓰는 내부 앱은 한도 대상이 아니므로 1차 시연은 내부 앱으로 하고, 공개 출시 전 마켓플레이스 등록을 검토한다.
+- 이벤트 요청은 `SLACK_SIGNING_SECRET`으로 검증하고 틀리면 `401`로 거절한다. 저장하지 않으므로 지금은 받았다는 응답만 한다.
+- 토큰은 예진의 암호화 저장 함수가 생기기 전까지 서버 메모리에 두고, 브라우저에는 무작위 연결 키 쿠키만 준다.
 
 ### 4-3. 카카오톡과 인스타그램 DM
 
@@ -138,24 +140,25 @@ lib/search/             검색
 
 모든 경로는 로그인한 사용자의 데이터만 다룬다. JSON 요청·응답을 쓴다.
 
-| 메서드   | 경로                                                       | 동작                                                       |
-| -------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET`    | `/api/connections`                                         | 연결 목록과 상태                                           |
-| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                              |
-| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작             |
-| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                 |
-| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 연결 저장, 처음 가져오기 시작             |
-| `POST`   | `/api/connections/slack/events`                            | 슬랙 새 메시지 이벤트 수신                                 |
-| `DELETE` | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                            |
-| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                     |
-| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                   |
-| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                        |
-| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                      |
-| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                             |
-| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만) |
-| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                  |
-| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                              |
-| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                       |
+| 메서드   | 경로                                                       | 동작                                                              |
+| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
+| `GET`    | `/api/connections`                                         | 연결 목록과 상태                                                  |
+| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                     |
+| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                    |
+| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                        |
+| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음              |
+| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume? }` |
+| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증                                       |
+| `DELETE` | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                                   |
+| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                            |
+| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                          |
+| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                               |
+| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                             |
+| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                    |
+| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)        |
+| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                         |
+| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                     |
+| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                              |
 
 ### 6-1. 입력 규칙과 오류
 

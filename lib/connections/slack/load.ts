@@ -1,0 +1,327 @@
+// 슬랙 메시지를 조회할 때만 가져와 공통 형식으로 바꾼다. 서버에 저장하지 않는다.
+// 슬랙 API 약관은 다른 조직 데이터의 영구 사본·색인·장기 저장과 사용자 요청과 무관한 백그라운드 수집을
+// 금지한다(ADR 0005 약관 확인 결과). 그래서 사용자가 화면을 열 때만 부르고, 결과는 응답으로만 넘긴다.
+import type { Conversation, Identity, ImportBatch, Message } from "../../messages";
+import { SlackApiError, SlackRateLimitError, type SlackApi } from "./api";
+import type { SlackConnection } from "./oauth";
+
+/** 처음 보여 줄 기간(PRD 슬랙 연결) */
+export const SLACK_LOOKBACK_DAYS = 60;
+const PAGE_LIMIT = "200";
+
+// 화면에 보여 줄 메시지만 남긴다. 입장·퇴장·수정·삭제 알림 같은 시스템 메시지는 뺀다.
+const SHOWN_SUBTYPES = new Set([undefined, "thread_broadcast", "file_share", "me_message"]);
+
+type RoomKind = Conversation["kind"];
+
+interface RoomInfo {
+  channel: string;
+  kind: RoomKind;
+  title?: string;
+  /** DM 상대 */
+  peerUserId?: string;
+}
+
+/** 남은 일. 이어서 가져올 때 그대로 돌려받는다. 슬랙 커서와 대화방 ID만 담는다 */
+type Task =
+  | { type: "list"; types: string; cursor?: string }
+  | { type: "history"; room: RoomInfo; cursor?: string }
+  | { type: "replies"; room: RoomInfo; threadTs: string; cursor?: string };
+
+export interface SlackResume {
+  tasks: Task[];
+  doneConversations: number;
+  totalConversations: number;
+}
+
+export interface SlackLoadResult {
+  batch: ImportBatch;
+  /** 끝까지 가져오지 못했으면 다음 요청에 넘길 값 */
+  resume?: SlackResume;
+  rateLimited?: { retryAfterSeconds: number };
+  progress: { doneConversations: number; totalConversations: number };
+}
+
+export interface LoadOptions {
+  api: SlackApi;
+  connection: Pick<SlackConnection, "teamId" | "userId">;
+  now?: number;
+  resume?: SlackResume;
+}
+
+// DM → 그룹 DM → 채널 순으로 가져온다(ADR 0005 중요한 것부터)
+const LIST_ORDER = ["im", "mpim", "public_channel,private_channel"];
+
+interface SlackMessage {
+  ts: string;
+  user?: string;
+  text?: string;
+  subtype?: string;
+  thread_ts?: string;
+  reply_count?: number;
+  files?: { name?: string }[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
+function ensureOk(response: unknown): Record<string, unknown> {
+  if (!isRecord(response)) throw new SlackApiError("invalid_response");
+  if (response.ok !== true) {
+    throw new SlackApiError(typeof response.error === "string" ? response.error : "unknown_error");
+  }
+  return response;
+}
+
+function nextCursor(response: Record<string, unknown>): string | undefined {
+  const meta = response.response_metadata;
+  const cursor = isRecord(meta) ? meta.next_cursor : undefined;
+  return typeof cursor === "string" && cursor !== "" ? cursor : undefined;
+}
+
+function asMessages(value: unknown): SlackMessage[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is SlackMessage => isRecord(item) && typeof item.ts === "string",
+  );
+}
+
+// mpdm-a--b--c-1 → a, b, c
+function groupTitle(name: string | undefined): string | undefined {
+  const match = name?.match(/^mpdm-(.+)-\d+$/);
+  return match ? match[1].split("--").join(", ") : name;
+}
+
+function toRoom(channel: Record<string, unknown>): RoomInfo | undefined {
+  if (typeof channel.id !== "string") return undefined;
+  const name = typeof channel.name === "string" ? channel.name : undefined;
+  if (channel.is_im === true) {
+    return {
+      channel: channel.id,
+      kind: "direct",
+      peerUserId: typeof channel.user === "string" ? channel.user : undefined,
+    };
+  }
+  if (channel.is_mpim === true)
+    return { channel: channel.id, kind: "group", title: groupTitle(name) };
+  return { channel: channel.id, kind: "channel", title: name ? `#${name}` : undefined };
+}
+
+class Collector {
+  readonly identities = new Map<string, Identity>();
+  readonly conversations = new Map<string, Conversation>();
+  readonly messages = new Map<string, Message>();
+  private readonly names = new Map<string, string>();
+
+  constructor(
+    private readonly api: SlackApi,
+    private readonly teamId: string,
+    private readonly meId: string,
+  ) {}
+
+  identityId(userId: string): string {
+    return `slack:${this.teamId}:user:${userId}`;
+  }
+
+  conversationId(channel: string): string {
+    return `slack:${this.teamId}:conv:${channel}`;
+  }
+
+  // 이름을 모르면 users.info로 한 번만 묻는다. 실패하면 사용자 ID를 이름으로 쓴다.
+  async addIdentity(userId: string): Promise<string> {
+    const id = this.identityId(userId);
+    if (this.identities.has(id)) return id;
+    let name = this.names.get(userId);
+    if (name === undefined) {
+      try {
+        const response = await this.api("users.info", { user: userId });
+        const user = isRecord(response) && response.ok === true ? response.user : undefined;
+        const profile = isRecord(user) && isRecord(user.profile) ? user.profile : {};
+        const candidates = [
+          profile.display_name,
+          profile.real_name,
+          isRecord(user) ? user.real_name : undefined,
+        ];
+        name = candidates.find(
+          (value): value is string => typeof value === "string" && value !== "",
+        );
+      } catch (error) {
+        if (error instanceof SlackRateLimitError) throw error;
+      }
+      name ??= userId;
+      this.names.set(userId, name);
+    }
+    this.identities.set(id, {
+      id,
+      channel: "slack",
+      connectionId: `slack:${this.teamId}`,
+      externalId: userId,
+      displayName: userId === this.meId ? "나" : name,
+    });
+    return id;
+  }
+
+  async addRoom(room: RoomInfo): Promise<string> {
+    const id = this.conversationId(room.channel);
+    if (this.conversations.has(id)) return id;
+    const conversation: Conversation = {
+      id,
+      channel: "slack",
+      connectionId: `slack:${this.teamId}`,
+      externalId: room.channel,
+      kind: room.kind,
+      title: room.title,
+    };
+    if (room.kind === "direct") {
+      const members = [await this.addIdentity(this.meId)];
+      if (room.peerUserId) members.push(await this.addIdentity(room.peerUserId));
+      conversation.memberIdentityIds = members;
+      conversation.title ??= this.identities.get(members[1] ?? "")?.displayName;
+    }
+    this.conversations.set(id, conversation);
+    return id;
+  }
+
+  async addMessage(room: RoomInfo, message: SlackMessage): Promise<void> {
+    if (!message.user || !SHOWN_SUBTYPES.has(message.subtype)) return;
+    const conversationId = await this.addRoom(room);
+    const id = `${conversationId}:${message.ts}`;
+    if (this.messages.has(id)) return;
+    const sender = await this.addIdentity(message.user);
+    const attachments = (message.files ?? [])
+      .map((file) => file.name)
+      .filter((name): name is string => typeof name === "string")
+      .map((name) => ({ name }));
+    this.messages.set(id, {
+      id,
+      channel: "slack",
+      externalId: message.ts,
+      conversationId,
+      sourceThreadId: message.thread_ts,
+      direction: message.user === this.meId ? "sent" : "received",
+      participants: [{ identityId: sender, role: "sender" }],
+      bodyText: message.text ?? "",
+      ...(attachments.length > 0 ? { attachments } : {}),
+      sourceUrl: `https://app.slack.com/client/${this.teamId}/${room.channel}`,
+      sentAt: new Date(Number(message.ts) * 1000).toISOString(),
+    });
+  }
+
+  batch(): ImportBatch {
+    return {
+      identities: [...this.identities.values()],
+      conversations: [...this.conversations.values()],
+      messages: [...this.messages.values()],
+    };
+  }
+}
+
+/**
+ * 최근 60일의 DM·그룹 DM·채널과 스레드 답글을 가져온다. 한도에 걸리면 받은 데까지 돌려주고,
+ * `resume`을 다음 요청에 넘기면 그 위치부터 이어서 가져온다. 같은 메시지는 두 번 돌려주지 않는다.
+ */
+export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoadResult> {
+  const { api, connection, now = Date.now() } = options;
+  const oldest = String(Math.floor(now / 1000) - SLACK_LOOKBACK_DAYS * 24 * 60 * 60);
+  const tasks: Task[] = options.resume
+    ? [...options.resume.tasks]
+    : LIST_ORDER.map((types) => ({ type: "list", types }));
+  let done = options.resume?.doneConversations ?? 0;
+  let total = options.resume?.totalConversations ?? 0;
+  const collector = new Collector(api, connection.teamId, connection.userId);
+
+  const result = (rateLimited?: SlackRateLimitError): SlackLoadResult => ({
+    batch: collector.batch(),
+    ...(tasks.length > 0
+      ? { resume: { tasks, doneConversations: done, totalConversations: total } }
+      : {}),
+    ...(rateLimited ? { rateLimited: { retryAfterSeconds: rateLimited.retryAfterSeconds } } : {}),
+    progress: { doneConversations: done, totalConversations: total },
+  });
+
+  while (tasks.length > 0) {
+    const task = tasks[0];
+    try {
+      // 일을 끝낸 뒤에만 큐에서 빼서, 중간에 한도에 걸리면 같은 일을 다음에 다시 한다.
+      const follow = await runTask(api, collector, task, oldest);
+      tasks.shift();
+      if (task.type === "list") {
+        if (follow.cursor) tasks.unshift({ ...task, cursor: follow.cursor });
+        tasks.push(...follow.rooms.map((room): Task => ({ type: "history", room })));
+        total += follow.rooms.length;
+        continue;
+      }
+      // 다음 쪽과 스레드 답글을 앞에 넣어 한 대화방을 끝낸 뒤 다음 대화방으로 간다.
+      tasks.unshift(...follow.next);
+      const channel = task.room.channel;
+      if (!tasks.some((next) => next.type !== "list" && next.room.channel === channel)) done += 1;
+    } catch (error) {
+      if (error instanceof SlackRateLimitError) return result(error);
+      throw error;
+    }
+  }
+  return result();
+}
+
+async function runTask(
+  api: SlackApi,
+  collector: Collector,
+  task: Task,
+  oldest: string,
+): Promise<{ rooms: RoomInfo[]; cursor?: string; next: Task[] }> {
+  if (task.type === "list") {
+    const response = ensureOk(
+      await api("conversations.list", {
+        types: task.types,
+        exclude_archived: "true",
+        limit: PAGE_LIMIT,
+        cursor: task.cursor,
+      }),
+    );
+    const channels = Array.isArray(response.channels) ? response.channels : [];
+    const rooms = channels
+      .filter(isRecord)
+      .map(toRoom)
+      .filter((room) => room !== undefined);
+    return { rooms, cursor: nextCursor(response), next: [] };
+  }
+
+  if (task.type === "history") {
+    const response = ensureOk(
+      await api("conversations.history", {
+        channel: task.room.channel,
+        oldest,
+        limit: PAGE_LIMIT,
+        cursor: task.cursor,
+      }),
+    );
+    const next: Task[] = [];
+    const cursor = nextCursor(response);
+    if (cursor) next.push({ type: "history", room: task.room, cursor });
+    for (const message of asMessages(response.messages)) {
+      if (Number(message.ts) < Number(oldest)) continue;
+      await collector.addMessage(task.room, message);
+      if ((message.reply_count ?? 0) > 0 && message.thread_ts === message.ts) {
+        next.push({ type: "replies", room: task.room, threadTs: message.ts });
+      }
+    }
+    return { rooms: [], next };
+  }
+
+  const response = ensureOk(
+    await api("conversations.replies", {
+      channel: task.room.channel,
+      ts: task.threadTs,
+      oldest,
+      limit: PAGE_LIMIT,
+      cursor: task.cursor,
+    }),
+  );
+  for (const message of asMessages(response.messages)) {
+    if (Number(message.ts) < Number(oldest)) continue;
+    await collector.addMessage(task.room, message);
+  }
+  const cursor = nextCursor(response);
+  return { rooms: [], next: cursor ? [{ ...task, cursor }] : [] };
+}
