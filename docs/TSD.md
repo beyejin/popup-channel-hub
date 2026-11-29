@@ -27,7 +27,7 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 - 설정: `.env.example`을 `.env.local`로 복사해 값을 채운다. `.env.local`은 커밋하지 않는다.
 - 개발 서버: `npm run dev`
 - 확인: `npm run typecheck`, `npm run build`. 완료라고 말하기 전에 둘 다 통과해야 한다.
-- Vitest 설치와 `npm test` 스크립트는 아직 설정하지 않았다. 설정한 뒤 자동 테스트를 실행한다. IntelliJ HTTP Client로 API 요청·응답을 확인한다.
+- 자동 테스트는 `npm test`(Vitest)로 실행한다. API 요청·응답은 각 API 폴더의 `.http` 파일을 IntelliJ HTTP Client로 실행해 확인한다. 예: `app/api/summary/summary.http`
 
 설정값:
 
