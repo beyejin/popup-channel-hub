@@ -12,6 +12,8 @@ import { parseKakaoExport } from "@/lib/parsers/kakao";
 import { parseSlackExport } from "@/lib/parsers/slack";
 import { groupByContact } from "@/lib/grouping";
 import type { BlockId, ContactSummary, ContactThread, Message } from "@/lib/types";
+import { Conversation } from "./_components/Conversation";
+import { UploadSection } from "./_components/UploadSection";
 import "./dashboard.css";
 
 const labels: Record<BlockId, string> = {
@@ -136,30 +138,11 @@ export default function Home() {
           </div>
           <a href="/onboarding">대시보드 설정</a>
         </header>
-        <section className="upload">
-          <label>
-            내 이름 또는 슬랙 ID{" "}
-            <input
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-          </label>
-          <label className="uploadButton">
-            대화 파일 올리기
-            <input
-              type="file"
-              accept=".txt,.json"
-              multiple
-              onChange={(event) => {
-                void upload(event.target.files);
-                event.target.value = "";
-              }}
-            />
-          </label>
-          <span>카카오톡 TXT · 슬랙 JSON</span>
-        </section>
+        <UploadSection
+          name={name}
+          onNameChange={setName}
+          onUpload={(files) => void upload(files)}
+        />
         {status && <p role="status">{status}</p>}
         <div className="columns">
           <aside className="panel">
@@ -180,27 +163,7 @@ export default function Home() {
           </aside>
           {thread && (
             <>
-              <section className="panel conversation">
-                <h2>{thread.contact.displayName}와의 대화</h2>
-                <div className="messages">
-                  {thread.messages.map((message) => (
-                    <article
-                      id={`message-${message.id}`}
-                      className={`message ${highlight.includes(message.id) ? "highlight" : ""}`}
-                      key={message.id}
-                    >
-                      <div>
-                        <strong>{message.senderName}</strong>
-                        <small>
-                          {message.channel === "kakao" ? "카카오톡" : "슬랙"} ·{" "}
-                          {new Date(message.sentAt).toLocaleString("ko-KR")}
-                        </small>
-                      </div>
-                      <p>{message.text}</p>
-                    </article>
-                  ))}
-                </div>
-              </section>
+              <Conversation thread={thread} highlight={highlight} />
               <section className="panel">
                 <div className="summaryHeader">
                   <h2>답장 전 요약</h2>
