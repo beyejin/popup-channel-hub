@@ -1,6 +1,0 @@
-{
-  "files.exclude": {
-    "next-env.d.ts": true,
-    "**/*.tsbuildinfo": true
-  }
-}
