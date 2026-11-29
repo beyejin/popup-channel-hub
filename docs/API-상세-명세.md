@@ -29,6 +29,8 @@
 
 ### `GET /api/contacts/{id}/messages?limit=&offset=`
 
+현재 구현은 저장된 Gmail만 조회하며 응답에 `"coverage": ["gmail"]`을 포함한다. 채널 합치기와 방 연결은 아직 반영하지 않는다.
+
 `{ "contact": { "id": "...", "displayName": "...", "identities": [Identity] }, "items": [Message], "rooms": [{ "id": "...", "title": "...", "channel": "slack" }], "limit": 20, "offset": 0, "hasMore": false }`를 반환한다. `items`는 개인 대화만 포함하고 넣은 방은 `rooms`에서 구분한다. 없는 상대는 404다. 메일의 To가 여럿이면 각 상대에서 같은 메시지 ID를 반환하고 CC만 있는 사람은 상대가 되지 않는다. TC-S05~S07, S25.
 
 ### `GET /api/rooms/{id}/messages?limit=&offset=`
