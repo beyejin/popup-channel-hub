@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import {
   AppShell,
   Avatar,
@@ -15,6 +15,7 @@ import {
   VStack,
 } from "@astryxdesign/core";
 import { useHotkeys, useMediaQuery } from "@astryxdesign/core/hooks";
+import { Divider } from "@astryxdesign/core/Divider";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
@@ -38,34 +39,18 @@ import { REPLY_STATUS_LABELS, replyStatuses } from "@/lib/inquiries";
 import type { SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
+import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
-// 저장은 UTC, 화면은 한국 시간(PRD 가정 A-12)
-// NOTE: 서버(Node)와 브라우저의 "오전/AM" 표기가 달라 하이드레이션이 깨지므로 숫자만 꺼내 조립한다.
-const koreanTimeParts = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Asia/Seoul",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-});
-
-function timeParts(sentAt: string): Record<string, string> {
-  return Object.fromEntries(
-    koreanTimeParts.formatToParts(new Date(sentAt)).map((part) => [part.type, part.value]),
+// 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
+// 하이드레이션이 끝나면 브라우저의 현재 시각으로 다시 그린다.
+const pageOpenedAt = Date.now();
+const subscribeNothing = () => () => undefined;
+function useNow(): number | null {
+  return useSyncExternalStore(
+    subscribeNothing,
+    () => pageOpenedAt,
+    () => null,
   );
-}
-
-function formatTime(sentAt: string): string {
-  const parts = timeParts(sentAt);
-  return `${parts.year}. ${parts.month}. ${parts.day}. ${parts.hour}:${parts.minute}`;
-}
-
-/** 목록용 짧은 시각. 연도를 뺀다. */
-function formatShortTime(sentAt: string): string {
-  const parts = timeParts(sentAt);
-  return `${parts.month}. ${parts.day}. ${parts.hour}:${parts.minute}`;
 }
 
 // 원문의 줄바꿈을 그대로 보여 준다.
@@ -104,6 +89,7 @@ const AWAITING_ONLY = "awaitingReply";
 const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
 
 export default function InboxPage() {
+  const now = useNow();
   const [contacts, setContacts] = useState(() => defaultContacts(store));
   const items = listConversations(store, contacts);
   const [selected, setSelected] = useState<ConversationLocation | undefined>(() => {
@@ -257,7 +243,7 @@ export default function InboxPage() {
               <ListItem
                 key={result.messageId}
                 label={result.subject ?? result.bodyText ?? "(본문 없음)"}
-                description={`${CHANNEL_LABELS[result.channel]} · ${formatShortTime(result.sentAt)}`}
+                description={`${CHANNEL_LABELS[result.channel]} · ${fullTimeLabel(result.sentAt)}`}
                 onClick={() => {
                   const location = result.locations.at(0);
                   if (location) open(location, result.messageId);
@@ -296,7 +282,7 @@ export default function InboxPage() {
               }
               endContent={
                 <VStack gap={1}>
-                  <Text type="supporting">{formatShortTime(item.lastMessageAt)}</Text>
+                  <Text type="supporting">{listTimeLabel(item.lastMessageAt, now)}</Text>
                   <ReplyBadge status={statuses.get(item.id)} />
                 </VStack>
               }
@@ -364,37 +350,43 @@ export default function InboxPage() {
           <EmptyState title="메시지가 없습니다" description="왼쪽에서 대화를 고르세요." />
         }
       >
-        {messages.map((message) => (
-          <article key={message.id} id={`message-${message.id}`}>
-            <ChatMessage
-              sender={message.isMine ? "user" : "assistant"}
-              name={message.senderLabel}
-              metadata={
-                <VStack gap={1}>
-                  <HStack gap={2}>
-                    <Text type="supporting">{formatTime(message.sentAt)}</Text>
-                    {message.id === highlightId && <Badge variant="info" label="검색한 메시지" />}
-                  </HStack>
-                  {message.ccNames.length > 0 && (
-                    <Collapsible
-                      defaultIsOpen={false}
-                      trigger={<Text type="supporting">참조된 사람 보기</Text>}
-                    >
-                      <Text type="supporting">{message.ccNames.join(", ")}</Text>
-                    </Collapsible>
-                  )}
-                </VStack>
-              }
-            >
-              <ChatMessageBubble>
-                <VStack gap={1}>
-                  {message.subject && <Text weight="semibold">{message.subject}</Text>}
-                  <MessageBody bodyText={message.bodyText} subject={message.subject} />
-                </VStack>
-              </ChatMessageBubble>
-            </ChatMessage>
-          </article>
-        ))}
+        {groupChatTimeline(messages, now).map((message) =>
+          message.type === "day" ? (
+            <Divider key={message.key} label={message.label} />
+          ) : (
+            <article key={message.id} id={`message-${message.id}`}>
+              <ChatMessage
+                sender={message.isMine ? "user" : "assistant"}
+                name={message.senderLabel}
+                metadata={
+                  <VStack gap={1}>
+                    <HStack gap={2}>
+                      {message.showTime && (
+                        <Text type="supporting">{messageTimeLabel(message.sentAt)}</Text>
+                      )}
+                      {message.id === highlightId && <Badge variant="info" label="검색한 메시지" />}
+                    </HStack>
+                    {message.ccNames.length > 0 && (
+                      <Collapsible
+                        defaultIsOpen={false}
+                        trigger={<Text type="supporting">참조된 사람 보기</Text>}
+                      >
+                        <Text type="supporting">{message.ccNames.join(", ")}</Text>
+                      </Collapsible>
+                    )}
+                  </VStack>
+                }
+              >
+                <ChatMessageBubble>
+                  <VStack gap={1}>
+                    {message.subject && <Text weight="semibold">{message.subject}</Text>}
+                    <MessageBody bodyText={message.bodyText} subject={message.subject} />
+                  </VStack>
+                </ChatMessageBubble>
+              </ChatMessage>
+            </article>
+          ),
+        )}
       </ChatMessageList>
     </LayoutContent>
   );
