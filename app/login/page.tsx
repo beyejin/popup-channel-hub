@@ -5,8 +5,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-
-// NOTE: 실제 Google 로그인은 아직 없다(ADR 0011). 버튼은 연결 화면으로만 넘어간다.
+import { authClient } from "@/lib/auth/client";
 
 // 한국어가 단어 중간에서 줄바꿈되지 않게 한다.
 const KEEP_WORDS = { wordBreak: "keep-all" } as const;
@@ -27,6 +26,11 @@ const NOTIFICATIONS = [
 ] as const;
 
 const OFFSETS = ["start", "center", "end"] as const;
+
+// Google 로그인(ADR 0011). 로그인 뒤 채널 연결 화면으로 간다.
+function signInWithGoogle() {
+  void authClient.signIn.social({ provider: "google", callbackURL: "/connections" });
+}
 
 export default function LoginPage() {
   const brand = (
@@ -74,10 +78,14 @@ export default function LoginPage() {
           </Text>
         </VStack>
         <VStack gap={3}>
-          <Button label="Google로 계속하기" variant="primary" size="lg" href="/connections" />
+          <Button
+            label="Google로 계속하기"
+            variant="primary"
+            size="lg"
+            onClick={signInWithGoogle}
+          />
           <Text type="supporting" size="sm" textWrap="pretty" style={KEEP_WORDS}>
-            로그인한 뒤 채널을 하나씩 직접 연결합니다. 읽기 권한만 요청합니다. 지금은 실제 계정과
-            연결되지 않는 데모입니다.
+            로그인한 뒤 채널을 하나씩 직접 연결합니다. 로그인에는 이름과 이메일만 요청합니다.
           </Text>
         </VStack>
       </VStack>
