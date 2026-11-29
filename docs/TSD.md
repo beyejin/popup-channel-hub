@@ -34,9 +34,11 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | 이름                                                             | 용도                                         | 상태    |
 | ---------------------------------------------------------------- | -------------------------------------------- | ------- |
 | `ANTHROPIC_API_KEY`                                              | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음 | 사용 중 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                       | Google 로그인·Gmail 연결                     | 예정    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                       | Google 로그인·Gmail 연결                     | 사용 중 |
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | 슬랙 연결·이벤트 검증                        | 예정    |
-| `TOKEN_ENCRYPTION_KEY`                                           | 채널 토큰 암호화                             | 예정    |
+| `TOKEN_ENCRYPTION_KEY`                                           | 채널 토큰 암호화 (`lib/db/tokens.ts`)        | 사용 중 |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                          | Better Auth 세션 서명과 주소                 | 사용 중 |
+| `DATABASE_URL`                                                   | Supabase PostgreSQL Session pooler 주소      | 사용 중 |
 
 ## 3. 구성
 
