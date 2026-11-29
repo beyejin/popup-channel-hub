@@ -1,0 +1,54 @@
+# 요약 API 확인 (IntelliJ HTTP Client)
+# `npm run dev`로 서버를 켠 뒤 각 요청 옆의 실행 버튼을 누릅니다.
+# NOTE: .env.local에 ANTHROPIC_API_KEY가 없으면 정상 요청도 502를 반환합니다.
+
+### 정상 요청 (키가 있으면 200, 없으면 502)
+POST http://localhost:3000/api/summary
+Content-Type: application/json
+
+{
+  "thread": {
+    "contact": {
+      "id": "c-agency",
+      "displayName": "가나다 대행사 PM",
+      "aliases": [{ "channel": "kakao", "senderName": "가나다 PM" }]
+    },
+    "messages": [
+      {
+        "id": "kakao:popup-room:1",
+        "channel": "kakao",
+        "conversationId": "popup-room",
+        "senderName": "가나다 PM",
+        "text": "가벽 3개로 확정할게요. 견적은 120만 원입니다.",
+        "sentAt": "2026-11-20T10:00:00+09:00"
+      }
+    ]
+  },
+  "me": { "aliases": [{ "channel": "kakao", "senderName": "나" }] }
+}
+
+> {%
+  client.test("200 또는 502", () => {
+    client.assert([200, 502].includes(response.status), `status=${response.status}`);
+  });
+%}
+
+### JSON이 아닌 본문은 400
+POST http://localhost:3000/api/summary
+Content-Type: application/json
+
+not-json
+
+> {%
+  client.test("400", () => client.assert(response.status === 400, `status=${response.status}`));
+%}
+
+### 필수 값이 빠진 요청은 400
+POST http://localhost:3000/api/summary
+Content-Type: application/json
+
+{ "thread": { "contact": { "id": "c-1" } } }
+
+> {%
+  client.test("400", () => client.assert(response.status === 400, `status=${response.status}`));
+%}
