@@ -3,7 +3,7 @@
 - 상태: `proposed` · 팀 합의 전
 - 대상 버전: 1차 MVP
 - 마지막 정리: 2026-11-29
-- 관련 문서: [기술 설계(TSD)](tsd.md), [테스트 케이스](test-case.md), [설계 결정(ADR)](adr/)
+- 관련 문서: [기술 설계(TSD)](tsd.md), [DB 설계](database.md), [테스트 케이스](test-case.md), [설계 결정(ADR)](adr/)
 - 문서 형식 참고: [team-todo-codex의 PRD·TSD·TEST_CASE 구성](https://github.com/Gachon-Cocone-School/team-todo-codex/tree/main/docs), [Atlassian PRD 가이드](https://www.atlassian.com/agile/product-management/requirements)
 
 ## 1. 개요

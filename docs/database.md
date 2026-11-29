@@ -1,0 +1,77 @@
+# 데이터베이스 설계 초안
+
+- 상태: `proposed` · 팀 합의 전, 구현 아님
+- 대상: 네 채널의 원문을 사람별 또는 방별로 모아 보는 MVP
+- 관련: [PRD](prd.md), [TSD](tsd.md), [DB 선택 ADR](adr/0007-데이터베이스-저장-방식.md), [테스트](test-case.md)
+
+## 1. 왜 필요한가
+
+가져온 메시지와 채널별 신원, 사용자가 연결한 같은 사람 정보를 저장해 다시 열고, 새 메시지를 합치고, 검색하기 위해서다. DB 없이 매번 원본 채널에서 조회하는 것도 가능하지만 이 작업을 반복해야 한다. DB가 채널 연결 자체를 해결하지는 않는다.
+
+**배치 제안:** 여러 사용자가 브라우저로 사용하는 MVP를 가정해 서버 PostgreSQL을 제안한다. 한 기기에서만 사용하는 데모라면 로컬 SQLite가 더 단순할 수 있다. 배포 위치와 데이터 보관 범위는 팀 결정 전이다. Beeper처럼 기기 내 저장도 대안이지만, 기기간 대화 동기화는 별도 설계가 필요하다. [Beeper 안내](https://beeper.helpjuice.com/en_US/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers)
+
+## 2. 데이터 관계
+
+```mermaid
+erDiagram
+    users ||--o{ connections : "연결"
+    users ||--o{ contacts : "상대"
+    connections ||--o{ identities : "채널별 신원"
+    contacts ||--o{ identities : "같은 사람 연결"
+    connections ||--o{ conversations : "원본 대화"
+    conversations ||--o{ messages : "포함"
+    messages ||--o{ message_participants : "발신/수신/참조"
+    identities ||--o{ message_participants : "참여"
+    contacts ||--o{ message_contacts : "사람별 표시"
+    messages ||--o{ message_contacts : "원본은 하나"
+```
+
+## 3. 테이블
+
+모든 ID는 내부 UUID이며, `created_at`, `updated_at`은 UTC 시각이다. 아래는 구현을 위한 논리 설계이며 마이그레이션은 아직 만들지 않는다. `?`는 값이 없을 수 있음을 뜻한다.
+
+| 테이블 | 필드 | 용도와 제약 |
+| --- | --- | --- |
+| `users` | `id`, `auth_subject`, `created_at` | 서비스 사용자. 인증 제공자의 `auth_subject`는 유일하다. 구체적인 인증 방식은 PRD 가정이다. |
+| `connections` | `id`, `user_id`, `channel`, `external_account_id?`, `status`, `encrypted_credentials?`, `sync_cursor?`, `last_synced_at?`, `created_at`, `updated_at` | 사용자의 채널 계정/워크스페이스 연결. `channel`: gmail, slack, kakao, instagram. 계정 ID를 확보할 수 있으면 사용자·채널·계정 기준으로 중복을 막는다. 자격 증명은 필요한 경우에만 암호화한다. 커서는 채널별 형식과 원자적 갱신 방법 결정 후 확정한다. |
+| `contacts` | `id`, `user_id`, `display_name`, `created_at`, `updated_at` | 사용자가 보는 사람. 이름이 같다는 이유만으로 자동 병합하지 않는다. |
+| `identities` | `id`, `user_id`, `connection_id`, `contact_id?`, `external_id?`, `display_name`, `created_at`, `updated_at` | 채널별 상대 신원. ID는 연결 범위에서만 의미가 있다. `contact_id`로 여러 채널 신원을 한 사람에 연결한다. 안정적인 원본 ID가 없으면 자동 병합하지 않는다. |
+| `conversations` | `id`, `user_id`, `connection_id`, `external_id?`, `kind`, `title?`, `created_at`, `updated_at` | 원본 채널의 대화 또는 방. `kind`는 `direct`, `group`, `channel`, `email_thread`. 방별 목록과 스레드 표시를 위한 원본 단위다. |
+| `messages` | `id`, `user_id`, `connection_id`, `conversation_id`, `external_id?`, `source_thread_id?`, `sender_identity_id?`, `direction`, `subject?`, `body_text?`, `source_url?`, `sent_at`, `created_at`, `updated_at` | 원문 텍스트와 출처. `direction`: `sent`, `received`, `unknown`. 제목은 이메일에만 있을 수 있다. 텍스트가 없는 파일·사진 메시지는 본문이 비어 있을 수 있다. `source_thread_id`는 원본 채널의 스레드 ID이며 연결 범위에서 해석한다. |
+| `message_participants` | `message_id`, `identity_id`, `role` | 메일 발신자·To·CC를 보존한다. `role`: `sender`, `to`, `cc`. `(message_id, identity_id, role)` 유일. 모르는 참여자는 추측하지 않는다. |
+| `message_contacts` | `message_id`, `contact_id` | 한 메일을 여러 상대에게 보여 주기 위한 연결. `(message_id, contact_id)` 유일. 그룹/채널 메시지는 개인 대화에 자동 편입하지 않는다. |
+
+### 원본 식별자와 중복
+
+- 안정적인 원본 메시지 ID가 있는 채널은 `(connection_id, 외부 메시지 ID)`를 유일하게 유지한다. 단, ID가 **방 안에서만** 유일한 채널이면 원본 방 ID도 유일 키에 포함한다. 실제 채널별 키 규칙이 정해지기 전에는 하나의 공통 DB 제약으로 확정하지 않는다.
+- 원본 ID가 없는 경우 이름·내용·시간만으로 두 메시지가 같다고 단정하지 않는다. 수집 경로별 안정적인 식별자 또는 중복 처리 방식을 정할 때까지 자동 병합을 보류한다. 특히 카톡 화면에서 읽은 데이터의 식별자는 미정이다.
+- 같은 이메일을 여러 상대에 표시할 때 `messages`는 한 행만 두고 `message_contacts`에 상대별 연결을 둔다. CC는 `message_participants`에서 보여 주되 상대별 표시 연결을 자동으로 만들지 않는다.
+- 메일 답장 묶음, 슬랙 스레드는 원본 식별자를 보존한다. 채널별 실제 ID의 유일 범위와 수정·삭제 이벤트는 연결 방식별로 확인한다.
+
+## 4. 주요 흐름
+
+1. **연결:** 사용자별 `connections`를 만들고 권한 및 수집 상태를 기록한다.
+2. **가져오기:** 원본 방과 신원, 메시지와 참여자를 저장한다. 안정적인 원본 키가 있으면 같은 메시지를 갱신한다. 메시지 저장과 커서 갱신은 같은 트랜잭션에서 처리해 일부 실패 시 재시도한다.
+3. **사람 연결:** 사용자가 같은 사람이라고 확인한 신원의 `contact_id`를 같은 상대에 연결한다. 기존 표시 연결도 한 트랜잭션으로 옮기고 중복을 제거한다. 잘못 연결한 신원의 분리 방식은 구현 전에 정한다.
+4. **표시:** 상대별은 `message_contacts`, 단체 대화는 `conversations`로 조회하고 보낸 시각 최신순, 동시각은 내부 ID로 정렬한다. 페이지 경계에도 같은 정렬 조건을 쓴다.
+5. **검색:** 처음에는 사용자 범위 안에서 상대 이름과 제목·본문을 부분 일치 검색한다. 데이터가 늘어나면 실제 검색 성능을 보고 인덱스를 추가한다.
+6. **연결 해제:** 해당 연결의 메시지, 원본 방, 신원, 참여·표시 연결과 자격 증명을 삭제한다. 다른 채널의 메시지와 상대는 보존한다. 삭제할 파생 데이터와 토큰 취소 실패 처리는 PRD A-10에 맞춰 구현 전 구체화한다.
+
+## 5. 안전과 운영
+
+- 모든 사용자 데이터 조회·수정은 인증된 사용자 ID로 제한한다. 테이블 간 참조 역시 같은 사용자 소유인지 검증해 교차 참조를 막는다. DB 제약을 어떻게 강제할지는 마이그레이션에서 정의하고 격리 테스트를 한다.
+- OAuth 토큰 등 자격 증명은 서버에서 암호화하고 키는 DB와 분리한다. 로그, 클라이언트, 저장소에 토큰과 실제 대화 원문을 남기지 않는다. DB 접근 제어, 전송·저장 암호화, 키 관리 및 백업 보관과 삭제 방식은 배포 환경을 정할 때 확정한다.
+- 연결·보관 방식은 각 채널의 API 권한 및 정책 조건을 확인한 후 적용한다. Slack 저장 가능 범위와 인스타그램 계정 유형·권한은 아직 확정되지 않았다.
+- 첨부파일의 목록, 파일 자체 저장 위치, 보관 기간, 원본 수정·삭제 반영은 미정이다. 임의로 첨부파일을 가져오거나 바이너리를 DB에 넣지 않는다.
+- 인덱스 제안: `messages(user_id, sent_at DESC, id DESC)`, `message_contacts(contact_id, message_id)`, `conversations(connection_id, external_id)` 등. 실제 쿼리와 키 범위를 확정한 뒤 실행 계획으로 검증한다.
+
+## 6. 후속 기능과 미결정
+
+주제 분류·요약은 MVP 포함 여부를 재검토 중이므로 테이블을 지금 확정하지 않는다. 포함한다면 메시지와 상대 범위별 주제, 요약 항목별 근거 메시지, 채널 연결 삭제 시 파생 데이터 삭제를 별도로 설계한다. 메시지 편집·삭제 동기화와 첨부파일 역시 범위 확정 후 명세한다.
+
+- 제품이 한 기기에서만 동작하는지, 여러 기기와 사용자를 지원하는지 및 DB 호스팅 위치
+- 카톡·인스타그램의 연결 방식과 안정적인 원본 ID, 접근 가능 계정
+- 이메일 다중 수신 및 채널별 동일인 연결·해제의 실제 UX
+- Slack 등 각 채널 데이터의 저장 조건과 보관 기간
+- 원문 암호화 수준과 검색 방식, 백업·복구·삭제, 자격 증명 키 관리
+- 주제·요약·첨부파일 처리의 MVP 포함 여부
