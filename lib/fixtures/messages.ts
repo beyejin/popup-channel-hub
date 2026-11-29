@@ -62,7 +62,8 @@ export const sampleMessageStore: MessageStore = {
         { identityId: "i-b-gmail", role: "to" },
       ],
       subject: "Re: 가벽 견적 문의",
-      bodyText: "가벽 3개로 진행하겠습니다. 작가님도 설치 일정 확인 부탁드립니다.",
+      bodyText:
+        "가벽 3개로 진행하겠습니다. 작가님도 설치 일정 확인 부탁드립니다.\n\n2026년 11월 25일 (수) 오전 10:30, 가나 스튜디오 <pm-a@example.com>님이 작성:\n> 가벽 3개 기준 견적은 120만 원입니다.\n> 단가 조정이 필요하면 이번 주 안에 알려 주세요.",
       sentAt: "2026-11-26T05:00:00Z",
     },
     {
