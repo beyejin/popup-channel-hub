@@ -38,6 +38,36 @@ describe("상대 목록", () => {
     expect(items.map((item) => item.id)).toEqual([contactOf(i.gmailB.id), contactOf(i.gmailA.id)]);
   });
 
+  it("목록 항목은 마지막 메시지 미리보기와 대화한 채널을 알려 준다", () => {
+    const data = store([
+      email({
+        id: "a1",
+        conversationId: "t-a",
+        sentAt: "2026-11-29T00:00:00Z",
+        subject: "견적 문의",
+        bodyText: "본문",
+        participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+      }),
+      slack({
+        id: "a2",
+        conversationId: "dm-a",
+        sentAt: "2026-11-30T00:00:00Z",
+        bodyText: "  색상은\n화이트로  ",
+        participants: [sender(i.slackA.id), to(i.slackMe.id)],
+      }),
+    ]);
+    const contacts = mergeContacts(
+      defaultContacts(data),
+      contactOf(i.gmailA.id),
+      contactOf(i.slackA.id),
+    );
+
+    const item = listConversations(data, contacts).at(0);
+
+    expect(item?.preview).toBe("색상은 화이트로");
+    expect(item?.channels).toEqual(["gmail", "slack"]);
+  });
+
   it("TC-S05 참조인은 상대 목록에 넣지 않고 메일의 참조인으로 보여 준다", () => {
     const data = store([
       email({

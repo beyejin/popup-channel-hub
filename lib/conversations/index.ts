@@ -15,6 +15,10 @@ export interface ConversationListItem {
   id: string;
   title: string;
   lastMessageAt: string;
+  /** 마지막 메시지 본문(없으면 제목)을 한 줄로 줄인 것 */
+  preview: string;
+  /** 이 항목에서 대화한 채널. 알파벳순 */
+  channels: SourceChannel[];
 }
 
 export interface ChatMessage {
@@ -29,7 +33,7 @@ export interface ChatMessage {
   ccNames: string[];
 }
 
-const CHANNEL_LABELS: Record<SourceChannel, string> = {
+export const CHANNEL_LABELS: Record<SourceChannel, string> = {
   gmail: "Gmail",
   slack: "슬랙",
   kakao: "카카오톡",
@@ -63,6 +67,14 @@ export function defaultContacts(store: MessageStore): Contact[] {
     }));
 }
 
+function previewOf(message: Message): string {
+  return (message.bodyText ?? message.subject ?? "").replace(/\s+/g, " ").trim();
+}
+
+function channelsOf(messages: Message[]): SourceChannel[] {
+  return [...new Set(messages.map((message) => message.channel))].sort();
+}
+
 function messagesOf(store: MessageStore, contact: Contact): Message[] {
   return personalMessages(store)
     .filter((message) => counterpartIds(message).some((id) => contact.identityIds.includes(id)))
@@ -93,7 +105,8 @@ export function listConversations(
   contacts: Contact[],
 ): ConversationListItem[] {
   const contactItems = contacts.flatMap((contact): ConversationListItem[] => {
-    const latest = messagesOf(store, contact).at(0);
+    const messages = messagesOf(store, contact);
+    const latest = messages.at(0);
     return latest
       ? [
           {
@@ -101,6 +114,8 @@ export function listConversations(
             id: contact.id,
             title: contact.displayName,
             lastMessageAt: latest.sentAt,
+            preview: previewOf(latest),
+            channels: channelsOf(messages),
           },
         ]
       : [];
@@ -108,10 +123,10 @@ export function listConversations(
   const roomItems = store.conversations
     .filter((conversation) => conversation.kind === "group" || conversation.kind === "channel")
     .flatMap((conversation): ConversationListItem[] => {
-      const latest = store.messages
+      const messages = store.messages
         .filter((message) => message.conversationId === conversation.id)
-        .sort(compareLatestFirst)
-        .at(0);
+        .sort(compareLatestFirst);
+      const latest = messages.at(0);
       return latest
         ? [
             {
@@ -119,6 +134,8 @@ export function listConversations(
               id: conversation.id,
               title: conversation.title ?? conversation.externalId,
               lastMessageAt: latest.sentAt,
+              preview: previewOf(latest),
+              channels: [conversation.channel],
             },
           ]
         : [];
