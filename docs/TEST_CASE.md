@@ -384,6 +384,16 @@
 - [ ] **행동:** 동기화를 실행한다.
 - [ ] **Expected response:** 최근 3개월을 다시 가져온다. 이미 있는 메일은 한 번만 저장된다.
 
+### TC-S41 — Gmail 사용량 한도 초과 후 다시 시도
+
+- [ ] **Endpoint:** 없음 (로직은 `lib/connections/gmail/api.ts`)
+- [ ] **Request:** 없음
+
+- [ ] **근거:** 2026-11-30 실제 학교 계정 가져오기에서 사용자당 분당 한도 초과(403 `rateLimitExceeded`) 발생
+- [ ] **준비:** 가짜 Gmail이 두 번 한도 초과를 돌려준 뒤 정상 응답한다.
+- [ ] **행동:** Gmail API를 부른다.
+- [ ] **Expected response:** 1초, 2초 기다린 뒤 정상 결과를 돌려준다.
+
 ### TC-F03 — 로그인하지 않은 요청
 
 - [ ] **Endpoint:** `GET /api/contacts` (제안)
@@ -457,3 +467,11 @@
 
 - [ ] **행동:** 크론 비밀값 없이 동기화를 부른다. 서버에 비밀값이 설정되지 않은 경우도 확인한다.
 - [ ] **Expected response:** `401`. 동기화가 실행되지 않는다.
+
+### TC-F15 — Gmail 권한 오류와 계속되는 한도 초과
+
+- [ ] **Endpoint:** 없음 (로직은 `lib/connections/gmail/api.ts`)
+- [ ] **Request:** 없음
+
+- [ ] **행동:** 한도 초과가 아닌 403과, 계속 한도 초과인 응답으로 Gmail API를 부른다.
+- [ ] **Expected response:** 권한 오류는 바로 실패한다. 한도 초과는 다섯 번 기다린 뒤 실패한다.

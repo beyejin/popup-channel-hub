@@ -93,6 +93,7 @@ lib/search/             검색
 ### 4-1. Gmail
 
 - Google 로그인(Better Auth)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
+- Gmail API의 `429` 또는 사용량 한도 사유가 있는 `403`은 최대 다섯 번 기다렸다 재시도한다. 일반 권한 오류는 즉시 실패한다(TC-S41·F15). 메일 상세 조회는 한 번에 최대 다섯 개를 호출한다.
 - 처음 연결하면 `messages.list`에 기간 검색어를 붙여 최근 3개월의 받은·보낸 메일을 가져온다.
 - 이후에는 마지막 `historyId`부터 `history.list`로 바뀐 것만 가져온다.
 - 새 메일 확인은 Vercel Cron으로 5분마다 한다([PRD Gmail 연결](prd.md#6-1-gmail-연결)). Vercel Hobby 요금제는 크론을 하루 1회로 제한하는 것으로 알려져 있어, 요금제나 다른 스케줄러(Supabase `pg_cron` 등)를 확인한다. 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.

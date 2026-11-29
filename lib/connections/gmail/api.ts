@@ -37,13 +37,44 @@ export class GmailApiError extends Error {
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
-export function createGmailApi(accessToken: string): GmailApi {
+// 사용량 한도(사용자당 분당 단위)에 걸리면 기다렸다 다시 시도한다. 1, 2, 4, 8, 16초
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
+const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
+
+async function isRateLimited(response: Response): Promise<boolean> {
+  if (response.status === 429) return true;
+  if (response.status !== 403) return false;
+  // 403은 권한 문제일 수도 있어 오류 사유만 읽는다. 메일 내용은 오류 응답에 없다.
+  const body = (await response.json().catch(() => ({}))) as {
+    error?: { errors?: { reason?: string }[] };
+  };
+  return body.error?.errors?.some((e) => RATE_LIMIT_REASONS.has(e.reason ?? "")) ?? false;
+}
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+export function createGmailApi(
+  accessToken: string,
+  options: { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {},
+): GmailApi {
+  const doFetch = options.fetch ?? fetch;
+  const sleep = options.sleep ?? wait;
+
   async function get<T>(path: string): Promise<T> {
-    const response = await fetch(`${BASE}${path}`, {
-      headers: { authorization: `Bearer ${accessToken}` },
-    });
-    if (!response.ok) throw new GmailApiError(response.status);
-    return (await response.json()) as T;
+    for (let attempt = 0; ; attempt += 1) {
+      const response = await doFetch(`${BASE}${path}`, {
+        headers: { authorization: `Bearer ${accessToken}` },
+      });
+      if (response.ok) return (await response.json()) as T;
+      const delay = RETRY_DELAYS_MS.at(attempt);
+      if (delay === undefined || !(await isRateLimited(response))) {
+        throw new GmailApiError(response.status);
+      }
+      await sleep(delay);
+    }
   }
 
   return {

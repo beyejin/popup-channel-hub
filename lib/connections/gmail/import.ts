@@ -10,7 +10,7 @@ export interface ImportStore {
 }
 
 // 한 번에 동시에 받는 메일 수. Gmail 사용량 한도를 넘지 않게 작게 둔다.
-const CONCURRENCY = 10;
+const CONCURRENCY = 5;
 
 /** 여러 메일을 나눠서 동시에 받는다. 그 사이 지워진 메일(404)은 건너뛴다 */
 export async function fetchMessages(gmail: GmailApi, ids: string[]): Promise<GmailMessage[]> {

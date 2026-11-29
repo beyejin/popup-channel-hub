@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isCronRequest } from "../lib/auth/cron";
-import { GmailApiError, type GmailApi, type GmailMessage } from "../lib/connections/gmail/api";
+import {
+  createGmailApi,
+  GmailApiError,
+  type GmailApi,
+  type GmailMessage,
+} from "../lib/connections/gmail/api";
 import { toImportBatch } from "../lib/connections/gmail/convert";
 import { disconnectGmail } from "../lib/connections/gmail/disconnect";
 import { importRecent, type ImportStore } from "../lib/connections/gmail/import";
@@ -258,5 +263,56 @@ describe("동기화 크론 호출 확인", () => {
     expect(isCronRequest(null, "s3cret")).toBe(false);
     expect(isCronRequest("Bearer wrong!", "s3cret")).toBe(false);
     expect(isCronRequest("Bearer ", "")).toBe(false);
+  });
+});
+
+describe("Gmail 사용량 한도", () => {
+  const rateLimited = () =>
+    new Response(JSON.stringify({ error: { errors: [{ reason: "rateLimitExceeded" }] } }), {
+      status: 403,
+    });
+
+  it("TC-S41 사용량 한도에 걸리면 기다렸다 다시 시도한다", async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const api = createGmailApi("token", {
+      fetch: () => {
+        calls += 1;
+        return Promise.resolve(
+          calls < 3 ? rateLimited() : new Response(JSON.stringify({ historyId: "h-9" })),
+        );
+      },
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    });
+
+    await expect(api.getHistoryId()).resolves.toBe("h-9");
+    expect(waits).toEqual([1000, 2000]);
+  });
+
+  it("TC-F15 권한 오류는 다시 시도하지 않고, 한도 초과가 계속되면 실패한다", async () => {
+    const forbidden = createGmailApi("token", {
+      fetch: () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ error: { errors: [{ reason: "forbidden" }] } }), {
+            status: 403,
+          }),
+        ),
+      sleep: () => Promise.reject(new Error("기다리면 안 됨")),
+    });
+    await expect(forbidden.getHistoryId()).rejects.toMatchObject({ status: 403 });
+
+    const waits: number[] = [];
+    const limited = createGmailApi("token", {
+      fetch: () => Promise.resolve(rateLimited()),
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    });
+    await expect(limited.getHistoryId()).rejects.toMatchObject({ status: 403 });
+    expect(waits).toHaveLength(5);
   });
 });
