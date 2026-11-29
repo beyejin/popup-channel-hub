@@ -33,6 +33,8 @@ import {
   splitContact,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
+import type { ReplyStatus } from "@/lib/inquiries";
+import { REPLY_STATUS_LABELS, replyStatuses } from "@/lib/inquiries";
 import type { SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
@@ -89,8 +91,16 @@ function MessageBody({ bodyText }: { bodyText?: string }) {
   );
 }
 
+// 답함은 표시하지 않고, 답해야 하거나 확인이 필요한 대화만 눈에 띄게 한다(PRD 가정 A-16).
+function ReplyBadge({ status }: { status?: ReplyStatus }) {
+  if (status === undefined || status === "replied") return null;
+  return <Badge variant="info" label={REPLY_STATUS_LABELS[status]} />;
+}
+
 const store = sampleMessageStore;
 const ALL_CHANNELS = "all";
+const ALL_STATUSES = "all";
+const AWAITING_ONLY = "awaitingReply";
 const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
 
 export default function InboxPage() {
@@ -103,13 +113,17 @@ export default function InboxPage() {
   const [query, setQuery] = useState("");
   const [highlightId, setHighlightId] = useState<string>();
   const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
+  const [statusFilter, setStatusFilter] = useState<string>(ALL_STATUSES);
+  const statuses = replyStatuses(store, contacts);
   // 반응형 약속: 768px 이하에서는 목록과 대화를 한 화면씩 보여 준다. 더 넓으면 나란히 둔다.
   const isNarrow = useMediaQuery("(max-width: 768px)");
   const [isListShown, setIsListShown] = useState(true);
-  const visibleItems =
-    channelFilter === ALL_CHANNELS
-      ? items
-      : items.filter((item) => item.channels.includes(channelFilter as SourceChannel));
+  const visibleItems = items
+    .filter(
+      (item) =>
+        channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
+    )
+    .filter((item) => statusFilter === ALL_STATUSES || statuses.get(item.id) === AWAITING_ONLY);
 
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
@@ -221,6 +235,21 @@ export default function InboxPage() {
           ))}
         </SegmentedControl>
       )}
+      {!parsed.ok && (
+        <SegmentedControl
+          label="답변 여부"
+          size="sm"
+          layout="fill"
+          value={statusFilter}
+          onChange={setStatusFilter}
+        >
+          <SegmentedControlItem value={ALL_STATUSES} label="전체" />
+          <SegmentedControlItem value={AWAITING_ONLY} label="답변 대기만" />
+        </SegmentedControl>
+      )}
+      {!parsed.ok && visibleItems.length === 0 && (
+        <EmptyState isCompact title="해당하는 대화 없음" description="필터를 바꿔 보세요." />
+      )}
       {parsed.ok ? (
         results.length > 0 ? (
           <List header="검색 결과" hasDividers edge="flush">
@@ -265,7 +294,12 @@ export default function InboxPage() {
                   </Text>
                 </VStack>
               }
-              endContent={<Text type="supporting">{formatShortTime(item.lastMessageAt)}</Text>}
+              endContent={
+                <VStack gap={1}>
+                  <Text type="supporting">{formatShortTime(item.lastMessageAt)}</Text>
+                  <ReplyBadge status={statuses.get(item.id)} />
+                </VStack>
+              }
               isSelected={item.kind === selected?.kind && item.id === selected.id}
               onClick={() => {
                 open({ kind: item.kind, id: item.id });

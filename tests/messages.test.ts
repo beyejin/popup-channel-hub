@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addMessages } from "../lib/messages";
+import { addMessages, mergeImport } from "../lib/messages";
+import type { Conversation, Identity } from "../lib/messages";
 import { email, store } from "./fixtures/mvp";
 
 describe("메시지 저장", () => {
@@ -31,5 +32,74 @@ describe("메시지 저장", () => {
     const result = addMessages(store([]), [gmail, otherRoom, otherChannel]);
 
     expect(result.messages).toHaveLength(3);
+  });
+});
+
+describe("가져온 결과 합치기", () => {
+  it("TC-S34 다시 가져오면서 새 내부 ID가 붙어도 신원·대화방·메시지를 하나로 합친다", () => {
+    const identity = (id: string): Identity => ({
+      id,
+      channel: "slack",
+      connectionId: "ws-1",
+      externalId: "U_A",
+      displayName: "상대 A",
+    });
+    const room = (id: string): Conversation => ({
+      id,
+      channel: "slack",
+      connectionId: "ws-1",
+      externalId: "D_A",
+      kind: "direct",
+      memberIdentityIds: [id === "dm-1" ? "i-1" : "i-2"],
+    });
+    const message = (id: string, conversationId: string, identityId: string) => ({
+      id,
+      channel: "slack" as const,
+      externalId: "1700000000.000100",
+      conversationId,
+      direction: "received" as const,
+      participants: [{ identityId, role: "sender" as const }],
+      sentAt: "2026-11-01T00:00:00Z",
+    });
+    const empty = { identities: [], conversations: [], messages: [] };
+
+    const first = mergeImport(empty, {
+      identities: [identity("i-1")],
+      conversations: [room("dm-1")],
+      messages: [message("m-1", "dm-1", "i-1")],
+    });
+    const again = mergeImport(first, {
+      identities: [identity("i-2")],
+      conversations: [room("dm-2")],
+      messages: [message("m-2", "dm-2", "i-2")],
+    });
+
+    expect(again.identities.map((item) => item.id)).toEqual(["i-1"]);
+    expect(again.conversations.map((item) => item.id)).toEqual(["dm-1"]);
+    expect(again.conversations[0]?.memberIdentityIds).toEqual(["i-1"]);
+    expect(again.messages).toHaveLength(1);
+    expect(again.messages[0]).toMatchObject({
+      id: "m-1",
+      conversationId: "dm-1",
+      participants: [{ identityId: "i-1", role: "sender" }],
+    });
+  });
+
+  it("외부 ID가 같아도 연결(워크스페이스)이 다르면 다른 신원이다", () => {
+    const base = { channel: "slack" as const, externalId: "U_A", displayName: "상대 A" };
+
+    const result = mergeImport(
+      { identities: [], conversations: [], messages: [] },
+      {
+        identities: [
+          { ...base, id: "i-1", connectionId: "ws-1" },
+          { ...base, id: "i-2", connectionId: "ws-2" },
+        ],
+        conversations: [],
+        messages: [],
+      },
+    );
+
+    expect(result.identities).toHaveLength(2);
   });
 });

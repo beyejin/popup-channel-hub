@@ -17,7 +17,7 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | 채널 연결     | Gmail API, Slack Web API·Events API                                  | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
 | 로그인        | Google 계정(Better Auth)                                             | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)             |
 | 저장소        | Supabase PostgreSQL(서울 리전)                                       | 예진 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                                           |
-| 자동 테스트   | Vitest                                                               | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md))                                        |
+| 자동 테스트   | Vitest                                                               | 설치·설정 완료, `npm test`([ADR 0008](adr/0008-테스트-도구.md))                                     |
 | API 직접 확인 | IntelliJ HTTP Client                                                 | API 요청·응답 확인                                                                                  |
 | 작업 실행     | Vercel Cron + 백그라운드 작업 큐                                     | 예진 결정. 큐 제품과 크론 요금제는 확인 필요([채널 연결](#4-채널-연결))                             |
 
@@ -68,19 +68,22 @@ lib/connections/kakao/  카카오톡 연결과 가져오기 (방식 미정)
 lib/connections/instagram/ 인스타그램 DM 연결과 가져오기 (방식 미정)
 lib/messages/           메시지 저장·조회, 원본 ID로 중복 방지
 lib/conversations/      상대 목록과 상대별 대화
+lib/quotes/             메일 인용문 나누기(화면 표시용)
+lib/inquiries/          상대별 답변 여부
 lib/topics/             (나중) 사람별 대화 안의 주제 필터
 lib/search/             검색
-lib/preferences/        온보딩과 사용자 설정
 ```
 
-- 의존 방향: `app → 기능`, `connections → messages`, `conversations → messages`, `topics·search → messages와 conversations의 공개 진입점`. 순환 의존을 만들지 않는다.
+- 의존 방향: `app → 기능`, `connections → messages`, `conversations → messages·quotes`, `inquiries·topics·search → messages와 conversations의 공개 진입점`. `quotes`는 다른 기능을 가져오지 않는다. 순환 의존을 만들지 않는다.
 - 기능 사이에는 공개 진입점(`index.ts`)만 쓴다. 다른 기능의 내부 파일을 직접 가져오지 않는다.
 - 빈 계층이나 쓰지 않는 인터페이스를 미리 만들지 않는다. 폴더는 찾기 위한 기준이며 내부 파일과 인터페이스는 필요한 만큼만 만든다.
 - 다른 기능의 데이터가 필요하면 그때 전달할 값과 호출 방법을 작게 정한다. 메시지, 상대와 주제 사이의 데이터는 기능 구현 전에 함께 맞춘다.
 
 ### 문의 처리와 후속 단계의 설계 상태
 
-PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한다. 현재 설계와 코드는 메시지·상대별 대화·검색 중심이며 문의별 처리 상태나 후속 단계 관리를 구현했다고 볼 수 없다. 문의의 구분 단위, 상태 판단 기준, 기록 방식과 자동화 여부가 정해진 뒤 데이터·API·검증을 설계한다.
+- 답변 여부는 저장하지 않고 메시지에서 계산한다. `lib/inquiries`의 `replyStatuses`가 상대마다 가장 최근 메시지의 `direction`으로 `답변 대기`·`답함`·`확인 필요`를 정한다([PRD 문의 처리와 후속 단계](prd.md#6-6-문의-처리와-후속-단계)). 상대 목록 API는 이 값을 함께 돌려준다.
+- 계산 규칙이라 새 테이블이 필요 없고, 합치기·나누기를 하면 바로 다시 계산된다. 상대가 많아져 느려지면 상대별 마지막 메시지를 저장하는 방식을 검토한다.
+- 한 상대 안의 문의 단위와 후속 단계 기록은 사용자 테스트 뒤 데이터·API·검증을 설계한다.
 
 ## 4. 채널 연결
 
@@ -110,11 +113,12 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 - 각 연결은 확보할 수 있는 원본 메시지 ID와 출처를 보존한다. 안정적 ID가 있는 메시지는 채널별 유일 범위를 확인해 중복을 막는다. ID가 없는 경우의 처리 방식은 미정이다.
 - 채널마다 공통 메시지 형식으로 바꾼 뒤 `lib/messages/`에 넘긴다. 다른 기능은 채널을 몰라도 된다. 슬랙에 없는 이메일 전용 값(제목, 참조인)은 강제하지 않는다.
+- 연결은 신원·대화방·메시지를 한 묶음으로 `mergeImport`에 넘긴다. 내부 ID는 새로 만들어도 되며, 채널·연결·원본 ID가 같으면 기존 항목으로 합친다. 신원과 대화방에는 `connectionId`를 채운다. 슬랙 사용자 ID는 워크스페이스마다 따로 정해지기 때문이다.
+- 메시지에 받는 사람이 없는 채널(슬랙 DM 등)은 `direct` 대화방의 `memberIdentityIds`에 나와 상대를 넣는다. 상대별 대화는 내가 보낸 DM의 상대를 여기서 찾는다.
+- 내 신원을 알 수 없는 메시지는 `direction: "unknown"`으로 둔다. 받은 메시지로 단정하지 않는다.
 - 연결 상태는 `연결 중`, `가져오는 중`, `완료`, `실패`로 기록하고 화면에 보여 준다.
 
-회의에서 원문 우선과 최신순을 정리했다. 카톡·인스타그램의 연결 방식은 재검토 중이므로 아래 설계는 관련 범위가 확정된 뜻이 아니다([PRD 결정 사항 및 가정](prd.md#9-결정-사항-및-가정)).
-
-카카오톡과 인스타그램 DM도 1차 범위다. 두 채널의 수집 경로·인증·지원 계정과 갱신 방식은 미정이며 각각 [ADR 0001](adr/0001-카톡-데이터-입력-방식.md), [ADR 0006](adr/0006-인스타-DM-데이터-입력-방식.md)에서 검토한다. 아래 API와 데이터 모델은 Gmail·슬랙 중심의 기존 초안이다.
+아래 API와 데이터 모델은 Gmail·슬랙 중심이다. 카톡·인스타그램은 [카카오톡과 인스타그램 DM](#4-3-카카오톡과-인스타그램-dm)의 연결 방식이 정해지면 보탠다.
 
 ## 5. 데이터 모델(개념)
 
@@ -132,25 +136,24 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 모든 경로는 로그인한 사용자의 데이터만 다룬다. JSON 요청·응답을 쓴다.
 
-| 메서드       | 경로                                                       | 동작                                                       |
-| ------------ | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| `GET`        | `/api/connections`                                         | 연결 목록과 상태                                           |
-| `GET`        | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                              |
-| `GET`        | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작             |
-| `GET`        | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                 |
-| `GET`        | `/api/connections/slack/callback`                          | 설치 결과를 받아 연결 저장, 처음 가져오기 시작             |
-| `POST`       | `/api/connections/slack/events`                            | 슬랙 새 메시지 이벤트 수신                                 |
-| `DELETE`     | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                            |
-| `GET`        | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                     |
-| `GET`        | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                   |
-| `POST`       | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                        |
-| `POST`       | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                      |
-| `POST`       | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                             |
-| `POST`       | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만) |
-| `DELETE`     | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                  |
-| `GET`        | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                              |
-| `GET`        | `/api/search?q=&limit=&offset=`                            | 검색                                                       |
-| `GET`, `PUT` | `/api/preferences`                                         | 온보딩 설정 조회·저장                                      |
+| 메서드   | 경로                                                       | 동작                                                       |
+| -------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET`    | `/api/connections`                                         | 연결 목록과 상태                                           |
+| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                              |
+| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작             |
+| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                 |
+| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 연결 저장, 처음 가져오기 시작             |
+| `POST`   | `/api/connections/slack/events`                            | 슬랙 새 메시지 이벤트 수신                                 |
+| `DELETE` | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                            |
+| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                     |
+| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                   |
+| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                        |
+| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                      |
+| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                             |
+| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만) |
+| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                  |
+| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                              |
+| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                       |
 
 ### 6-1. 입력 규칙과 오류
 
@@ -191,7 +194,7 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 | `lib/grouping/`                                         | 재설계. 이름 기준이라 메일 주소, 받는 사람, 참조인을 표현하지 못한다 |
 | `lib/summary/`, `app/api/summary/`                      | 기존 데모 요약 코드. MVP 범위에서 제외한다                           |
 | `app/page.tsx`, `app/_components/`, `app/dashboard.css` | 상대 목록, 채팅, 근거 강조 화면을 참고한다                           |
-| `lib/onboarding/`, `app/onboarding/`                    | 재설계. 분류 시점 선택은 빼고 다시 정한다                            |
+| `lib/onboarding/`, `app/onboarding/`                    | MVP에서 제외. 블록이 모두 요약 결과 기반이라 요약 제외와 함께 뺀다   |
 | `lib/types.ts`, `lib/types/`, `lib/fixtures/`           | 재설계. 공통 타입 변경 규칙을 따른다                                 |
 
 기존 데모의 화면 전용 컴포넌트와 타입 정의는 책임별로 분리했으며, 기존 타입 import 경로와 동작은 유지한다. MVP 기능 폴더로의 코드 이전과 기존 데모 삭제는 연결 방식 및 팀 검토 후 진행한다.

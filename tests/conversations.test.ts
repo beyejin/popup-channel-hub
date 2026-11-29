@@ -204,6 +204,50 @@ describe("상대별 대화", () => {
     expect(forA[0]?.ccNames).toEqual(["참조인 C"]);
   });
 
+  it("TC-S35 받는 사람이 없는 내 슬랙 DM은 대화방 구성원으로 상대 대화에 넣는다", () => {
+    const data = store(
+      [
+        slack({
+          id: "dm-sent",
+          conversationId: "dm-a",
+          direction: "sent",
+          sentAt: "2026-11-30T00:00:00Z",
+          bodyText: "확인했습니다",
+          participants: [sender(i.slackMe.id)],
+        }),
+      ],
+      [
+        {
+          ...conversation("dm-a", "direct", "slack"),
+          memberIdentityIds: [i.slackMe.id, i.slackA.id],
+        },
+      ],
+    );
+    const contacts = defaultContacts(data);
+
+    expect(contacts.map((contact) => contact.id)).toEqual([contactOf(i.slackA.id)]);
+    expect(contactMessages(data, contacts, contactOf(i.slackA.id)).map((m) => m.id)).toEqual([
+      "dm-sent",
+    ]);
+  });
+
+  it("TC-S36 받는 사람(To) 없이 숨은 참조만 있는 보낸 메일은 숨은 참조 상대의 대화에 넣는다", () => {
+    const data = store([
+      email({
+        id: "bcc1",
+        conversationId: "t-bcc",
+        direction: "sent",
+        sentAt: "2026-11-30T00:00:00Z",
+        participants: [sender(i.gmailMe.id), { identityId: i.gmailB.id, role: "bcc" }],
+      }),
+    ]);
+    const contacts = defaultContacts(data);
+
+    expect(contactMessages(data, contacts, contactOf(i.gmailB.id)).map((m) => m.id)).toEqual([
+      "bcc1",
+    ]);
+  });
+
   it("없는 상대를 조회하면 빈 대화를 돌려준다", () => {
     const data = store([]);
     expect(contactMessages(data, defaultContacts(data), "contact:없음")).toEqual([]);

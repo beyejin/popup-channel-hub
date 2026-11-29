@@ -1,5 +1,5 @@
 // 상대 목록과 상대별 대화. PRD 6-3절과 ADR 0010을 따른다.
-import type { Message, MessageStore, SourceChannel } from "../messages";
+import type { Message, MessageStore, Participant, SourceChannel } from "../messages";
 import { compareLatestFirst } from "../messages";
 import { splitQuotedText } from "../quotes";
 
@@ -46,10 +46,22 @@ function isRoomMessage(store: MessageStore, message: Message): boolean {
   return conversation?.kind === "group" || conversation?.kind === "channel";
 }
 
-// 내가 보낸 메시지는 직접 받는 사람(To), 받은 메시지는 보낸 사람이 상대다. 참조인(CC)은 넣지 않는다.
-function counterpartIds(message: Message): string[] {
-  const role = message.direction === "sent" ? "to" : "sender";
+function idsWithRole(message: Message, role: Participant["role"]): string[] {
   return message.participants.filter((p) => p.role === role).map((p) => p.identityId);
+}
+
+// 받은 메시지는 보낸 사람이 상대다. 내가 보낸 메시지는 직접 받는 사람(To)이 상대이고, 참조인(CC)은 넣지 않는다.
+// 받는 사람이 없는 DM(슬랙 등)은 대화방 구성원 중 나를 뺀 사람, To 없이 숨은 참조만 있는 메일은 숨은 참조가 상대다.
+function counterpartIds(store: MessageStore, message: Message): string[] {
+  if (message.direction !== "sent") return idsWithRole(message, "sender");
+  const to = idsWithRole(message, "to");
+  if (to.length > 0) return to;
+  const conversation = store.conversations.find((item) => item.id === message.conversationId);
+  if (conversation?.kind === "direct" && conversation.memberIdentityIds) {
+    const mine = new Set(idsWithRole(message, "sender"));
+    return conversation.memberIdentityIds.filter((id) => !mine.has(id));
+  }
+  return idsWithRole(message, "bcc");
 }
 
 function personalMessages(store: MessageStore): Message[] {
@@ -58,7 +70,9 @@ function personalMessages(store: MessageStore): Message[] {
 
 /** 합치기 전의 기본 상대 목록. 채널별 신원마다 상대 하나를 만든다. */
 export function defaultContacts(store: MessageStore): Contact[] {
-  const identityIds = new Set(personalMessages(store).flatMap(counterpartIds));
+  const identityIds = new Set(
+    personalMessages(store).flatMap((message) => counterpartIds(store, message)),
+  );
   return store.identities
     .filter((identity) => identityIds.has(identity.id))
     .map((identity) => ({
@@ -79,7 +93,9 @@ function channelsOf(messages: Message[]): SourceChannel[] {
 
 function messagesOf(store: MessageStore, contact: Contact): Message[] {
   return personalMessages(store)
-    .filter((message) => counterpartIds(message).some((id) => contact.identityIds.includes(id)))
+    .filter((message) =>
+      counterpartIds(store, message).some((id) => contact.identityIds.includes(id)),
+    )
     .sort(compareLatestFirst);
 }
 
@@ -95,7 +111,7 @@ export function messageLocations(
   message: Message,
 ): ConversationLocation[] {
   if (isRoomMessage(store, message)) return [{ kind: "room", id: message.conversationId }];
-  const ids = counterpartIds(message);
+  const ids = counterpartIds(store, message);
   return contacts
     .filter((contact) => contact.identityIds.some((id) => ids.includes(id)))
     .map((contact) => ({ kind: "contact", id: contact.id }));
