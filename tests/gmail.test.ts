@@ -279,7 +279,7 @@ describe("Gmail 사용량 한도", () => {
       fetch: () => {
         calls += 1;
         return Promise.resolve(
-          calls < 3 ? rateLimited() : new Response(JSON.stringify({ historyId: "h-9" })),
+          calls < 7 ? rateLimited() : new Response(JSON.stringify({ historyId: "h-9" })),
         );
       },
       sleep: (ms) => {
@@ -289,7 +289,7 @@ describe("Gmail 사용량 한도", () => {
     });
 
     await expect(api.getHistoryId()).resolves.toBe("h-9");
-    expect(waits).toEqual([1000, 2000]);
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 32000]);
   });
 
   it("TC-F15 권한 오류는 다시 시도하지 않고, 한도 초과가 계속되면 실패한다", async () => {
@@ -313,6 +313,6 @@ describe("Gmail 사용량 한도", () => {
       },
     });
     await expect(limited.getHistoryId()).rejects.toMatchObject({ status: 403 });
-    expect(waits).toHaveLength(5);
+    expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 64000]);
   });
 });

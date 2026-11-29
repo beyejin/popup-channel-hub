@@ -37,8 +37,8 @@ export class GmailApiError extends Error {
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
-// 사용량 한도(사용자당 분당 단위)에 걸리면 기다렸다 다시 시도한다. 1, 2, 4, 8, 16초
-const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000];
+// 사용량 한도에 걸리면 분당 한도가 회복될 시간을 두고 다시 시도한다.
+const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 32000, 64000];
 const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
 
 async function isRateLimited(response: Response): Promise<boolean> {
