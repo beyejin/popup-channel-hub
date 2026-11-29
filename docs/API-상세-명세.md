@@ -39,7 +39,7 @@
 
 ### `GET /api/search?q=&limit=&offset=`
 
-`q` 앞뒤 공백을 제거한 뒤 1~100자여야 한다. 상대 이름, 메일 제목, 메시지 본문을 영문 대소문자 구분 없이 부분 일치한다. `{ "items": [{ "message": Message, "locations": [Location] }], "limit": 20, "offset": 0, "hasMore": false }`를 반환한다. 메시지별 결과는 한 번이며 최신순이다. 슬랙은 현재 불러온 메시지에서 검색한다. TC-S12, S13, F01, F02.
+`q` 앞뒤 공백을 제거한 뒤 1~100자여야 한다. 상대 이름, 메일 제목, 메시지 본문을 영문 대소문자 구분 없이 부분 일치한다. `{ "items": [{ "messageId": "...", "channel": "gmail", "sentAt": "...", "subject": null, "bodyText": null, "locations": [Location] }], "limit": 20, "offset": 0, "hasMore": false }`를 반환한다. 메시지별 결과는 한 번이며 최신순이다. 슬랙은 현재 불러온 메시지에서 검색한다. 현재 구현은 Gmail만 검색하며 `"coverage": ["gmail"]`을 반환한다. TC-S12, S13, F01, F02.
 
 ## 상대 변경
 
