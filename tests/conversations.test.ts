@@ -3,8 +3,10 @@ import {
   contactMessages,
   defaultContacts,
   listConversations,
+  contactIdentities,
   mergeContacts,
   roomMessages,
+  splitContact,
 } from "../lib/conversations";
 import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
 
@@ -66,6 +68,22 @@ describe("상대 목록", () => {
 
     expect(item?.preview).toBe("색상은 화이트로");
     expect(item?.channels).toEqual(["gmail", "slack"]);
+  });
+
+  it("TC-S28 목록 미리보기에는 답장 메일의 인용 부분을 넣지 않는다", () => {
+    const data = store([
+      email({
+        id: "r1",
+        conversationId: "t-a",
+        direction: "sent",
+        sentAt: "2026-11-30T00:00:00Z",
+        bodyText:
+          "진행하겠습니다.\n\nOn Tue, Nov 25, 2026 at 10:30 AM A <a@example.com> wrote:\n> 견적입니다.",
+        participants: [sender(i.gmailMe.id), to(i.gmailA.id)],
+      }),
+    ]);
+
+    expect(listConversations(data, defaultContacts(data)).at(0)?.preview).toBe("진행하겠습니다.");
   });
 
   it("TC-S05 참조인은 상대 목록에 넣지 않고 메일의 참조인으로 보여 준다", () => {
@@ -245,6 +263,39 @@ describe("같은 사람 합치기", () => {
       contacts,
     );
     expect(mergeContacts(contacts, contactOf(i.gmailA.id), "contact:없음")).toEqual(contacts);
+  });
+
+  const merged = () =>
+    mergeContacts(defaultContacts(data), contactOf(i.gmailA.id), contactOf(i.slackA.id));
+
+  it("합친 상대의 채널별 신원을 이름과 채널로 알려 준다", () => {
+    expect(contactIdentities(data, merged(), contactOf(i.gmailA.id))).toEqual([
+      { identityId: i.gmailA.id, label: "가나 스튜디오 (Gmail)" },
+      { identityId: i.slackA.id, label: "상대 A (슬랙)" },
+    ]);
+    expect(contactIdentities(data, merged(), "contact:없음")).toEqual([]);
+  });
+
+  it("TC-S29 합치기를 되돌리면 두 상대로 나뉘고 각자 자기 채널 메시지만 보인다", () => {
+    const contacts = splitContact(data, merged(), contactOf(i.gmailA.id), i.slackA.id);
+
+    expect(listConversations(data, contacts).map((item) => [item.id, item.title])).toEqual([
+      [contactOf(i.slackA.id), "상대 A"],
+      [contactOf(i.gmailA.id), "가나 스튜디오"],
+    ]);
+    expect(contactMessages(data, contacts, contactOf(i.gmailA.id)).map((m) => m.id)).toEqual([
+      "mail",
+    ]);
+    expect(contactMessages(data, contacts, contactOf(i.slackA.id)).map((m) => m.id)).toEqual([
+      "dm",
+    ]);
+  });
+
+  it("TC-F12 신원이 하나뿐이거나 없는 상대·신원이면 그대로 둔다", () => {
+    const single = defaultContacts(data);
+    expect(splitContact(data, single, contactOf(i.gmailA.id), i.gmailA.id)).toEqual(single);
+    expect(splitContact(data, merged(), "contact:없음", i.slackA.id)).toEqual(merged());
+    expect(splitContact(data, merged(), contactOf(i.gmailA.id), i.gmailB.id)).toEqual(merged());
   });
 });
 

@@ -1,6 +1,7 @@
 // 상대 목록과 상대별 대화. PRD 6-3절과 ADR 0010을 따른다.
 import type { Message, MessageStore, SourceChannel } from "../messages";
 import { compareLatestFirst } from "../messages";
+import { splitQuotedText } from "../quotes";
 
 /** 사용자가 보는 사람. 여러 채널의 신원을 사용자가 직접 합칠 수 있다. */
 export interface Contact {
@@ -68,7 +69,8 @@ export function defaultContacts(store: MessageStore): Contact[] {
 }
 
 function previewOf(message: Message): string {
-  return (message.bodyText ?? message.subject ?? "").replace(/\s+/g, " ").trim();
+  const body = message.bodyText === undefined ? undefined : splitQuotedText(message.bodyText).body;
+  return (body ?? message.subject ?? "").replace(/\s+/g, " ").trim();
 }
 
 function channelsOf(messages: Message[]): SourceChannel[] {
@@ -201,4 +203,47 @@ export function mergeContacts(contacts: Contact[], targetId: string, sourceId: s
         ? { ...target, identityIds: [...target.identityIds, ...source.identityIds] }
         : contact,
     );
+}
+
+/** 상대에 묶인 채널별 신원. 화면에서 되돌릴 신원을 고를 때 쓴다. 없는 상대면 빈 배열이다. */
+export function contactIdentities(
+  store: MessageStore,
+  contacts: Contact[],
+  contactId: string,
+): { identityId: string; label: string }[] {
+  const contact = contacts.find((item) => item.id === contactId);
+  if (!contact) return [];
+  return contact.identityIds.flatMap((identityId) => {
+    const identity = store.identities.find((item) => item.id === identityId);
+    return identity
+      ? [{ identityId, label: `${identity.displayName} (${CHANNEL_LABELS[identity.channel]})` }]
+      : [];
+  });
+}
+
+/** 합친 상대에서 신원 하나를 떼어 원래 이름의 상대로 되돌린다. 남은 상대의 ID와 이름은 유지한다. */
+export function splitContact(
+  store: MessageStore,
+  contacts: Contact[],
+  contactId: string,
+  identityId: string,
+): Contact[] {
+  const contact = contacts.find((item) => item.id === contactId);
+  const splitId = `contact:${identityId}`;
+  if (
+    !contact ||
+    contact.identityIds.length < 2 ||
+    !contact.identityIds.includes(identityId) ||
+    contacts.some((item) => item.id === splitId)
+  ) {
+    return contacts;
+  }
+  return contacts.flatMap((item) =>
+    item === contact
+      ? [
+          { ...item, identityIds: item.identityIds.filter((id) => id !== identityId) },
+          { id: splitId, displayName: identityName(store, identityId), identityIds: [identityId] },
+        ]
+      : [item],
+  );
 }
