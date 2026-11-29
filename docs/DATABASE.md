@@ -8,7 +8,7 @@
 
 가져온 메시지와 채널별 신원, 사용자가 연결한 같은 사람 정보를 저장해 다시 열고, 새 메시지를 합치고, 검색하기 위해서다. DB 없이 매번 원본 채널에서 조회하는 것도 가능하지만 이 작업을 반복해야 한다. DB가 채널 연결 자체를 해결하지는 않는다.
 
-**저장소:** 웹 MVP의 DB로 PostgreSQL을 예진이 선택했다. 호스팅 위치와 데이터 보관 범위는 팀 결정 전이며, DB 구축은 아직 하지 않았다. Beeper처럼 기기 내 저장도 대안이지만, 기기간 대화 동기화는 별도 설계가 필요하다. [Beeper 안내](https://beeper.helpjuice.com/en_US/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers)
+**저장소:** 웹 MVP의 DB는 Supabase PostgreSQL(서울 리전)이다([ADR 0007](adr/0007-데이터베이스-저장-방식.md)). Supabase는 DB 호스팅으로만 쓰고 로그인은 Better Auth로 한다([ADR 0011](adr/0011-Google-계정-로그인.md)). DB 구축은 아직 하지 않았다. Beeper처럼 기기 내 저장도 대안이지만, 기기간 대화 동기화는 별도 설계가 필요하다. [Beeper 안내](https://beeper.helpjuice.com/en_US/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers)
 
 ## 2. 데이터 관계
 

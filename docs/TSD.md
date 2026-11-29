@@ -15,7 +15,7 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | AI            | Claude API(`@anthropic-ai/sdk`, 모델 `claude-opus-5-5`), 구조화 출력 | 현재 데모에서 사용 중. 새 MVP 유지 여부 미정([아직 정하지 않은 것](#11-아직-정하지-않은-것))        |
 | 배포          | Vercel                                                               | 현재 데모 기준                                                                                      |
 | 채널 연결     | Gmail API, Slack Web API·Events API                                  | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
-| 로그인        | Google 계정(Auth.js)                                                 | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)             |
+| 로그인        | Google 계정(Better Auth)                                             | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)             |
 | 저장소        | Supabase PostgreSQL(서울 리전)                                       | 예진 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                                           |
 | 자동 테스트   | Vitest                                                               | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md))                                        |
 | API 직접 확인 | IntelliJ HTTP Client                                                 | API 요청·응답 확인                                                                                  |
@@ -86,7 +86,7 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 ### 4-1. Gmail
 
-- Google 로그인(Auth.js)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
+- Google 로그인(Better Auth)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
 - 처음 연결하면 `messages.list`에 기간 검색어를 붙여 최근 3개월의 받은·보낸 메일을 가져온다.
 - 이후에는 마지막 `historyId`부터 `history.list`로 바뀐 것만 가져온다.
 - 새 메일 확인은 Vercel Cron으로 5분마다 한다([PRD Gmail 연결](prd.md#6-1-gmail-연결)). Vercel Hobby 요금제는 크론을 하루 1회로 제한하는 것으로 알려져 있어, 요금제나 다른 스케줄러(Supabase `pg_cron` 등)를 확인한다. 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.
@@ -118,7 +118,7 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 ## 5. 데이터 모델(개념)
 
-아래는 개념이며 TypeScript 타입을 확정한 것이 아니다. 현재 `lib/types.ts`는 기존 데모용이며, 새 타입은 공통 타입 변경 규칙([ARCHITECTURE](../ARCHITECTURE.md))에 따라 별도 커밋으로 추가한다. [DB 설계 초안](DATABASE.md)에 원문 저장과 사람 연결 테이블을 정리한다. PostgreSQL은 예진이 선택했으며 호스팅과 운영은 팀 검토 전이다.
+아래는 개념이며 TypeScript 타입을 확정한 것이 아니다. 현재 `lib/types.ts`는 기존 데모용이며, 새 타입은 공통 타입 변경 규칙([ARCHITECTURE](../ARCHITECTURE.md))에 따라 별도 커밋으로 추가한다. [DB 설계 초안](DATABASE.md)에 원문 저장과 사람 연결 테이블을 정리한다. DB는 Supabase PostgreSQL(서울 리전)이다([ADR 0007](adr/0007-데이터베이스-저장-방식.md)).
 
 | 개념   | 주요 값                                                                                                                                   |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -202,4 +202,4 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 - 채널 연결을 우리 서버가 직접 하는지([채널 연결](#4-채널-연결), [ADR 0004](adr/0004-Gmail-데이터-입력-방식.md)·[0005](adr/0005-슬랙-데이터-입력-방식.md)), 공식 MCP로 하는지([연결 확인 기록](연결-확인-기록.md))
 - AI 공급자. 현재 데모는 Claude API를 쓰며, 새 MVP에서 유지할지는 확정하지 않았다([ADR 0002](adr/0002-사용자-AI와-MCP-기반-구조.md) 재검토와 함께 정한다)
 - 백그라운드 작업 큐 제품(DB 작업 테이블 + 크론, 외부 큐 서비스 등)과 재시도 정책
-- Auth.js가 Next.js 16에서 동작하는지(설치 전 확인)
+- Better Auth가 Next.js 16에서 동작하는지(설치 전 확인)

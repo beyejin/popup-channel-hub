@@ -55,7 +55,7 @@ npm run dev
 - [x] DB와 저장 방식 설계 초안 작성
 - [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
-- [ ] 구현 전 확인: 슬랙 API 약관의 저장 조항, Vercel 크론 요금제(5분 확인), Auth.js의 Next.js 16 동작, 백그라운드 작업 큐 제품, Supabase 서울 리전·무료 일시 중지 조건
+- [ ] 구현 전 확인: 슬랙 API 약관의 저장 조항, Vercel 크론 요금제(5분 확인), Better Auth의 Next.js 16 동작, 백그라운드 작업 큐 제품, Supabase 서울 리전·무료 일시 중지 조건
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
