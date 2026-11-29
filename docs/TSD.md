@@ -114,32 +114,34 @@ lib/preferences/        온보딩과 사용자 설정
 
 아래는 개념이며 TypeScript 타입을 확정한 것이 아니다. 현재 `lib/types.ts`는 기존 데모용이며, 새 타입은 공통 타입 변경 규칙([ARCHITECTURE](../ARCHITECTURE.md))에 따라 별도 커밋으로 추가한다. [DB 설계 초안](DATABASE.md)에 원문 저장과 사람 연결 테이블을 정리한다. PostgreSQL은 예진이 선택했으며 호스팅과 운영은 팀 검토 전이다.
 
-| 개념   | 주요 값                                                                                                       |
-| ------ | ------------------------------------------------------------------------------------------------------------- |
-| 사용자 | 사용자 ID, Google 계정, 설정                                                                                  |
-| 연결   | 사용자 ID, 채널, 계정·워크스페이스, 암호화한 토큰, 상태, 마지막 동기화 위치                                   |
-| 메시지 | 사용자 ID, 채널, 원본 ID, 스레드 ID, 보낸 사람, 받는 사람, 참조인, 제목(메일), 본문, 보낸 시각, 내가 보냈는지 |
-| 상대   | 사용자 ID, 표시 이름, 채널별 신원(메일 주소, 슬랙 사용자 ID), 수동 연결 여부                                  |
-| 대화방 | 슬랙 그룹 DM·채널([PRD 상대별 대화](prd.md#6-3-상대별-대화))                                                  |
+| 개념   | 주요 값                                                                                                                                   |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 사용자 | 사용자 ID, Google 계정, 설정                                                                                                              |
+| 연결   | 사용자 ID, 채널, 계정·워크스페이스, 암호화한 토큰, 상태, 마지막 동기화 위치                                                               |
+| 메시지 | 사용자 ID, 채널, 원본 ID, 스레드 ID, 보낸 사람, 받는 사람, 참조인, 제목(메일), 본문, 보낸 시각, 내가 보냈는지                             |
+| 상대   | 사용자 ID, 표시 이름, 채널별 신원(메일 주소, 슬랙 사용자 ID), 수동 연결 여부                                                              |
+| 대화방 | 슬랙 그룹 DM·채널, 사용자가 넣은 상대(선택)([PRD 상대별 대화](prd.md#6-3-상대별-대화), [ADR 0010](adr/0010-상대-묶기와-동일인-합치기.md)) |
 
 ## 6. API 설계(초안)
 
 모든 경로는 로그인한 사용자의 데이터만 다룬다. JSON 요청·응답을 쓴다.
 
-| 메서드       | 경로                              | 동작                                           |
-| ------------ | --------------------------------- | ---------------------------------------------- |
-| `GET`        | `/api/connections`                | 연결 목록과 상태                               |
-| `GET`        | `/api/connections/gmail/start`    | Gmail 권한 동의 화면으로 이동                  |
-| `GET`        | `/api/connections/gmail/callback` | 동의 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `GET`        | `/api/connections/slack/start`    | 슬랙 앱 설치 화면으로 이동                     |
-| `GET`        | `/api/connections/slack/callback` | 설치 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `POST`       | `/api/connections/slack/events`   | 슬랙 새 메시지 이벤트 수신                     |
-| `DELETE`     | `/api/connections/{channel}`      | 연결 해제와 그 채널 데이터 삭제                |
-| `GET`        | `/api/contacts`                   | 상대 목록(마지막 메시지 시각 내림차순)         |
-| `POST`       | `/api/contacts/{id}/merge`        | 다른 상대를 같은 사람으로 수동 연결            |
-| `GET`        | `/api/contacts/{id}/messages`     | 상대의 대화, 보낸 시각 최신순                  |
-| `GET`        | `/api/search?q=&limit=&offset=`   | 검색                                           |
-| `GET`, `PUT` | `/api/preferences`                | 온보딩 설정 조회·저장                          |
+| 메서드       | 경로                                  | 동작                                           |
+| ------------ | ------------------------------------- | ---------------------------------------------- |
+| `GET`        | `/api/connections`                    | 연결 목록과 상태                               |
+| `GET`        | `/api/connections/gmail/start`        | Gmail 권한 동의 화면으로 이동                  |
+| `GET`        | `/api/connections/gmail/callback`     | 동의 결과를 받아 연결 저장, 처음 가져오기 시작 |
+| `GET`        | `/api/connections/slack/start`        | 슬랙 앱 설치 화면으로 이동                     |
+| `GET`        | `/api/connections/slack/callback`     | 설치 결과를 받아 연결 저장, 처음 가져오기 시작 |
+| `POST`       | `/api/connections/slack/events`       | 슬랙 새 메시지 이벤트 수신                     |
+| `DELETE`     | `/api/connections/{channel}`          | 연결 해제와 그 채널 데이터 삭제                |
+| `GET`        | `/api/contacts`                       | 상대 목록(마지막 메시지 시각 내림차순)         |
+| `GET`        | `/api/contacts/{id}/merge-candidates` | 이 상대와 합칠 후보 목록                       |
+| `POST`       | `/api/contacts/{id}/merge`            | 다른 상대를 같은 사람으로 수동 연결            |
+| `POST`       | `/api/contacts/{id}/rooms`            | 대화방 항목을 이 상대 안에 넣기                |
+| `GET`        | `/api/contacts/{id}/messages`         | 상대의 대화, 보낸 시각 최신순                  |
+| `GET`        | `/api/search?q=&limit=&offset=`       | 검색                                           |
+| `GET`, `PUT` | `/api/preferences`                    | 온보딩 설정 조회·저장                          |
 
 ### 6-1. 입력 규칙과 오류
 
