@@ -16,6 +16,7 @@ import {
 } from "@astryxdesign/core";
 import { useHotkeys, useMediaQuery } from "@astryxdesign/core/hooks";
 import { Divider } from "@astryxdesign/core/Divider";
+import { Token } from "@astryxdesign/core/Token";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
@@ -39,6 +40,7 @@ import { REPLY_STATUS_LABELS, replyStatuses } from "@/lib/inquiries";
 import { mergeImport, type SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
+import { ATTACHMENT_KIND_LABELS, attachmentKind } from "./attachments";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
@@ -404,6 +406,18 @@ export default function InboxPage() {
                   <VStack gap={1}>
                     {message.subject && <Text weight="semibold">{message.subject}</Text>}
                     <MessageBody bodyText={message.bodyText} subject={message.subject} />
+                    {message.attachmentNames.length > 0 && (
+                      <HStack gap={2} wrap="wrap" aria-label="첨부 파일">
+                        {message.attachmentNames.map((name, index) => (
+                          <Token
+                            key={`${String(index)}-${name}`}
+                            size="sm"
+                            color={attachmentKind(name) === "image" ? "blue" : "default"}
+                            label={`${ATTACHMENT_KIND_LABELS[attachmentKind(name)]} · ${name}`}
+                          />
+                        ))}
+                      </HStack>
+                    )}
                   </VStack>
                 </ChatMessageBubble>
               </ChatMessage>
