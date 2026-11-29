@@ -52,6 +52,7 @@ npm run dev
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [ ] IntelliJ HTTP Client로 API 확인
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
+- [ ] ESLint 10에 대한 Next.js 하위 플러그인들의 공식 지원과 설치 경고 재확인
 - [ ] 테스트용 Google OAuth와 프로젝트용 Slack 앱으로 실제 읽기 연결 검증 (Google OAuth 클라이언트 생성, Slack 앱 설치 준비 완료, [확인 결과](docs/연결-확인-기록.md))
 - [ ] 구조 초안 팀 검토 후 기존 담당 범위와 브리프 갱신
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
