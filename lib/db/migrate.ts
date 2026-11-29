@@ -3,11 +3,12 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
+import { SUPABASE_CA } from "./supabase-ca.ts";
 
 const dir = join(import.meta.dirname, "migrations");
 const client = new pg.Client({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: { ca: SUPABASE_CA },
 });
 
 await client.connect();
