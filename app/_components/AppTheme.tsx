@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 import { Theme } from "@astryxdesign/core";
 import { defineTheme } from "@astryxdesign/core/theme";
 
-// 앱 전체 브랜드: 진한 코랄 하나, 제목은 도현체, 본문은 Pretendard.
+// 앱 전체 브랜드: 선명한 파랑 하나, 제목은 도현체, 본문은 Pretendard.
 // 글꼴 파일은 app/layout.tsx의 <head>에서 불러온다.
 const appTheme = defineTheme({
   name: "popup-channel-hub",
-  color: { accent: "#C93A24", neutralStyle: "neutral" },
+  color: { accent: "#2356F6", neutralStyle: "neutral" },
   typography: {
     heading: {
       family: "var(--font-do-hyeon)",
