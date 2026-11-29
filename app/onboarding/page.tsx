@@ -16,7 +16,7 @@ export default function OnboardingPage() {
     try {
       localStorage.setItem("dashboardConfig", JSON.stringify(buildDashboardConfig(answers)));
       localStorage.setItem("onboardingAnswers", JSON.stringify(answers));
-      router.push("/");
+      router.push("/demo");
     } catch {
       setError("설정을 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.");
     }
