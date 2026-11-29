@@ -37,7 +37,7 @@ npm run dev
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
 - [작업 검증 루프](docs/작업-검증-루프.md): 작업 단위, 실패 처리와 인수인계 방법
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
-- [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](docs/BRIEFS.md): 현재 코드와 담당 범위
+- [기존 데모 구조](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 담당 범위(예진·태웅)
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
 ## 할 일과 남은 문제
@@ -70,6 +70,7 @@ npm run dev
 - [ ] MVP 구조 초안 팀 검토 후 채널 연결 방식, 공통 메시지 타입과 기존 담당 범위 확정
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
 - [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
+- [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
 - [ ] 1차 MVP 구현과 기능별 검증
   - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
   - [ ] API 라우트(`/api/contacts`, `/api/search` 등): 로그인(ADR 0011)과 저장소(ADR 0007) 결정 후. 지금 로직은 메모리의 `MessageStore`를 받는다
