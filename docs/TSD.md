@@ -38,6 +38,7 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | 슬랙 연결·이벤트 검증                        | 예정    |
 | `TOKEN_ENCRYPTION_KEY`                                           | 채널 토큰 암호화 (`lib/db/tokens.ts`)        | 사용 중 |
 | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                          | Better Auth 세션 서명과 주소                 | 사용 중 |
+| `CRON_SECRET`                                                    | 동기화 크론 호출 확인                        | 사용 중 |
 | `DATABASE_URL`                                                   | Supabase PostgreSQL Session pooler 주소      | 사용 중 |
 
 ## 3. 구성
@@ -149,6 +150,7 @@ lib/search/             검색
 | `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음              |
 | `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume? }` |
 | `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증                                       |
+| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401  |
 | `DELETE` | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                                   |
 | `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                            |
 | `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                          |

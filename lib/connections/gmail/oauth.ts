@@ -30,16 +30,10 @@ export interface GmailTokens {
 }
 
 export async function exchangeCode(code: string): Promise<GmailTokens> {
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      code,
-      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
-      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
-      redirect_uri: redirectUri(),
-      grant_type: "authorization_code",
-    }),
+  const response = await postToken({
+    code,
+    redirect_uri: redirectUri(),
+    grant_type: "authorization_code",
   });
   // 응답 본문에 토큰이 있을 수 있으므로 오류에도 상태 코드만 남긴다.
   if (!response.ok) throw new Error(`Google 토큰 교환 실패: ${String(response.status)}`);
@@ -59,4 +53,32 @@ export async function fetchGmailAddress(accessToken: string): Promise<string> {
   if (!response.ok) throw new Error(`Gmail 프로필 조회 실패: ${String(response.status)}`);
   const body = (await response.json()) as { emailAddress: string };
   return body.emailAddress;
+}
+
+async function postToken(params: Record<string, string>): Promise<Response> {
+  return fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: process.env.GOOGLE_CLIENT_ID ?? "",
+      client_secret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+      ...params,
+    }),
+  });
+}
+
+/** 저장한 refresh token으로 새 접근 토큰을 받는다. 사용자가 권한을 거두면 실패한다 */
+export async function refreshAccessToken(refreshToken: string): Promise<string> {
+  const response = await postToken({ grant_type: "refresh_token", refresh_token: refreshToken });
+  if (!response.ok) throw new Error(`Google 토큰 갱신 실패: ${String(response.status)}`);
+  return ((await response.json()) as { access_token: string }).access_token;
+}
+
+export async function revokeToken(token: string): Promise<void> {
+  const response = await fetch("https://oauth2.googleapis.com/revoke", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ token }),
+  });
+  if (!response.ok) throw new Error(`Google 토큰 취소 실패: ${String(response.status)}`);
 }

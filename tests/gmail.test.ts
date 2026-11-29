@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GmailApi, GmailMessage } from "../lib/connections/gmail/api";
+import { isCronRequest } from "../lib/auth/cron";
+import { GmailApiError, type GmailApi, type GmailMessage } from "../lib/connections/gmail/api";
 import { toImportBatch } from "../lib/connections/gmail/convert";
+import { disconnectGmail } from "../lib/connections/gmail/disconnect";
 import { importRecent, type ImportStore } from "../lib/connections/gmail/import";
+import { syncChanges } from "../lib/connections/gmail/sync";
 import { mergeImport, type MessageStore } from "../lib/messages";
 
 const ME = "me@example.com";
@@ -62,7 +65,11 @@ const FOUR_MONTHS = gmailMessage({
   to: ME,
 });
 
-function fakeGmail(messages: GmailMessage[], failOn?: string): GmailApi {
+function fakeGmail(
+  messages: GmailMessage[],
+  failOn?: string,
+  history: GmailApi["listHistory"] = () => Promise.resolve({ messageIds: [], historyId: "h-1" }),
+): GmailApi {
   return {
     listMessageIds: () => Promise.resolve([messages.map((m) => m.id)]),
     getMessage: (id) => {
@@ -71,15 +78,18 @@ function fakeGmail(messages: GmailMessage[], failOn?: string): GmailApi {
       return found ? Promise.resolve(found) : Promise.reject(new Error("없음"));
     },
     getHistoryId: () => Promise.resolve("h-1"),
+    listHistory: history,
   };
 }
 
 function memoryStore() {
   let data: MessageStore = { identities: [], conversations: [], messages: [] };
   const statuses: string[] = [];
+  const cursors: (string | undefined)[] = [];
   const store: ImportStore = {
-    setStatus: (status) => {
+    setStatus: (status, cursor) => {
       statuses.push(status);
+      cursors.push(cursor);
       return Promise.resolve();
     },
     saveBatch: (batch) => {
@@ -87,7 +97,7 @@ function memoryStore() {
       return Promise.resolve();
     },
   };
-  return { store, statuses, data: () => data };
+  return { store, statuses, cursors, data: () => data };
 }
 
 afterEach(() => {
@@ -167,5 +177,86 @@ describe("Gmail 처음 가져오기", () => {
 
     expect(statuses).toEqual(["importing", "failed"]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET_BODY);
+  });
+});
+
+const NEW_MAIL = gmailMessage({
+  id: "g-new",
+  sentAt: "2026-11-29T09:00:00Z",
+  from: "pm-a@example.com",
+  to: ME,
+});
+
+describe("Gmail 새 메일 동기화", () => {
+  it("TC-S39 마지막 시작점 이후 새 메일만 더하고 시작점을 바꾼다", async () => {
+    const { store, statuses, cursors, data } = memoryStore();
+    const gmail = fakeGmail([ONE_MONTH], undefined, (start) =>
+      Promise.resolve(
+        start === "h-1"
+          ? { messageIds: ["g-new", "g-deleted"], historyId: "h-2" }
+          : { messageIds: [], historyId: start },
+      ),
+    );
+    const input = { gmail, store, connectionId: "c1", myAddress: ME, now: NOW };
+    await importRecent(input);
+    expect(data().messages.map((m) => m.externalId)).toEqual(["g1"]);
+    gmail.getMessage = (id) =>
+      id === "g-deleted"
+        ? Promise.reject(new GmailApiError(404))
+        : fakeGmail([ONE_MONTH, NEW_MAIL]).getMessage(id);
+
+    await syncChanges({ ...input, cursor: "h-1" });
+
+    expect(
+      data()
+        .messages.map((m) => m.externalId)
+        .sort(),
+    ).toEqual(["g-new", "g1"]);
+    expect(statuses.at(-1)).toBe("done");
+    expect(cursors.at(-1)).toBe("h-2");
+  });
+
+  it("TC-S40 시작점이 만료되면 최근 3개월을 다시 가져온다", async () => {
+    const { store, statuses, data } = memoryStore();
+    const gmail = fakeGmail([ONE_MONTH, FOUR_MONTHS], undefined, () =>
+      Promise.reject(new GmailApiError(404)),
+    );
+
+    await syncChanges({ gmail, store, connectionId: "c1", myAddress: ME, now: NOW, cursor: "old" });
+
+    expect(data().messages.map((m) => m.externalId)).toEqual(["g1"]);
+    expect(statuses).toEqual(["importing", "done"]);
+  });
+});
+
+describe("Gmail 연결 해제", () => {
+  it("TC-S18 토큰 취소를 요청하고, 취소가 실패해도 연결 데이터를 지운다", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const revoked: string[] = [];
+    let deleted = false;
+
+    await disconnectGmail({
+      refreshTokens: ["t1", "t2"],
+      revoke: (token) => {
+        revoked.push(token);
+        return token === "t2" ? Promise.reject(new Error("이미 취소됨")) : Promise.resolve();
+      },
+      deleteConnections: () => {
+        deleted = true;
+        return Promise.resolve();
+      },
+    });
+
+    expect(revoked).toEqual(["t1", "t2"]);
+    expect(deleted).toBe(true);
+  });
+});
+
+describe("동기화 크론 호출 확인", () => {
+  it("TC-F14 비밀값이 없거나 다르면 막는다", () => {
+    expect(isCronRequest("Bearer s3cret", "s3cret")).toBe(true);
+    expect(isCronRequest(null, "s3cret")).toBe(false);
+    expect(isCronRequest("Bearer wrong!", "s3cret")).toBe(false);
+    expect(isCronRequest("Bearer ", "")).toBe(false);
   });
 });

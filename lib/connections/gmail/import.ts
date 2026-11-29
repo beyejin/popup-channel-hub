@@ -1,5 +1,5 @@
 import type { ImportBatch } from "../../messages";
-import type { GmailApi, GmailMessage } from "./api";
+import { GmailApiError, type GmailApi, type GmailMessage } from "./api";
 import { toImportBatch } from "./convert";
 
 export type ImportStatus = "importing" | "done" | "failed";
@@ -11,6 +11,23 @@ export interface ImportStore {
 
 // 한 번에 동시에 받는 메일 수. Gmail 사용량 한도를 넘지 않게 작게 둔다.
 const CONCURRENCY = 10;
+
+/** 여러 메일을 나눠서 동시에 받는다. 그 사이 지워진 메일(404)은 건너뛴다 */
+export async function fetchMessages(gmail: GmailApi, ids: string[]): Promise<GmailMessage[]> {
+  const fetched: GmailMessage[] = [];
+  for (let i = 0; i < ids.length; i += CONCURRENCY) {
+    const chunk = await Promise.all(
+      ids.slice(i, i + CONCURRENCY).map((id) =>
+        gmail.getMessage(id).catch((error: unknown) => {
+          if (error instanceof GmailApiError && error.status === 404) return null;
+          throw error;
+        }),
+      ),
+    );
+    fetched.push(...chunk.filter((message) => message !== null));
+  }
+  return fetched;
+}
 
 /** 처음 연결 기준 시점. PRD: 처음 최근 3개월 */
 export function importSince(now: Date): Date {
@@ -37,11 +54,7 @@ export async function importRecent(input: {
     const historyId = await input.gmail.getHistoryId();
     const query = `after:${String(Math.floor(since.getTime() / 1000))}`;
     for (const page of await input.gmail.listMessageIds(query)) {
-      const fetched: GmailMessage[] = [];
-      for (let i = 0; i < page.length; i += CONCURRENCY) {
-        const chunk = page.slice(i, i + CONCURRENCY);
-        fetched.push(...(await Promise.all(chunk.map((id) => input.gmail.getMessage(id)))));
-      }
+      const fetched = await fetchMessages(input.gmail, page);
       // 검색어와 별개로 기준 시점보다 오래된 메일은 버린다.
       const recent = fetched.filter((m) => Number(m.internalDate) >= since.getTime());
       await input.store.saveBatch(

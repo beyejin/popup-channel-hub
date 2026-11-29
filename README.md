@@ -82,7 +82,9 @@ npm run dev
   - [x] 로그인 필요 화면 보호(`proxy.ts`, 쿠키만 보는 빠른 확인), 채널 토큰 암호화(`lib/db/tokens.ts`, TC-S38·F13)
   - [x] Gmail 연결 시작·콜백(`/api/connections/gmail/start`·`callback`): `gmail.readonly`만 요청하고 계정 선택 화면을 띄움. 학교 계정으로 연결해 `connections`에 주소와 암호화된 refresh token 저장 확인.
   - [x] Gmail 처음 3개월 가져오기: 연결 직후 응답을 보낸 뒤(`after`) 받은·보낸 메일을 공통 형식으로 바꿔 DB에 저장. 가짜 Gmail 응답으로 TC-S01·S02·F05 확인, 실제 DB 저장소는 가짜 데이터로 중복 방지와 연결 삭제 시 함께 삭제를 확인. 실제 메일함으로는 아직 실행하지 않음. 배포 환경의 함수 실행 시간 한도는 확인 필요
-  - 남은 것: 새 메일 동기화(`history.list`, refresh token으로 접근 토큰 갱신), 연결 해제(TC-S18), 화면에서 `?gmail=` 결과 표시(태웅 화면)
+  - [x] Gmail 새 메일 동기화(`/api/cron/gmail-sync`, TC-S39·S40·F14): refresh token으로 접근 토큰을 갱신하고 `history.list`로 바뀐 것만 가져옴. 시작점이 만료되면 3개월을 다시 가져오고, 15분 넘게 멈춘 처음 가져오기도 이어서 함. 실제 학교 계정 토큰 갱신 확인. **크론 일정(`vercel.json`)은 요금제 확인 전이라 넣지 않음**
+  - [x] 연결 목록 `GET /api/connections`(토큰 제외), Gmail 연결 해제 `DELETE /api/connections/gmail`(토큰 취소 후 삭제, TC-S18). 임시 사용자로 Gmail만 지워지고 슬랙은 남는 것 확인(TC-S23)
+  - 남은 것: 실제 메일함으로 가져오기 확인(계정 결정 필요), 크론 일정과 요금제, 화면에서 `?gmail=` 결과 표시(태웅 화면)
   - [ ] 로그아웃 버튼: 화면 폴더라 태웅과 위치 정하기 (`authClient.signOut()`)
   - [ ] API 라우트(`/api/contacts`, `/api/search` 등): 로그인(ADR 0011)과 저장소(ADR 0007) 결정 후. 지금 로직은 메모리의 `MessageStore`를 받는다
   - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후
