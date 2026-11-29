@@ -97,6 +97,8 @@ lib/preferences/        온보딩과 사용자 설정
 - 채널마다 공통 메시지 형식으로 바꾼 뒤 `lib/messages/`에 넘긴다. 다른 기능은 채널을 몰라도 된다. 슬랙에 없는 이메일 전용 값(제목, 참조인)은 강제하지 않는다.
 - 연결 상태는 `연결 중`, `가져오는 중`, `완료`, `실패`로 기록하고 화면에 보여 준다.
 
+회의에서 원문 우선과 최신순을 정리했다. 요약·주제 분류 및 카톡 1차 포함 여부는 재검토 중이므로 아래 설계는 관련 범위가 확정된 뜻이 아니다([PRD 9절](prd.md#9-결정-사항-및-가정)).
+
 ## 5. 데이터 모델(개념)
 
 아래는 개념이며 TypeScript 타입을 확정한 것이 아니다. 현재 `lib/types.ts`는 기존 데모용이며, 새 타입은 공통 타입 변경 규칙([ARCHITECTURE](../ARCHITECTURE.md))에 따라 별도 커밋으로 추가한다. 저장소를 정하면 `docs/database.md`에 테이블을 적는다.
@@ -127,7 +129,7 @@ lib/preferences/        온보딩과 사용자 설정
 | `GET` | `/api/contacts` | 상대 목록(마지막 메시지 시각 내림차순) |
 | `POST` | `/api/contacts/{id}/merge` | 다른 상대를 같은 사람으로 수동 연결 |
 | `GET` | `/api/contacts/{id}/topics` | 상대의 주제 목록과 분류 상태 |
-| `GET` | `/api/contacts/{id}/messages?topicId=` | 상대(또는 주제)의 대화, 보낸 시각 오름차순 |
+| `GET` | `/api/contacts/{id}/messages?topicId=` | 상대(또는 주제)의 대화, 보낸 시각 최신순 |
 | `PATCH` | `/api/messages/{id}/topic` | 대표 주제 직접 수정 |
 | `GET` | `/api/search?q=&limit=&offset=` | 검색 |
 | `GET` | `/api/contacts/{id}/summary?scope=` | 요약(`recent`, `topic`, `all`) |
