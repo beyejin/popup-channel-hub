@@ -69,6 +69,24 @@ function messagesOf(store: MessageStore, contact: Contact): Message[] {
     .sort(compareLatestFirst);
 }
 
+export interface ConversationLocation {
+  kind: "contact" | "room";
+  id: string;
+}
+
+/** 메시지가 보이는 상대 대화와 대화방. 받는 사람이 여럿인 메일은 여러 곳에 보인다. */
+export function messageLocations(
+  store: MessageStore,
+  contacts: Contact[],
+  message: Message,
+): ConversationLocation[] {
+  if (isRoomMessage(store, message)) return [{ kind: "room", id: message.conversationId }];
+  const ids = counterpartIds(message);
+  return contacts
+    .filter((contact) => contact.identityIds.some((id) => ids.includes(id)))
+    .map((contact) => ({ kind: "contact", id: contact.id }));
+}
+
 /** 상대와 대화방을 마지막 메시지 시각 내림차순으로 돌려준다. */
 export function listConversations(
   store: MessageStore,
