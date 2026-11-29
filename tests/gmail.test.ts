@@ -1,0 +1,171 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GmailApi, GmailMessage } from "../lib/connections/gmail/api";
+import { toImportBatch } from "../lib/connections/gmail/convert";
+import { importRecent, type ImportStore } from "../lib/connections/gmail/import";
+import { mergeImport, type MessageStore } from "../lib/messages";
+
+const ME = "me@example.com";
+const NOW = new Date("2026-11-30T00:00:00Z");
+const SECRET_BODY = "비밀 본문 내용";
+
+function b64(text: string) {
+  return Buffer.from(text, "utf8").toString("base64url");
+}
+
+function gmailMessage(input: {
+  id: string;
+  sentAt: string;
+  from: string;
+  to: string;
+  cc?: string;
+  subject?: string;
+  body?: string;
+}): GmailMessage {
+  const headers = [
+    { name: "From", value: input.from },
+    { name: "To", value: input.to },
+    { name: "Subject", value: input.subject ?? "가벽 견적" },
+  ];
+  if (input.cc !== undefined) headers.push({ name: "Cc", value: input.cc });
+  return {
+    id: input.id,
+    threadId: `t-${input.id}`,
+    internalDate: String(Date.parse(input.sentAt)),
+    payload: {
+      mimeType: "multipart/mixed",
+      headers,
+      parts: [
+        { mimeType: "text/plain", body: { data: b64(input.body ?? "안녕하세요") } },
+        { mimeType: "application/pdf", filename: "견적서.pdf", body: { attachmentId: "a1" } },
+      ],
+    },
+  };
+}
+
+const ONE_MONTH = gmailMessage({
+  id: "g1",
+  sentAt: "2026-10-30T01:00:00Z",
+  from: '"가나 스튜디오" <pm-a@example.com>',
+  to: ME,
+  cc: "다라 <cc@example.com>",
+});
+const TWO_MONTHS = gmailMessage({
+  id: "g2",
+  sentAt: "2026-09-30T01:00:00Z",
+  from: `나 <${ME}>`,
+  to: "pm-a@example.com",
+});
+const FOUR_MONTHS = gmailMessage({
+  id: "g4",
+  sentAt: "2026-07-30T01:00:00Z",
+  from: "pm-a@example.com",
+  to: ME,
+});
+
+function fakeGmail(messages: GmailMessage[], failOn?: string): GmailApi {
+  return {
+    listMessageIds: () => Promise.resolve([messages.map((m) => m.id)]),
+    getMessage: (id) => {
+      if (id === failOn) return Promise.reject(new Error(`Gmail 500 (${SECRET_BODY})`));
+      const found = messages.find((m) => m.id === id);
+      return found ? Promise.resolve(found) : Promise.reject(new Error("없음"));
+    },
+    getHistoryId: () => Promise.resolve("h-1"),
+  };
+}
+
+function memoryStore() {
+  let data: MessageStore = { identities: [], conversations: [], messages: [] };
+  const statuses: string[] = [];
+  const store: ImportStore = {
+    setStatus: (status) => {
+      statuses.push(status);
+      return Promise.resolve();
+    },
+    saveBatch: (batch) => {
+      data = mergeImport(data, batch);
+      return Promise.resolve();
+    },
+  };
+  return { store, statuses, data: () => data };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Gmail 변환", () => {
+  it("보낸 사람·받는 사람·참조, 본문, 첨부 이름과 방향을 바꾼다", () => {
+    const batch = toImportBatch([ONE_MONTH, TWO_MONTHS], { connectionId: "c1", myAddress: ME });
+    const received = batch.messages.find((m) => m.externalId === "g1");
+    const sent = batch.messages.find((m) => m.externalId === "g2");
+
+    expect(received?.direction).toBe("received");
+    expect(sent?.direction).toBe("sent");
+    expect(received?.bodyText).toBe("안녕하세요");
+    expect(received?.attachments).toEqual([{ name: "견적서.pdf" }]);
+    expect(received?.participants.map((p) => p.role).sort()).toEqual(["cc", "sender", "to"]);
+    expect(batch.identities.find((i) => i.externalId === "pm-a@example.com")?.displayName).toBe(
+      "가나 스튜디오",
+    );
+    expect(batch.conversations.map((c) => c.kind)).toEqual(["email_thread", "email_thread"]);
+  });
+});
+
+describe("Gmail 처음 가져오기", () => {
+  it("TC-S01 최근 3개월의 받은 메일과 보낸 메일만 저장하고 상태가 완료가 된다", async () => {
+    const { store, statuses, data } = memoryStore();
+
+    await importRecent({
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS, FOUR_MONTHS]),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    });
+
+    expect(
+      data()
+        .messages.map((m) => m.externalId)
+        .sort(),
+    ).toEqual(["g1", "g2"]);
+    expect(
+      data()
+        .messages.map((m) => m.direction)
+        .sort(),
+    ).toEqual(["received", "sent"]);
+    expect(statuses).toEqual(["importing", "done"]);
+  });
+
+  it("TC-S02 같은 메일을 다시 가져와도 한 번만 저장한다", async () => {
+    const { store, data } = memoryStore();
+    const input = {
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS]),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    };
+
+    await importRecent(input);
+    await importRecent(input);
+
+    expect(data().messages).toHaveLength(2);
+  });
+
+  it("TC-F05 Gmail 오류가 나면 상태가 실패가 되고 로그에 본문이 남지 않는다", async () => {
+    const { store, statuses } = memoryStore();
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await importRecent({
+      gmail: fakeGmail([ONE_MONTH], "g1"),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    });
+
+    expect(statuses).toEqual(["importing", "failed"]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET_BODY);
+  });
+});

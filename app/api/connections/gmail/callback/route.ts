@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import {
   exchangeCode,
@@ -6,9 +6,12 @@ import {
   GMAIL_SCOPE,
   STATE_COOKIE,
 } from "@/lib/connections/gmail/oauth";
+import { createGmailApi } from "@/lib/connections/gmail/api";
+import { importRecent } from "@/lib/connections/gmail/import";
 import { saveConnection } from "@/lib/db/connections";
+import { createImportStore } from "@/lib/db/messages";
 
-// Gmail 동의 결과를 받아 연결을 저장한다. 처음 가져오기는 아직 없다(README 할 일).
+// Gmail 동의 결과를 받아 연결을 저장하고, 응답을 보낸 뒤 최근 3개월을 가져온다(TC-S01).
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (session === null) return NextResponse.json({ error: "로그인이 필요합니다" }, { status: 401 });
@@ -33,12 +36,23 @@ export async function GET(request: NextRequest) {
     if (!tokens.scope.split(" ").includes(GMAIL_SCOPE) || tokens.refreshToken === undefined) {
       return back("denied");
     }
-    await saveConnection({
-      userId: session.user.id,
+    const userId = session.user.id;
+    const myAddress = await fetchGmailAddress(tokens.accessToken);
+    const connectionId = await saveConnection({
+      userId,
       channel: "gmail",
-      externalAccountId: await fetchGmailAddress(tokens.accessToken),
+      externalAccountId: myAddress,
       credentials: tokens.refreshToken,
     });
+    // NOTE: 배포 환경의 함수 실행 시간 한도를 넘을 수 있다. 작업 큐는 TSD 미확인 항목이다.
+    after(() =>
+      importRecent({
+        gmail: createGmailApi(tokens.accessToken),
+        store: createImportStore(userId, connectionId),
+        connectionId,
+        myAddress,
+      }),
+    );
     return back("connected");
   } catch (error) {
     // 토큰이나 메일 내용을 남기지 않게 메시지만 기록한다.

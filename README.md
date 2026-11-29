@@ -80,7 +80,9 @@ npm run dev
   - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
   - [x] Google 로그인(Better Auth 1.7, ADR 0011): Supabase 서울 프로젝트에 로그인 표 생성([0001_auth.sql](lib/db/migrations/0001_auth.sql)), `/login` 버튼 연결, 로컬에서 학교 계정 로그인과 세션 저장 확인. 같은 Google 프로젝트에서 전에 허용한 `gmail.readonly`가 로그인 토큰에 섞여 와서 로그인 토큰은 저장하지 않음. DB 연결은 Supabase CA 인증서(`lib/db/supabase-ca.ts`, 2031-04 만료)로 검증
   - [x] 로그인 필요 화면 보호(`proxy.ts`, 쿠키만 보는 빠른 확인), 채널 토큰 암호화(`lib/db/tokens.ts`, TC-S38·F13)
-  - [x] Gmail 연결 시작·콜백(`/api/connections/gmail/start`·`callback`): `gmail.readonly`만 요청하고 계정 선택 화면을 띄움. 학교 계정으로 연결해 `connections`에 주소와 암호화된 refresh token 저장 확인. 남은 것: 처음 3개월 가져오기(TC-S01), 새 메일 동기화, 연결 해제(TC-S18), 화면에서 `?gmail=` 결과 표시(태웅 화면)
+  - [x] Gmail 연결 시작·콜백(`/api/connections/gmail/start`·`callback`): `gmail.readonly`만 요청하고 계정 선택 화면을 띄움. 학교 계정으로 연결해 `connections`에 주소와 암호화된 refresh token 저장 확인.
+  - [x] Gmail 처음 3개월 가져오기: 연결 직후 응답을 보낸 뒤(`after`) 받은·보낸 메일을 공통 형식으로 바꿔 DB에 저장. 가짜 Gmail 응답으로 TC-S01·S02·F05 확인, 실제 DB 저장소는 가짜 데이터로 중복 방지와 연결 삭제 시 함께 삭제를 확인. 실제 메일함으로는 아직 실행하지 않음. 배포 환경의 함수 실행 시간 한도는 확인 필요
+  - 남은 것: 새 메일 동기화(`history.list`, refresh token으로 접근 토큰 갱신), 연결 해제(TC-S18), 화면에서 `?gmail=` 결과 표시(태웅 화면)
   - [ ] 로그아웃 버튼: 화면 폴더라 태웅과 위치 정하기 (`authClient.signOut()`)
   - [ ] API 라우트(`/api/contacts`, `/api/search` 등): 로그인(ADR 0011)과 저장소(ADR 0007) 결정 후. 지금 로직은 메모리의 `MessageStore`를 받는다
   - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후
