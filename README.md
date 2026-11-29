@@ -33,6 +33,7 @@ npm run dev
 ## 문서와 작업 규칙
 
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
+- [작업 검증 루프](docs/작업-검증-루프.md): 작업 단위, 실패 처리와 인수인계 방법
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
 - [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](docs/BRIEFS.md): 현재 코드와 담당 범위
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
@@ -53,6 +54,7 @@ npm run dev
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [ ] IntelliJ HTTP Client로 API 확인
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
+- [x] 로컬 훅과 CI의 공통 검증 명령 및 작업 루프 정리 (팀 검토 전)
 - [ ] ESLint 10에 대한 Next.js 하위 플러그인들의 공식 지원과 설치 경고 재확인
 - [ ] 테스트용 Google OAuth와 프로젝트용 Slack 앱으로 실제 읽기 연결 검증 (Google OAuth 클라이언트 생성, Slack 앱 설치 준비 완료, [확인 결과](docs/연결-확인-기록.md))
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
