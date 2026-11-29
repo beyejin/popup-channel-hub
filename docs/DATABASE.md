@@ -8,7 +8,7 @@
 
 가져온 메시지와 채널별 신원, 사용자가 연결한 같은 사람 정보를 저장해 다시 열고, 새 메시지를 합치고, 검색하기 위해서다. DB 없이 매번 원본 채널에서 조회하는 것도 가능하지만 이 작업을 반복해야 한다. DB가 채널 연결 자체를 해결하지는 않는다.
 
-**배치 제안:** 여러 사용자가 브라우저로 사용하는 MVP를 가정해 서버 PostgreSQL을 제안한다. 한 기기에서만 사용하는 데모라면 로컬 SQLite가 더 단순할 수 있다. 배포 위치와 데이터 보관 범위는 팀 결정 전이다. Beeper처럼 기기 내 저장도 대안이지만, 기기간 대화 동기화는 별도 설계가 필요하다. [Beeper 안내](https://beeper.helpjuice.com/en_US/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers)
+**저장소:** 웹 MVP의 DB로 PostgreSQL을 예진이 선택했다. 호스팅 위치와 데이터 보관 범위는 팀 결정 전이며, DB 구축은 아직 하지 않았다. Beeper처럼 기기 내 저장도 대안이지만, 기기간 대화 동기화는 별도 설계가 필요하다. [Beeper 안내](https://beeper.helpjuice.com/en_US/troubleshooting/beeper-on-device-vs-beeper-cloud-what-goes-to-beeper-servers)
 
 ## 2. 데이터 관계
 
@@ -69,7 +69,7 @@ erDiagram
 
 주제 분류는 MVP 포함 여부를 재검토 중이므로 테이블을 지금 확정하지 않는다. 포함한다면 메시지와 상대 범위별 주제, 채널 연결 삭제 시 파생 데이터 삭제를 별도로 설계한다. 요약 기능은 MVP에서 제외한다. 메시지 편집·삭제 동기화와 첨부파일 역시 범위 확정 후 명세한다.
 
-- 제품이 한 기기에서만 동작하는지, 여러 기기와 사용자를 지원하는지 및 DB 호스팅 위치
+- 여러 기기와 사용자의 지원 범위 및 PostgreSQL 호스팅 위치
 - 카톡·인스타그램의 연결 방식과 안정적인 원본 ID, 접근 가능 계정
 - 이메일 다중 수신 및 채널별 동일인 연결·해제의 실제 UX
 - Slack 등 각 채널 데이터의 저장 조건과 보관 기간
