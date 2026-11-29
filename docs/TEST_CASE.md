@@ -475,3 +475,9 @@
 
 - [ ] **행동:** 한도 초과가 아닌 403과, 계속 한도 초과인 응답으로 Gmail API를 부른다.
 - [ ] **Expected response:** 권한 오류는 바로 실패한다. 한도 초과는 1, 2, 4, 8, 16, 32, 64초를 기다린 뒤에도 계속되면 실패한다.
+
+### TC-F16 — 잘못된 페이지 범위
+
+- [ ] **Endpoint:** `GET /api/contacts?limit=51`
+- [ ] **Request:** 로그인 후 범위를 벗어난 `limit`이나 음수·정수가 아닌 `offset`으로 요청한다.
+- [ ] **Expected response:** `400 INVALID_REQUEST`. 목록 조회를 수행하지 않는다.

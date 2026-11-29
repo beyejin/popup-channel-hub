@@ -23,6 +23,8 @@
 
 ### `GET /api/contacts?limit=&offset=`
 
+현재 구현은 저장된 Gmail만 조회한다. 응답에 `"coverage": ["gmail"]`을 넣어 슬랙이 포함되지 않았음을 알린다. 채널 합치기 정보와 방 연결은 아직 반영하지 않는다.
+
 `items`에는 `{ "kind": "contact|room", "id": "...", "title": "...", "lastMessageAt": "...", "preview": "...", "channels": ["gmail"], "replyStatus": "awaitingReply|replied|needsCheck" | null }`을 반환한다. 마지막 메시지 시각 내림차순, 같으면 ID 내림차순이다. 대화방의 `replyStatus`는 null이다. 연결이 없거나 메시지가 없으면 빈 목록이다. 사용자가 상대 안에 넣은 방은 독립 목록에서 제외한다. TC-S04, S05, S09, S32.
 
 ### `GET /api/contacts/{id}/messages?limit=&offset=`
