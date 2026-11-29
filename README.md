@@ -90,7 +90,7 @@ npm run dev
   - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후
   - [x] 화면 `/inbox`: 가짜 데이터(`lib/fixtures/messages.ts`)로 상대·대화방 목록, 최신순 대화, 이름 옆 채널, 참조인 보기, 같은 사람 합치기, 검색과 결과 이동·강조, `결과 없음`을 브라우저에서 확인. 기존 업로드·요약 데모는 `/demo`로 옮김
   - [x] Beeper 참고 화면 개선: 아바타, 목록 미리보기와 채널 표시, 채널 필터, ⌘K 검색, ⌥↑↓ 대화 이동 (브라우저 확인)
-  - [x] 채널 연결 화면 `/connections`(2026-11-30 태웅): Gmail·슬랙 버튼을 실제 `/api/connections/*/start`에 연결. 결과는 콜백의 `?gmail=`·`?slack=`과 슬랙 상태(`GET /api/connections/slack`)로 보여 주고 슬랙은 해제 가능. Gmail 상태·해제는 예진의 `/api/connections`가 생기면 연결. 카톡·인스타는 조사 결과 문구로 비활성
+  - [x] 채널 연결 화면 `/connections`(2026-11-30 태웅): Gmail·슬랙 버튼을 실제 `/api/connections/*/start`에 연결. Gmail 상태는 `GET /api/connections`, 슬랙 상태는 `GET /api/connections/slack`으로 보여 주고, 둘 다 한 번 더 확인한 뒤 해제(Gmail은 메일 삭제 안내). 실제 로그인 상태의 브라우저 확인은 남음. 카톡·인스타는 조사 결과 문구로 비활성
   - [x] 첫 로그인 화면 `/login` (데모): Google 버튼은 `/connections`로만 이동. 실제 Google 로그인, 이용약관·개인정보 처리방침 문구는 남음. `/`는 `/login`으로 이동
   - [x] 긴 메일 인용문 접기(A-13, TC-S28), 합친 사람 나누기(TC-S29, TC-F12), 휴대폰 폭(390px) 확인: 받은편지함은 768px 이하에서 목록과 대화를 한 화면씩 보여 줌
   - [x] 슬랙 연결(2026-11-30 태웅, 저장 방식 `proposed`): 메시지를 저장하지 않고 화면을 열 때 최근 60일을 불러오는 `loadSlackMessages`와 `/api/connections/slack/`(start·callback·messages·events·해제). 가짜 응답으로 TC-S03, S31, F09 확인. 로그인 사용자별 토큰 암호화 저장을 추가함. 기존 메모리 연결은 다시 연결해야 하며 실제 워크스페이스 재연결은 미확인([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#저장하지-않고-불러오기-2026-11-30))

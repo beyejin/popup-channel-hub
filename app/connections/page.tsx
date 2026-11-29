@@ -10,7 +10,6 @@ import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
 
 // Gmail·슬랙 버튼은 실제 연결 경로로 보낸다(PRD Gmail 연결, 슬랙 연결).
-// NOTE: 연결 목록 API(`/api/connections`, 예진 D작업)가 생기기 전이라 Gmail 상태는 콜백 결과(?gmail=)로만 안다.
 type ConnectionState = "unknown" | "disconnected" | "connected" | "denied" | "failed";
 
 interface ChannelInfo {
@@ -75,41 +74,93 @@ function fromCallback(value: string | null): ConnectionState | undefined {
   return undefined;
 }
 
-interface SlackStatus {
+/** 채널 하나의 연결 상태. 조회 전이면 undefined, 조회가 실패하면 "failed" */
+interface ChannelStatus {
   connected: boolean;
-  teamName?: string;
+  /** 연결한 계정(Gmail 주소, 슬랙 워크스페이스 이름) */
+  account?: string;
+}
+type Lookup = ChannelStatus | "failed" | undefined;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
 }
 
-function isSlackStatus(value: unknown): value is SlackStatus {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    "connected" in value &&
-    typeof value.connected === "boolean"
-  );
+async function fetchJson(path: string): Promise<unknown> {
+  const response = await fetch(path, { cache: "no-store" });
+  if (!response.ok) throw new Error(`${path}: ${String(response.status)}`);
+  return response.json();
 }
 
-async function fetchSlackStatus(): Promise<SlackStatus | undefined> {
-  const response = await fetch("/api/connections/slack", { cache: "no-store" });
-  if (!response.ok) return undefined;
-  const body: unknown = await response.json();
-  return isSlackStatus(body) ? body : undefined;
+// 슬랙은 저장하지 않으므로(ADR 0005) 연결 목록 API가 아닌 슬랙 경로로 상태를 묻는다.
+async function fetchSlackStatus(): Promise<ChannelStatus> {
+  const body = await fetchJson("/api/connections/slack");
+  if (!isRecord(body) || typeof body.connected !== "boolean")
+    throw new Error("슬랙 상태 형식 오류");
+  return {
+    connected: body.connected,
+    account: typeof body.teamName === "string" ? body.teamName : undefined,
+  };
 }
+
+// Gmail은 예진의 연결 목록 API(`GET /api/connections`)에서 읽는다. 토큰은 오지 않는다.
+async function fetchGmailStatus(): Promise<ChannelStatus> {
+  const body = await fetchJson("/api/connections");
+  if (!isRecord(body) || !Array.isArray(body.connections)) throw new Error("연결 목록 형식 오류");
+  const gmail = body.connections
+    .filter(isRecord)
+    .find((item) => item.channel === "gmail" && item.status === "connected");
+  return gmail
+    ? { connected: true, account: typeof gmail.account === "string" ? gmail.account : undefined }
+    : { connected: false };
+}
+
+const LOOKUPS: Partial<Record<SourceChannel, () => Promise<ChannelStatus>>> = {
+  gmail: fetchGmailStatus,
+  slack: fetchSlackStatus,
+};
+
+/** 해제 경로와, 해제하면 지워지는 것을 알리는 확인 문구 */
+const DISCONNECT: Partial<Record<SourceChannel, { path: string; warning: string }>> = {
+  gmail: {
+    path: "/api/connections/gmail",
+    warning: "가져온 Gmail 메일과 상대를 삭제합니다. 다른 채널은 남습니다.",
+  },
+  slack: {
+    path: "/api/connections/slack",
+    warning: "슬랙 연결을 취소합니다. 슬랙 메시지는 저장하지 않아 지울 것이 없습니다.",
+  },
+};
 
 export default function ConnectionsPage() {
   const results = useCallbackResults();
-  const [slack, setSlack] = useState<SlackStatus | "failed" | undefined>();
-  const [isDisconnecting, setIsDisconnecting] = useState(false);
+  const [lookups, setLookups] = useState<Partial<Record<SourceChannel, Lookup>>>({});
+  const [confirming, setConfirming] = useState<SourceChannel>();
+  const [disconnecting, setDisconnecting] = useState<SourceChannel>();
+
+  function refresh(channel: SourceChannel) {
+    const lookup = LOOKUPS[channel];
+    if (!lookup) return Promise.resolve();
+    return lookup()
+      .then((status) => {
+        setLookups((current) => ({ ...current, [channel]: status }));
+      })
+      .catch(() => {
+        setLookups((current) => ({ ...current, [channel]: "failed" }));
+      });
+  }
 
   useEffect(() => {
     let isActive = true;
-    fetchSlackStatus()
-      .then((status) => {
-        if (isActive) setSlack(status ?? "failed");
-      })
-      .catch(() => {
-        if (isActive) setSlack("failed");
-      });
+    for (const [channel, lookup] of Object.entries(LOOKUPS)) {
+      lookup()
+        .then((status) => {
+          if (isActive) setLookups((current) => ({ ...current, [channel]: status }));
+        })
+        .catch(() => {
+          if (isActive) setLookups((current) => ({ ...current, [channel]: "failed" }));
+        });
+    }
     return () => {
       isActive = false;
     };
@@ -117,24 +168,23 @@ export default function ConnectionsPage() {
 
   function stateOf(channel: SourceChannel): ConnectionState {
     const callback = fromCallback(results.get(channel));
-    if (channel === "slack") {
-      if (slack === "failed") return "failed";
-      if (slack === undefined) return callback ?? "unknown";
-      if (slack.connected) return "connected";
-      return callback === "failed" ? "failed" : "disconnected";
-    }
-    return callback ?? "disconnected";
+    const lookup = lookups[channel];
+    if (lookup === "failed") return callback ?? "failed";
+    if (lookup === undefined) return callback ?? "unknown";
+    if (lookup.connected) return "connected";
+    return callback === "denied" || callback === "failed" ? callback : "disconnected";
   }
 
-  async function disconnectSlack() {
-    setIsDisconnecting(true);
+  async function disconnect(channel: SourceChannel) {
+    const target = DISCONNECT[channel];
+    if (!target) return;
+    setDisconnecting(channel);
     try {
-      await fetch("/api/connections/slack", { method: "DELETE" });
-      setSlack((await fetchSlackStatus()) ?? "failed");
-    } catch {
-      setSlack("failed");
+      await fetch(target.path, { method: "DELETE" });
     } finally {
-      setIsDisconnecting(false);
+      await refresh(channel);
+      setConfirming(undefined);
+      setDisconnecting(undefined);
     }
   }
 
@@ -169,8 +219,9 @@ export default function ConnectionsPage() {
             const state = stateOf(channel);
             const status = STATUS[state];
             const label = CHANNEL_LABELS[channel];
-            const teamName =
-              channel === "slack" && typeof slack === "object" ? slack.teamName : undefined;
+            const lookup = lookups[channel];
+            const account = typeof lookup === "object" ? lookup.account : undefined;
+            const disconnectTarget = DISCONNECT[channel];
             return (
               <Card key={channel} padding={5}>
                 <VStack gap={4}>
@@ -186,21 +237,44 @@ export default function ConnectionsPage() {
                         <Text type="supporting">
                           {blockedReason
                             ? "준비 중"
-                            : teamName && state === "connected"
-                              ? `${status.label} · ${teamName}`
+                            : account && state === "connected"
+                              ? `${status.label} · ${account}`
                               : status.label}
                         </Text>
                       </HStack>
                     </VStack>
                   </HStack>
                   <Text type="supporting">{blockedReason ?? scope}</Text>
-                  {channel === "slack" && state === "connected" ? (
+                  {disconnectTarget && state === "connected" && confirming === channel ? (
+                    <VStack gap={2}>
+                      <Text type="supporting" role="alert">
+                        {disconnectTarget.warning}
+                      </Text>
+                      <HStack gap={2}>
+                        <Button
+                          label="해제"
+                          variant="destructive"
+                          isLoading={disconnecting === channel}
+                          onClick={() => {
+                            void disconnect(channel);
+                          }}
+                        />
+                        <Button
+                          label="취소"
+                          variant="ghost"
+                          isDisabled={disconnecting === channel}
+                          onClick={() => {
+                            setConfirming(undefined);
+                          }}
+                        />
+                      </HStack>
+                    </VStack>
+                  ) : disconnectTarget && state === "connected" ? (
                     <Button
                       label="연결 해제"
                       variant="destructive"
-                      isLoading={isDisconnecting}
                       onClick={() => {
-                        void disconnectSlack();
+                        setConfirming(channel);
                       }}
                     />
                   ) : (
