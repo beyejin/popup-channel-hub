@@ -21,13 +21,13 @@
 
 기본 준비 데이터:
 
-| 이름 | 채널 | 신원 |
-| --- | --- | --- |
-| 나 | Gmail, 슬랙 | `me@example.com`, 슬랙 사용자 `U_ME` |
-| 상대 A(가나 스튜디오) | Gmail | `pm-a@example.com` |
-| 상대 A | 슬랙 | 슬랙 사용자 `U_A` |
-| 상대 B | Gmail | `artist-b@example.com` |
-| 참조인 C | Gmail | `cc-c@example.com` |
+| 이름                  | 채널        | 신원                                 |
+| --------------------- | ----------- | ------------------------------------ |
+| 나                    | Gmail, 슬랙 | `me@example.com`, 슬랙 사용자 `U_ME` |
+| 상대 A(가나 스튜디오) | Gmail       | `pm-a@example.com`                   |
+| 상대 A                | 슬랙        | 슬랙 사용자 `U_A`                    |
+| 상대 B                | Gmail       | `artist-b@example.com`               |
+| 참조인 C              | Gmail       | `cc-c@example.com`                   |
 
 주제 분류는 회의 후 재검토 중이다. 요약 기능은 MVP에서 제외한다. 카톡과 인스타그램 DM은 1차 범위이며, 연결 방식이 정해지면 채널별 상세 케이스를 추가한다. 관련 케이스는 초안으로 유지한다.
 

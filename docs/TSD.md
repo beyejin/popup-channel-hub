@@ -8,18 +8,18 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 
 ## 1. 기술 스택
 
-| 영역 | 선택 | 상태 |
-| --- | --- | --- |
-| 앱 | Next.js(App Router) + TypeScript | 현재 데모에서 사용 중 |
-| UI | Astryx 디자인 시스템(`@astryxdesign/core`) | 현재 데모에서 사용 중 |
-| AI | Claude API(`@anthropic-ai/sdk`, 모델 `claude-opus-5-5`), 구조화 출력 | 현재 데모에서 사용 중. 새 MVP 유지 여부 미정(11절) |
-| 배포 | Vercel | 현재 데모 기준 |
-| 채널 연결 | Gmail API, Slack Web API·Events API | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
-| 로그인 | Google 계정 | 가정(PRD 9.2 A-02) |
-| 저장소 | PostgreSQL | 예진 선택, 팀 검토 전([ADR 0007](adr/0007-데이터베이스-저장-방식.md)) |
-| 자동 테스트 | Vitest | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md)) |
-| API 직접 확인 | IntelliJ HTTP Client | API 요청·응답 확인 |
-| 작업 실행 | 미정 | 11절 |
+| 영역          | 선택                                                                 | 상태                                                                                                |
+| ------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 앱            | Next.js(App Router) + TypeScript                                     | 현재 데모에서 사용 중                                                                               |
+| UI            | Astryx 디자인 시스템(`@astryxdesign/core`)                           | 현재 데모에서 사용 중                                                                               |
+| AI            | Claude API(`@anthropic-ai/sdk`, 모델 `claude-opus-5-5`), 구조화 출력 | 현재 데모에서 사용 중. 새 MVP 유지 여부 미정(11절)                                                  |
+| 배포          | Vercel                                                               | 현재 데모 기준                                                                                      |
+| 채널 연결     | Gmail API, Slack Web API·Events API                                  | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
+| 로그인        | Google 계정                                                          | 가정(PRD 9.2 A-02)                                                                                  |
+| 저장소        | PostgreSQL                                                           | 예진 선택, 팀 검토 전([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                               |
+| 자동 테스트   | Vitest                                                               | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md))                                        |
+| API 직접 확인 | IntelliJ HTTP Client                                                 | API 요청·응답 확인                                                                                  |
+| 작업 실행     | 미정                                                                 | 11절                                                                                                |
 
 ## 2. 개발 환경
 
@@ -31,12 +31,12 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 
 설정값:
 
-| 이름 | 용도 | 상태 |
-| --- | --- | --- |
-| `ANTHROPIC_API_KEY` | 기존 데모 요약 API 호출; MVP의 분류 모델은 미정 | 사용 중 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google 로그인·Gmail 연결 | 예정 |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | 슬랙 연결·이벤트 검증 | 예정 |
-| `TOKEN_ENCRYPTION_KEY` | 채널 토큰 암호화 | 예정 |
+| 이름                                                             | 용도                                            | 상태    |
+| ---------------------------------------------------------------- | ----------------------------------------------- | ------- |
+| `ANTHROPIC_API_KEY`                                              | 기존 데모 요약 API 호출; MVP의 분류 모델은 미정 | 사용 중 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                       | Google 로그인·Gmail 연결                        | 예정    |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | 슬랙 연결·이벤트 검증                           | 예정    |
+| `TOKEN_ENCRYPTION_KEY`                                           | 채널 토큰 암호화                                | 예정    |
 
 ## 3. 구성
 
@@ -114,35 +114,35 @@ lib/preferences/        온보딩과 사용자 설정
 
 아래는 개념이며 TypeScript 타입을 확정한 것이 아니다. 현재 `lib/types.ts`는 기존 데모용이며, 새 타입은 공통 타입 변경 규칙([ARCHITECTURE](../ARCHITECTURE.md))에 따라 별도 커밋으로 추가한다. [DB 설계 초안](DATABASE.md)에 원문 저장과 사람 연결 테이블을 정리한다. PostgreSQL은 예진이 선택했으며 호스팅과 운영은 팀 검토 전이다.
 
-| 개념 | 주요 값 |
-| --- | --- |
-| 사용자 | 사용자 ID, Google 계정, 설정(분류 시점) |
-| 연결 | 사용자 ID, 채널, 계정·워크스페이스, 암호화한 토큰, 상태, 마지막 동기화 위치 |
+| 개념   | 주요 값                                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------------------- |
+| 사용자 | 사용자 ID, Google 계정, 설정(분류 시점)                                                                       |
+| 연결   | 사용자 ID, 채널, 계정·워크스페이스, 암호화한 토큰, 상태, 마지막 동기화 위치                                   |
 | 메시지 | 사용자 ID, 채널, 원본 ID, 스레드 ID, 보낸 사람, 받는 사람, 참조인, 제목(메일), 본문, 보낸 시각, 내가 보냈는지 |
-| 상대 | 사용자 ID, 표시 이름, 채널별 신원(메일 주소, 슬랙 사용자 ID), 수동 연결 여부 |
-| 대화방 | 슬랙 그룹 DM·채널(PRD 9.2 A-06) |
-| 주제 | 상대 ID, 이름, 메시지 ID 목록, 분류 상태, 사용자 수정 여부 |
+| 상대   | 사용자 ID, 표시 이름, 채널별 신원(메일 주소, 슬랙 사용자 ID), 수동 연결 여부                                  |
+| 대화방 | 슬랙 그룹 DM·채널(PRD 9.2 A-06)                                                                               |
+| 주제   | 상대 ID, 이름, 메시지 ID 목록, 분류 상태, 사용자 수정 여부                                                    |
 
 ## 6. API 설계(초안)
 
 모든 경로는 로그인한 사용자의 데이터만 다룬다. JSON 요청·응답을 쓴다.
 
-| 메서드 | 경로 | 동작 |
-| --- | --- | --- |
-| `GET` | `/api/connections` | 연결 목록과 상태 |
-| `GET` | `/api/connections/gmail/start` | Gmail 권한 동의 화면으로 이동 |
-| `GET` | `/api/connections/gmail/callback` | 동의 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `GET` | `/api/connections/slack/start` | 슬랙 앱 설치 화면으로 이동 |
-| `GET` | `/api/connections/slack/callback` | 설치 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `POST` | `/api/connections/slack/events` | 슬랙 새 메시지 이벤트 수신 |
-| `DELETE` | `/api/connections/{channel}` | 연결 해제와 그 채널 데이터 삭제 |
-| `GET` | `/api/contacts` | 상대 목록(마지막 메시지 시각 내림차순) |
-| `POST` | `/api/contacts/{id}/merge` | 다른 상대를 같은 사람으로 수동 연결 |
-| `GET` | `/api/contacts/{id}/topics` | 상대의 주제 목록과 분류 상태 |
-| `GET` | `/api/contacts/{id}/messages?topicId=` | 상대(또는 주제)의 대화, 보낸 시각 최신순 |
-| `PATCH` | `/api/messages/{id}/topic` | 대표 주제 직접 수정 |
-| `GET` | `/api/search?q=&limit=&offset=` | 검색 |
-| `GET`, `PUT` | `/api/preferences` | 온보딩 설정 조회·저장 |
+| 메서드       | 경로                                   | 동작                                           |
+| ------------ | -------------------------------------- | ---------------------------------------------- |
+| `GET`        | `/api/connections`                     | 연결 목록과 상태                               |
+| `GET`        | `/api/connections/gmail/start`         | Gmail 권한 동의 화면으로 이동                  |
+| `GET`        | `/api/connections/gmail/callback`      | 동의 결과를 받아 연결 저장, 처음 가져오기 시작 |
+| `GET`        | `/api/connections/slack/start`         | 슬랙 앱 설치 화면으로 이동                     |
+| `GET`        | `/api/connections/slack/callback`      | 설치 결과를 받아 연결 저장, 처음 가져오기 시작 |
+| `POST`       | `/api/connections/slack/events`        | 슬랙 새 메시지 이벤트 수신                     |
+| `DELETE`     | `/api/connections/{channel}`           | 연결 해제와 그 채널 데이터 삭제                |
+| `GET`        | `/api/contacts`                        | 상대 목록(마지막 메시지 시각 내림차순)         |
+| `POST`       | `/api/contacts/{id}/merge`             | 다른 상대를 같은 사람으로 수동 연결            |
+| `GET`        | `/api/contacts/{id}/topics`            | 상대의 주제 목록과 분류 상태                   |
+| `GET`        | `/api/contacts/{id}/messages?topicId=` | 상대(또는 주제)의 대화, 보낸 시각 최신순       |
+| `PATCH`      | `/api/messages/{id}/topic`             | 대표 주제 직접 수정                            |
+| `GET`        | `/api/search?q=&limit=&offset=`        | 검색                                           |
+| `GET`, `PUT` | `/api/preferences`                     | 온보딩 설정 조회·저장                          |
 
 ### 입력 규칙과 오류
 
@@ -175,14 +175,14 @@ lib/preferences/        온보딩과 사용자 설정
 
 ## 10. 기존 데모 코드 처리
 
-| 현재 코드 | 처리 |
-| --- | --- |
-| `lib/parsers/` | 보류. 슬랙 연결 방식이 정해지면 재사용 여부를 정한다 |
-| `lib/grouping/` | 재설계. 이름 기준이라 메일 주소, 받는 사람, 참조인을 표현하지 못한다 |
-| `lib/summary/`, `app/api/summary/` | 기존 데모 요약 코드. MVP 범위에서 제외한다 |
-| `app/page.tsx`, `app/dashboard.css` | 상대 목록, 채팅, 근거 강조 화면을 참고한다 |
-| `lib/onboarding/`, `app/onboarding/` | 재설계. 분류 시점을 표현해야 한다 |
-| `lib/types.ts`, `lib/fixtures/` | 재설계. 공통 타입 변경 규칙을 따른다 |
+| 현재 코드                            | 처리                                                                 |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| `lib/parsers/`                       | 보류. 슬랙 연결 방식이 정해지면 재사용 여부를 정한다                 |
+| `lib/grouping/`                      | 재설계. 이름 기준이라 메일 주소, 받는 사람, 참조인을 표현하지 못한다 |
+| `lib/summary/`, `app/api/summary/`   | 기존 데모 요약 코드. MVP 범위에서 제외한다                           |
+| `app/page.tsx`, `app/dashboard.css`  | 상대 목록, 채팅, 근거 강조 화면을 참고한다                           |
+| `lib/onboarding/`, `app/onboarding/` | 재설계. 분류 시점을 표현해야 한다                                    |
+| `lib/types.ts`, `lib/fixtures/`      | 재설계. 공통 타입 변경 규칙을 따른다                                 |
 
 기존 코드의 삭제와 이동은 아직 하지 않는다.
 

@@ -4,13 +4,13 @@
 
 현재 흐름: 카톡 TXT·슬랙 JSON → `lib/parsers/` → `lib/grouping/` → `lib/summary/`와 `app/api/summary/` → `app/` 화면. `lib/onboarding/`과 `app/onboarding/`은 화면의 블록 구성을 정합니다. 공통 데이터는 `lib/types.ts`, 샘플은 `lib/fixtures/sample.ts`에 있습니다.
 
-| 기존 기능 | 담당 경로 |
-| --- | --- |
-| 파서 | `lib/parsers/` |
-| 상대 묶기 | `lib/grouping/` |
-| 요약 | `lib/summary/`, `app/api/summary/` |
-| 화면 | `app/` (`api/`, `onboarding/` 제외) |
-| 온보딩 | `lib/onboarding/`, `app/onboarding/` |
+| 기존 기능 | 담당 경로                            |
+| --------- | ------------------------------------ |
+| 파서      | `lib/parsers/`                       |
+| 상대 묶기 | `lib/grouping/`                      |
+| 요약      | `lib/summary/`, `app/api/summary/`   |
+| 화면      | `app/` (`api/`, `onboarding/` 제외)  |
+| 온보딩    | `lib/onboarding/`, `app/onboarding/` |
 
 ## 공통 타입 변경
 

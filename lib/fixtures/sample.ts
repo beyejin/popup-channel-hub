@@ -59,7 +59,10 @@ export const sampleSummary: ContactSummary = {
   decided: [{ text: "가벽 3개, 견적 120만 원", messageIds: ["kakao:popup-room:1"] }],
   myPromises: [{ text: "금요일까지 시안 최종본 전달", messageIds: ["kakao:popup-room:2"] }],
   openQuestions: [
-    { text: "반입 시간: 오픈 전날 밤 10시 가능 여부", messageIds: ["slack:C000POP:1700000000.000100"] },
+    {
+      text: "반입 시간: 오픈 전날 밤 10시 가능 여부",
+      messageIds: ["slack:C000POP:1700000000.000100"],
+    },
   ],
   deadlines: [
     {

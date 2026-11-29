@@ -11,7 +11,7 @@ export default function OnboardingPage() {
   const [answers, setAnswers] = useState<OnboardingAnswers>({});
   const [error, setError] = useState("");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     try {
       localStorage.setItem("dashboardConfig", JSON.stringify(buildDashboardConfig(answers)));
@@ -33,14 +33,25 @@ export default function OnboardingPage() {
               <fieldset key={question.id} style={{ border: 0, padding: 0, margin: "0 0 28px" }}>
                 <legend style={{ fontWeight: 700, marginBottom: 12 }}>{question.text}</legend>
                 {question.options.map((option) => (
-                  <label key={option.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", cursor: "pointer" }}>
+                  <label
+                    key={option.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "10px 0",
+                      cursor: "pointer",
+                    }}
+                  >
                     <input
                       type="radio"
                       name={question.id}
                       value={option.id}
                       required
                       checked={answers[question.id] === option.id}
-                      onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
+                      onChange={() => {
+                        setAnswers((current) => ({ ...current, [question.id]: option.id }));
+                      }}
                     />
                     {option.label}
                   </label>
@@ -48,7 +59,9 @@ export default function OnboardingPage() {
               </fieldset>
             ))}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" style={{ padding: "12px 20px", cursor: "pointer" }}>시작하기</button>
+            <button type="submit" style={{ padding: "12px 20px", cursor: "pointer" }}>
+              시작하기
+            </button>
           </form>
         </Stack>
       </div>

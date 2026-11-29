@@ -33,7 +33,7 @@ npm run dev
 ## 문서와 작업 규칙
 
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
-- [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 타입 검사와 빌드를 실행합니다. Vitest 설치와 테스트 실행은 아직 설정하지 않았습니다.
+- [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
 - [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](BRIEFS.md): 현재 코드와 담당 범위
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
@@ -49,7 +49,9 @@ npm run dev
 - [x] DB와 저장 방식 설계 초안 작성
 - [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
 - [ ] PostgreSQL 호스팅 위치, 운영 방식과 설계 초안 팀 검토
-- [ ] Vitest 설치와 테스트 스크립트 설정; IntelliJ HTTP Client로 API 확인
+- [x] Vitest 설치와 테스트 스크립트 설정
+- [ ] IntelliJ HTTP Client로 API 확인
+- [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
 - [ ] 테스트용 Google OAuth와 프로젝트용 Slack 앱으로 실제 읽기 연결 검증 (Google OAuth 클라이언트 생성, Slack 앱 설치 준비 완료, [확인 결과](docs/연결-확인-기록.md))
 - [ ] 구조 초안 팀 검토 후 기존 담당 범위와 브리프 갱신
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
