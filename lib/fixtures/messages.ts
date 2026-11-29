@@ -48,6 +48,7 @@ export const sampleMessageStore: MessageStore = {
       subject: "가벽 견적 문의",
       bodyText:
         "가벽 3개 기준 견적은 120만 원입니다.\n단가 조정이 필요하면 이번 주 안에 알려 주세요.",
+      attachments: [{ name: "가벽_견적서.pdf" }],
       sentAt: "2026-11-25T01:30:00Z",
     },
     {
@@ -114,6 +115,7 @@ export const sampleMessageStore: MessageStore = {
       direction: "received",
       participants: [{ identityId: "i-d-slack", role: "sender" }],
       bodyText: "가벽 도면 최종본 공유합니다. popup 입구 쪽 치수 확인 부탁드려요.",
+      attachments: [{ name: "가벽_도면_최종.png" }, { name: "입구_치수.JPG" }],
       sentAt: "2026-11-30T01:00:00Z",
     },
   ],

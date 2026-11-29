@@ -32,6 +32,8 @@ export interface ChatMessage {
   subject?: string;
   bodyText?: string;
   ccNames: string[];
+  /** 첨부 파일 이름. 내용은 읽지 않는다(PRD 가정 A-11) */
+  attachmentNames: string[];
 }
 
 export const CHANNEL_LABELS: Record<SourceChannel, string> = {
@@ -185,6 +187,7 @@ function toChatMessage(store: MessageStore, message: Message): ChatMessage {
     ccNames: message.participants
       .filter((p) => p.role === "cc")
       .map((p) => identityName(store, p.identityId)),
+    attachmentNames: (message.attachments ?? []).map((attachment) => attachment.name),
   };
 }
 
