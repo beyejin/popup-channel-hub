@@ -5,6 +5,7 @@ import {
   AppShell,
   Avatar,
   Badge,
+  Button,
   Collapsible,
   EmptyState,
   Heading,
@@ -250,6 +251,7 @@ export default function InboxPage() {
             onChange={merge}
           />
         )}
+        <Button label="채널 연결" variant="ghost" size="sm" href="/connections" />
       </HStack>
     </LayoutHeader>
   );
