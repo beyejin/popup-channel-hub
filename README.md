@@ -13,7 +13,7 @@
 - [제품 요구사항(PRD)](docs/prd.md): 무엇을 만드는지, 범위, 결정 사항과 가정
 - [기술 설계(TSD)](docs/TSD.md): 구조, 채널 연결, API, 보안, 검증 계획
 - [DB 설계 초안](docs/DATABASE.md): 데이터와 저장 방식 제안
-- [테스트 케이스](docs/test-case.md): PRD 동작을 확인할 성공·실패 케이스
+- [테스트 케이스](docs/TEST_CASE.md): PRD 동작을 확인할 성공·실패 케이스
 - [공식 MCP 연결 확인 기록](docs/연결-확인-기록.md)
 
 ## 현재 코드 상태
@@ -32,7 +32,8 @@ npm run dev
 
 ## 문서와 작업 규칙
 
-- [작업 규칙](AGENTS.md) · [Claude 지침](CLAUDE.md)
+- [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
+- [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 타입 검사와 빌드를 실행합니다. Vitest 설치와 테스트 실행은 아직 설정하지 않았습니다.
 - [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](BRIEFS.md): 현재 코드와 담당 범위
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
@@ -51,6 +52,7 @@ npm run dev
 - [ ] Vitest 설치와 테스트 스크립트 설정; IntelliJ HTTP Client로 API 확인
 - [ ] 테스트용 Google OAuth와 프로젝트용 Slack 앱으로 실제 읽기 연결 검증 (Google OAuth 클라이언트 생성, Slack 앱 설치 준비 완료, [확인 결과](docs/연결-확인-기록.md))
 - [ ] 구조 초안 팀 검토 후 기존 담당 범위와 브리프 갱신
+- [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
 - [ ] 팀 협업 컨벤션 결정
 - [ ] 1차 MVP 구현과 기능별 검증
 - [ ] 구독 요금, 결제 범위와 실제 사용 검증

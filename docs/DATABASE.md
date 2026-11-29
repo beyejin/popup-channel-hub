@@ -2,7 +2,7 @@
 
 - 상태: `proposed` · 팀 합의 전, 구현 아님
 - 대상: 네 채널의 원문을 사람별 또는 방별로 모아 보는 MVP
-- 관련: [PRD](prd.md), [TSD](TSD.md), [DB 선택 ADR](adr/0007-데이터베이스-저장-방식.md), [테스트](test-case.md)
+- 관련: [PRD](prd.md), [TSD](TSD.md), [DB 선택 ADR](adr/0007-데이터베이스-저장-방식.md), [테스트](TEST_CASE.md)
 
 ## 1. 왜 필요한가
 

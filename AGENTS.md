@@ -1,7 +1,7 @@
 # 작업 규칙 (Claude Code·Codex·Antigravity 공통)
 
 - 한국어와 존댓말을 사용합니다.
-- 시작 전에 `docs/prd.md`, `docs/TSD.md`, `docs/test-case.md`와 `ARCHITECTURE.md`를 읽고, 맡은 기능의 폴더만 수정합니다. 다른 기능의 폴더나 `lib/types.ts`를 바꿔야 하면 멈추고 사용자에게 확인합니다.
+- 시작 전에 `docs/prd.md`, `docs/TSD.md`, `docs/TEST_CASE.md`와 `ARCHITECTURE.md`를 읽고, 맡은 기능의 폴더만 수정합니다. 다른 기능의 폴더나 `lib/types.ts`를 바꿔야 하면 멈추고 사용자에게 확인합니다.
 - 다른 기능이 아직 없으면 `lib/fixtures/sample.ts`의 가짜 데이터로 개발합니다.
 - 실제 대화 파일은 `data/private/`에만 두고 커밋하지 않습니다. 샘플 데이터에 실명·연락처를 넣지 않습니다.
 - `ANTHROPIC_API_KEY`는 `.env.local`에만 둡니다. Claude API 호출은 서버 코드(`lib/summary/`, `app/api/`)에서만 합니다.
@@ -10,7 +10,7 @@
 - 여러 명이 동시에 `main`에 올리므로 맡은 기능 폴더만 바꾸고 커밋은 작게 나눕니다. 충돌이 나면 다른 사람의 변경을 지우지 말고 멈춰서 사용자에게 확인합니다.
 - 커밋 메시지: `type: 한국어 변경 내용` (예: `feat: 카톡 내보내기 파서 추가`)
 - 기능 하나씩 명세 → 구현 → 확인 → 수정 순서로 진행합니다. 테스트가 필요한 기능은 기대 동작을 먼저 테스트로 표현합니다.
-- 자동 테스트 이름에는 `docs/test-case.md`의 TC ID를 붙입니다. 동작이나 설계가 바뀌면 PRD·TSD·테스트 케이스를 같은 커밋에서 맞춥니다.
+- 자동 테스트 이름에는 `docs/TEST_CASE.md`의 TC ID를 붙입니다. 동작이나 설계가 바뀌면 PRD·TSD·테스트 케이스를 같은 커밋에서 맞춥니다.
 - 설계 결정(대안 중 무엇을 왜 골랐는지)은 `docs/adr/`에 남깁니다. 팀 합의 전에는 상태를 `proposed`로 둡니다.
 - 세션을 끝내기 전에 다음 사람이 바로 이어받을 수 있게 README의 할 일 체크와 남은 문제를 갱신합니다.
 - 이 파일은 항상 적용되는 짧은 규칙만 둡니다. 자세한 설명은 `ARCHITECTURE.md`·`docs/`로 연결하고, 규칙은 실제로 반복된 실수가 생겼을 때 한 줄씩 추가합니다.
