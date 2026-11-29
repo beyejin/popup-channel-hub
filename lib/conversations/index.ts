@@ -163,6 +163,15 @@ export function contactMessages(
   return contact ? messagesOf(store, contact).map((message) => toChatMessage(store, message)) : [];
 }
 
+/** 그룹 DM·채널의 대화를 보낸 시각 최신순으로 돌려준다. 방이 아니면 빈 배열이다. */
+export function roomMessages(store: MessageStore, conversationId: string): ChatMessage[] {
+  return store.messages
+    .filter((message) => message.conversationId === conversationId)
+    .filter((message) => isRoomMessage(store, message))
+    .sort(compareLatestFirst)
+    .map((message) => toChatMessage(store, message));
+}
+
 /** 사용자가 같은 사람이라고 고른 두 상대를 합친다. 이름은 대상 상대의 것을 유지한다. */
 export function mergeContacts(contacts: Contact[], targetId: string, sourceId: string): Contact[] {
   const target = contacts.find((contact) => contact.id === targetId);

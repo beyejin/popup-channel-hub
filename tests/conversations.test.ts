@@ -4,6 +4,7 @@ import {
   defaultContacts,
   listConversations,
   mergeContacts,
+  roomMessages,
 } from "../lib/conversations";
 import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
 
@@ -214,5 +215,40 @@ describe("같은 사람 합치기", () => {
       contacts,
     );
     expect(mergeContacts(contacts, contactOf(i.gmailA.id), "contact:없음")).toEqual(contacts);
+  });
+});
+
+describe("대화방", () => {
+  it("TC-S09 대화방을 열면 그 방의 메시지만 최신순으로 보여 준다", () => {
+    const data = store(
+      [
+        slack({
+          id: "dm1",
+          conversationId: "dm-a",
+          sentAt: "2026-11-29T00:00:00Z",
+          participants: [sender(i.slackA.id), to(i.slackMe.id)],
+        }),
+        slack({
+          id: "ch1",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T00:00:00Z",
+          participants: [sender(i.slackA.id)],
+        }),
+        slack({
+          id: "ch2",
+          conversationId: "ch-popup",
+          direction: "sent",
+          sentAt: "2026-11-30T01:00:00Z",
+          participants: [sender(i.slackMe.id)],
+        }),
+      ],
+      [conversation("dm-a", "direct", "slack"), conversation("ch-popup", "channel", "slack")],
+    );
+
+    expect(roomMessages(data, "ch-popup").map((m) => [m.id, m.senderLabel])).toEqual([
+      ["ch2", "나"],
+      ["ch1", "상대 A (슬랙)"],
+    ]);
+    expect(roomMessages(data, "dm-a")).toEqual([]);
   });
 });
