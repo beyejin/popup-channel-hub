@@ -63,6 +63,10 @@ npm run dev
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
 - [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
 - [ ] 1차 MVP 구현과 기능별 검증
+  - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
+  - [ ] API 라우트(`/api/contacts`, `/api/search` 등): 로그인(ADR 0011)과 저장소(ADR 0007) 결정 후. 지금 로직은 메모리의 `MessageStore`를 받는다
+  - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후
+  - [ ] 화면: 새 로직을 쓰는 상대 목록·대화·검색 화면
 - [ ] 구독 요금, 결제 범위와 실제 사용 검증
 
 현재 코드는 Next.js, TypeScript, Astryx UI와 서버 측 Claude API를 사용합니다. 새 MVP의 기술과 운영 방식은 아키텍처 설계에서 확정합니다.
