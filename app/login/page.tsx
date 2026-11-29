@@ -1,9 +1,8 @@
 "use client";
 
-import { AppShell, Avatar, Badge, Button, Heading, HStack, Text, VStack } from "@astryxdesign/core";
+import { AppShell, Avatar, Button, Heading, HStack, Text, VStack } from "@astryxdesign/core";
 import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
-import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 
@@ -12,56 +11,66 @@ import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
 // 한국어가 단어 중간에서 줄바꿈되지 않게 한다.
 const KEEP_WORDS = { wordBreak: "keep-all" } as const;
 
-// 왼쪽 미리보기: 서로 다른 채널의 대화가 한 사람 아래 모이는 모습. 가짜 데이터다.
-const PREVIEW = [
-  { id: "p1", channel: "Gmail", isMine: false, text: "가벽 3개 기준 견적은 120만 원입니다." },
-  { id: "p2", channel: "슬랙", isMine: false, text: "가벽 색상은 화이트로 확정할까요?" },
-  { id: "p3", channel: "슬랙", isMine: true, text: "네, 화이트로 확정해 주세요." },
-];
+const BRAND_PANEL = {
+  background: "var(--color-accent)",
+  borderRadius: "var(--radius-page)",
+  padding: "var(--spacing-10)",
+} as const;
+
+const ON_BRAND = { color: "var(--color-on-accent)" } as const;
+
+// 서로 다른 채널에서 온 같은 상대의 알림. 가짜 데이터다.
+const NOTIFICATIONS = [
+  { id: "n1", channel: "Gmail", time: "오전 10:30", text: "가벽 3개 기준 견적은 120만 원입니다." },
+  { id: "n2", channel: "슬랙", time: "오전 11:00", text: "가벽 색상은 화이트로 확정할까요?" },
+  { id: "n3", channel: "카카오톡", time: "오후 2:10", text: "내일 반입 시간 다시 알려 주세요!" },
+] as const;
+
+const OFFSETS = ["start", "center", "end"] as const;
 
 export default function LoginPage() {
-  const preview = (
-    <Card variant="blue" padding={8} height="100%">
-      <Center height="100%">
-        <VStack gap={5} width="100%" maxWidth={420}>
-          <HStack gap={3}>
-            <Avatar name="가나 스튜디오" size="lg" tooltip={false} />
-            <VStack gap={1}>
-              <Text weight="semibold">가나 스튜디오</Text>
-              <HStack gap={1}>
-                <Badge label="Gmail" />
-                <Badge label="슬랙" />
+  const brand = (
+    <VStack gap={8} vAlign="center" height="100%" style={BRAND_PANEL}>
+      <VStack gap={3} width="100%">
+        {NOTIFICATIONS.map((item, index) => (
+          <HStack key={item.id} hAlign={OFFSETS[index]} width="100%">
+            <Card padding={4} elevation="med" width="80%">
+              <HStack gap={3} vAlign="start">
+                <Avatar name="가나 스튜디오" size="md" tooltip={false} />
+                <VStack gap={1}>
+                  <HStack gap={2}>
+                    <Text weight="semibold">가나 스튜디오</Text>
+                    <Text type="supporting" size="sm">
+                      {item.channel} · {item.time}
+                    </Text>
+                  </HStack>
+                  <Text style={KEEP_WORDS}>{item.text}</Text>
+                </VStack>
               </HStack>
-            </VStack>
+            </Card>
           </HStack>
-          <ChatMessageList align="top">
-            {PREVIEW.map((message) => (
-              <ChatMessage
-                key={message.id}
-                sender={message.isMine ? "user" : "assistant"}
-                name={message.isMine ? "나" : `가나 스튜디오 (${message.channel})`}
-              >
-                <ChatMessageBubble>
-                  <Text>{message.text}</Text>
-                </ChatMessageBubble>
-              </ChatMessage>
-            ))}
-          </ChatMessageList>
-        </VStack>
-      </Center>
-    </Card>
+        ))}
+      </VStack>
+      <Heading level={2} type="display-3" style={ON_BRAND}>
+        채널은 달라도, 상대는 한 사람
+      </Heading>
+    </VStack>
   );
 
   const login = (
     <Center height="100%">
-      <VStack gap={8} width="100%" maxWidth={380}>
+      <VStack gap={10} width="100%" maxWidth={400}>
+        <Heading level={3} color="accent">
+          팝업 채널 허브
+        </Heading>
         <VStack gap={4}>
-          <Heading level={1} type="display-3" style={KEEP_WORDS}>
-            흩어진 협업 대화를 사람별로
+          <Heading level={1} type="display-1" style={KEEP_WORDS}>
+            흩어진 대화,
+            <br />
+            사람별로 한 번에
           </Heading>
-          <Text type="supporting" textWrap="pretty" style={KEEP_WORDS}>
-            메일, 슬랙, 카카오톡, 인스타그램 DM에서 같은 상대와 나눈 대화를 한 곳에 모아 보고
-            검색합니다.
+          <Text type="large" textWrap="pretty" style={KEEP_WORDS}>
+            메일, 슬랙, 카카오톡, 인스타그램 DM에서 같은 상대와 나눈 대화를 모아 보고 검색하세요.
           </Text>
         </VStack>
         <VStack gap={3}>
@@ -81,8 +90,8 @@ export default function LoginPage() {
         height="fill"
         content={
           <LayoutContent padding={4}>
-            <Grid columns={{ minWidth: 360, max: 2 }} gap={4} height="100%">
-              {preview}
+            <Grid columns={{ minWidth: 380, max: 2 }} gap={8} height="100%">
+              {brand}
               {login}
             </Grid>
           </LayoutContent>
