@@ -34,7 +34,7 @@ npm run dev
 
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
-- [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](BRIEFS.md): 현재 코드와 담당 범위
+- [기존 데모 구조](ARCHITECTURE.md) · [기존 담당 브리프](docs/BRIEFS.md): 현재 코드와 담당 범위
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
 ## 할 일과 남은 문제
