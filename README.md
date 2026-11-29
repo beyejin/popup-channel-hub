@@ -56,7 +56,7 @@ npm run dev
 - [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
 - [x] 슬랙 API 약관의 저장 조항 확인(2026-11-30 태웅): 외부 배포 앱은 다른 조직 메시지의 장기 저장·색인이 금지되고 허용 기간은 정의되지 않음. 저장하지 않고 조회할 때 불러오는 방식으로 제안, 예진 확인 필요([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#저장하지-않고-불러오기-2026-11-30))
-- [ ] 구현 전 확인: Vercel 크론 요금제(5분 확인), 백그라운드 작업 큐 제품, Supabase 서울 리전·무료 일시 중지 조건
+- [ ] 배포 환경 설정: Vercel의 GitHub 저장소 접근·배포와 Supabase Cron 5분 호출, Supabase 프로젝트의 일시 중지 조건 확인
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
@@ -65,7 +65,8 @@ npm run dev
 - [x] Gmail API 학교 계정 읽기 확인 (받은·보낸 메일 목록과 기본 정보, [확인 결과](docs/연결-확인-기록.md))
 - [x] Gmail API 본문 데이터·스레드 소속·변경 이력 조회 확인 ([결과](docs/연결-확인-기록.md))
 - [x] 다른 계정에서 보낸 시험 메일의 학교 Gmail 수신과 변경 이력 감지 확인 ([결과](docs/연결-확인-기록.md))
-- [ ] Gmail 실제 3개월 가져오기·신규 메일 자동 동기화, 여러 답장 스레드와 Slack 앱 실제 읽기 검증
+- [x] Gmail 실제 3개월 가져오기와 수동 동기화 후 시험 메일 DB 저장 확인
+- [ ] Gmail 자동 크론 실행과 여러 답장 스레드, Slack 앱 실제 읽기 검증
 - [ ] 도구 출력에 노출된 데스크톱 클라이언트 보안 비밀번호(`****f954`) 사용 중지 여부 콘솔에서 확인
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
 - [x] MVP 구조와 담당 범위 정리: [ARCHITECTURE](ARCHITECTURE.md)에 MVP 폴더별 담당 표, 공통 메시지 형식은 `lib/messages`로 확정. 빈 `lib/summaries`·`lib/preferences` 삭제, 온보딩은 MVP 제외
@@ -81,10 +82,10 @@ npm run dev
   - [x] Google 로그인(Better Auth 1.7, ADR 0011): Supabase 서울 프로젝트에 로그인 표 생성([0001_auth.sql](lib/db/migrations/0001_auth.sql)), `/login` 버튼 연결, 로컬에서 학교 계정 로그인과 세션 저장 확인. 같은 Google 프로젝트에서 전에 허용한 `gmail.readonly`가 로그인 토큰에 섞여 와서 로그인 토큰은 저장하지 않음. DB 연결은 Supabase CA 인증서(`lib/db/supabase-ca.ts`, 2031-04 만료)로 검증
   - [x] 로그인 필요 화면 보호(`proxy.ts`, 쿠키만 보는 빠른 확인), 채널 토큰 암호화(`lib/db/tokens.ts`, TC-S38·F13)
   - [x] Gmail 연결 시작·콜백(`/api/connections/gmail/start`·`callback`): `gmail.readonly`만 요청하고 계정 선택 화면을 띄움. 학교 계정으로 연결해 `connections`에 주소와 암호화된 refresh token 저장 확인.
-  - [x] Gmail 처음 3개월 가져오기: 연결 직후 응답을 보낸 뒤(`after`) 받은·보낸 메일을 공통 형식으로 바꿔 DB에 저장. 가짜 Gmail 응답으로 TC-S01·S02·F05 확인, 실제 DB 저장소는 가짜 데이터로 중복 방지와 연결 삭제 시 함께 삭제를 확인. 학교 계정 297개를 약 134초에 가져와 저장하고 상태와 동기화 시작점을 확인함. 배포 환경의 함수 실행 시간 한도는 확인 필요
-  - [x] Gmail 새 메일 동기화(`/api/cron/gmail-sync`, TC-S39·S40·F14): refresh token으로 접근 토큰을 갱신하고 `history.list`로 바뀐 것만 가져옴. 시작점이 만료되면 3개월을 다시 가져오고, 15분 넘게 멈춘 처음 가져오기도 이어서 함. 실제 학교 계정 토큰 갱신 확인. **크론 일정(`vercel.json`)은 요금제 확인 전이라 넣지 않음**
+  - [x] Gmail 처음 3개월 가져오기: 연결 직후 응답을 보낸 뒤(`after`) 받은·보낸 메일을 공통 형식으로 바꿔 DB에 저장. 가짜 Gmail 응답으로 TC-S01·S02·F05 확인, 실제 DB 저장소는 가짜 데이터로 중복 방지와 연결 삭제 시 함께 삭제를 확인. 학교 계정 297개를 약 134초에 가져와 저장하고 상태와 동기화 시작점을 확인함. 새 페이지 체크포인트로 시간 초과 뒤에도 이어서 가져옴(TC-S42)
+  - [x] Gmail 새 메일 동기화(`/api/cron/gmail-sync`, TC-S39·S40·F14): refresh token으로 접근 토큰을 갱신하고 `history.list`로 바뀐 것만 가져옴. 시작점이 만료되면 3개월을 다시 가져옴. 실제 학교 계정 토큰 갱신 확인. Supabase Cron이 이 API를 5분마다 호출하도록 배포 환경을 연결할 예정
   - [x] 연결 목록 `GET /api/connections`(토큰 제외), Gmail 연결 해제 `DELETE /api/connections/gmail`(토큰 취소 후 삭제, TC-S18). 임시 사용자로 Gmail만 지워지고 슬랙은 남는 것 확인(TC-S23)
-  - 남은 것: 외부 스케줄러와 공개 배포 주소 확인, 화면에서 `?gmail=` 결과 표시(태웅 화면). 학교 계정으로 보낸 시험 메일이 동기화 전 DB에 없다가 동기화 후 저장된 것을 확인함. 외부 스케줄러를 통한 자동 실행은 미확인
+  - 남은 것: Vercel 배포와 Supabase Cron 연결·실제 자동 실행 확인, 화면에서 `?gmail=` 결과 표시(태웅 화면). 학교 계정으로 보낸 시험 메일은 수동 동기화 후 DB 저장까지 확인함
   - [ ] 로그아웃 버튼: 화면 폴더라 태웅과 위치 정하기 (`authClient.signOut()`)
   - [ ] API 라우트(`/api/contacts`, `/api/search` 등): [상세 명세와 구현 순서](docs/API-상세-명세.md)를 제안하고, 사용자별 DB 메시지를 기존 `MessageStore`로 읽는 기반을 추가함. 상대 목록·대화 조회와 검색 API는 Gmail만 조회하며 `coverage`로 범위를 표시함. 상대 ID 저장과 나머지 API는 아직 미구현. 슬랙 신원·방 메타데이터 보관 범위 확인 필요. 로컬 서버에서 세 API의 비로그인 401 확인, 로그인 세션으로 실제 요청은 미확인
   - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후

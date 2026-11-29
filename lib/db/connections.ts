@@ -70,8 +70,8 @@ export interface SyncTarget {
 }
 
 /**
- * 크론이 처리할 Gmail 연결. 끝난 연결은 새 메일을, 가져오다 멈춘 연결(15분 넘게 `importing`)과
- * 아직 가져오지 않은 연결은 처음 가져오기를 다시 한다. 실패한 연결은 다시 연결할 때까지 두지 않는다.
+ * 크론이 처리할 Gmail 연결. 끝난 연결은 새 메일을, 가져오다 멈춘 연결(15분 넘게 `importing`)은
+ * 저장된 페이지부터 다시 가져온다. 아직 가져오지 않은 연결은 처음 가져오고, 실패한 연결은 제외한다.
  */
 export async function gmailSyncTargets(): Promise<SyncTarget[]> {
   const result = await pool.query<Omit<SyncTarget, "refreshToken"> & { credentials: string }>(

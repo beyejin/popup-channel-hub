@@ -18,8 +18,11 @@ export interface GmailMessage {
 }
 
 export interface GmailApi {
-  /** 검색어에 맞는 메시지 ID를 페이지 단위로 돌려준다 */
-  listMessageIds(query: string): Promise<string[][]>;
+  /** 검색어에 맞는 메시지 ID 한 페이지와 다음 위치를 돌려준다 */
+  listMessagePage(
+    query: string,
+    pageToken?: string,
+  ): Promise<{ messageIds: string[]; nextPageToken?: string }>;
   getMessage(id: string): Promise<GmailMessage>;
   /** 이후 변경분 동기화(history.list)의 시작점 */
   getHistoryId(): Promise<string>;
@@ -78,19 +81,17 @@ export function createGmailApi(
   }
 
   return {
-    async listMessageIds(query) {
-      const pages: string[][] = [];
-      let pageToken: string | undefined;
-      do {
-        const params = new URLSearchParams({ q: query, maxResults: "500" });
-        if (pageToken !== undefined) params.set("pageToken", pageToken);
-        const body = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(
-          `/messages?${params.toString()}`,
-        );
-        pages.push((body.messages ?? []).map((m) => m.id));
-        pageToken = body.nextPageToken;
-      } while (pageToken !== undefined);
-      return pages;
+    async listMessagePage(query, pageToken) {
+      // 5개씩 상세 조회해 함수가 중단돼도 다음 실행에서 가까운 위치부터 재개한다.
+      const params = new URLSearchParams({ q: query, maxResults: "5" });
+      if (pageToken !== undefined) params.set("pageToken", pageToken);
+      const body = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(
+        `/messages?${params.toString()}`,
+      );
+      return {
+        messageIds: (body.messages ?? []).map((m) => m.id),
+        ...(body.nextPageToken === undefined ? {} : { nextPageToken: body.nextPageToken }),
+      };
     },
     getMessage: (id) => get<GmailMessage>(`/messages/${encodeURIComponent(id)}?format=full`),
     getHistoryId: async () => (await get<{ historyId: string }>("/profile")).historyId,

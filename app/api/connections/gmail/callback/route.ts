@@ -11,6 +11,8 @@ import { importRecent } from "@/lib/connections/gmail/import";
 import { saveConnection } from "@/lib/db/connections";
 import { createImportStore } from "@/lib/db/messages";
 
+export const maxDuration = 60;
+
 // Gmail 동의 결과를 받아 연결을 저장하고, 응답을 보낸 뒤 최근 3개월을 가져온다(TC-S01).
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -44,7 +46,7 @@ export async function GET(request: NextRequest) {
       externalAccountId: myAddress,
       credentials: tokens.refreshToken,
     });
-    // NOTE: 배포 환경의 함수 실행 시간 한도를 넘을 수 있다. 작업 큐는 TSD 미확인 항목이다.
+    // 시간 한도에 도달하면 저장한 페이지 위치에서 다음 크론 호출이 이어서 가져온다.
     after(() =>
       importRecent({
         gmail: createGmailApi(tokens.accessToken),

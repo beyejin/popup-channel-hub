@@ -95,8 +95,9 @@ lib/search/             검색
 - Google 로그인(Better Auth)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
 - Gmail API의 `429` 또는 사용량 한도 사유가 있는 `403`은 최대 일곱 번 기다렸다 재시도한다. 일반 권한 오류는 즉시 실패한다(TC-S41·F15). 메일 상세 조회는 한 번에 최대 다섯 개를 호출한다.
 - 처음 연결하면 `messages.list`에 기간 검색어를 붙여 최근 3개월의 받은·보낸 메일을 가져온다.
+- 가져오기 기준 시각, Gmail 시작점(`historyId`), 다음 페이지 토큰을 `connections`에 저장한다. 한 페이지는 5개 메일로 제한하고 각 페이지를 DB에 저장한 뒤 토큰을 갱신해, 60초 실행 한도에 도달하면 다음 크론 호출에서 그 위치부터 재개한다(TC-S42). 이미 저장한 페이지를 다시 처리해도 원본 메일 ID의 upsert로 중복되지 않는다.
 - 이후에는 마지막 `historyId`부터 `history.list`로 바뀐 것만 가져온다.
-- 새 메일 확인은 Vercel Cron으로 5분마다 한다([PRD Gmail 연결](prd.md#6-1-gmail-연결)). Vercel Hobby 요금제는 크론을 하루 1회로 제한하는 것으로 알려져 있어, 요금제나 다른 스케줄러(Supabase `pg_cron` 등)를 확인한다. 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.
+- Supabase Cron(`pg_cron`과 `pg_net`)이 배포된 `/api/cron/gmail-sync`를 5분마다 `CRON_SECRET`으로 호출한다. 주소와 비밀값은 Supabase Vault에 저장한다. 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.
 - Google 앱은 테스트 상태로 운영하고 테스트 사용자로 시연한다. 공개 출시 전에 제한 범위 검증을 받는다.
 
 ### 4-2. 슬랙

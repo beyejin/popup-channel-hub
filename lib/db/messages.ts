@@ -1,4 +1,4 @@
-import type { ImportStore } from "../connections/gmail/import";
+import type { ImportCheckpoint, ImportStore } from "../connections/gmail/import";
 import type { ImportBatch } from "../messages";
 import { pool } from "./index";
 
@@ -9,9 +9,41 @@ export function createImportStore(userId: string, connectionId: string): ImportS
       await pool.query(
         `update "connections"
          set "status" = $3, "sync_cursor" = coalesce($4, "sync_cursor"), "updated_at" = now(),
+             "import_cursor" = case when $3 = 'done' then null else "import_cursor" end,
+             "import_since" = case when $3 = 'done' then null else "import_since" end,
              "last_synced_at" = case when $3 = 'done' then now() else "last_synced_at" end
          where "id" = $1 and "user_id" = $2`,
         [connectionId, userId, status, syncCursor ?? null],
+      );
+    },
+
+    async getImportCheckpoint() {
+      const result = await pool.query<{
+        since: Date | null;
+        historyId: string | null;
+        pageToken: string | null;
+      }>(
+        `select "import_since" as "since", "sync_cursor" as "historyId",
+                "import_cursor" as "pageToken"
+         from "connections" where "id" = $1 and "user_id" = $2`,
+        [connectionId, userId],
+      );
+      const row = result.rows.at(0);
+      if (row?.since === null || row === undefined) return null;
+      return {
+        since: row.since,
+        historyId: row.historyId,
+        pageToken: row.pageToken,
+      } satisfies ImportCheckpoint;
+    },
+
+    async saveImportCheckpoint(checkpoint) {
+      await pool.query(
+        `update "connections"
+         set "status" = 'importing', "import_since" = $3, "sync_cursor" = $4,
+             "import_cursor" = $5, "updated_at" = now()
+         where "id" = $1 and "user_id" = $2`,
+        [connectionId, userId, checkpoint.since, checkpoint.historyId, checkpoint.pageToken],
       );
     },
 

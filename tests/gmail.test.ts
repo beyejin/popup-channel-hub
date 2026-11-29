@@ -8,7 +8,11 @@ import {
 } from "../lib/connections/gmail/api";
 import { toImportBatch } from "../lib/connections/gmail/convert";
 import { disconnectGmail } from "../lib/connections/gmail/disconnect";
-import { importRecent, type ImportStore } from "../lib/connections/gmail/import";
+import {
+  importRecent,
+  type ImportCheckpoint,
+  type ImportStore,
+} from "../lib/connections/gmail/import";
 import { syncChanges } from "../lib/connections/gmail/sync";
 import { mergeImport, type MessageStore } from "../lib/messages";
 
@@ -74,9 +78,11 @@ function fakeGmail(
   messages: GmailMessage[],
   failOn?: string,
   history: GmailApi["listHistory"] = () => Promise.resolve({ messageIds: [], historyId: "h-1" }),
+  page: (pageToken?: string) => Promise<{ messageIds: string[]; nextPageToken?: string }> = () =>
+    Promise.resolve({ messageIds: messages.map((m) => m.id) }),
 ): GmailApi {
   return {
-    listMessageIds: () => Promise.resolve([messages.map((m) => m.id)]),
+    listMessagePage: (_query, pageToken) => page(pageToken),
     getMessage: (id) => {
       if (id === failOn) return Promise.reject(new Error(`Gmail 500 (${SECRET_BODY})`));
       const found = messages.find((m) => m.id === id);
@@ -91,6 +97,7 @@ function memoryStore() {
   let data: MessageStore = { identities: [], conversations: [], messages: [] };
   const statuses: string[] = [];
   const cursors: (string | undefined)[] = [];
+  let checkpoint: ImportCheckpoint | null = null;
   const store: ImportStore = {
     setStatus: (status, cursor) => {
       statuses.push(status);
@@ -101,8 +108,13 @@ function memoryStore() {
       data = mergeImport(data, batch);
       return Promise.resolve();
     },
+    getImportCheckpoint: () => Promise.resolve(checkpoint),
+    saveImportCheckpoint: (next) => {
+      checkpoint = next;
+      return Promise.resolve();
+    },
   };
-  return { store, statuses, cursors, data: () => data };
+  return { store, statuses, cursors, data: () => data, checkpoint: () => checkpoint };
 }
 
 afterEach(() => {
@@ -182,6 +194,45 @@ describe("Gmail 처음 가져오기", () => {
 
     expect(statuses).toEqual(["importing", "failed"]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET_BODY);
+  });
+
+  it("TC-S42 오류 뒤에는 저장한 Gmail 페이지부터 가져오기를 이어간다", async () => {
+    const { store, data, checkpoint } = memoryStore();
+    const pageTokens: (string | undefined)[] = [];
+    const page = (pageToken?: string) => {
+      pageTokens.push(pageToken);
+      return Promise.resolve(
+        pageToken === "page-2"
+          ? { messageIds: ["g2"] }
+          : { messageIds: ["g1"], nextPageToken: "page-2" },
+      );
+    };
+
+    await importRecent({
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS], "g2", undefined, page),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    });
+    expect(checkpoint()?.pageToken).toBe("page-2");
+    // 서버 함수가 강제 종료되면 importing 상태와 마지막 체크포인트가 남는다.
+    await store.setStatus("importing");
+
+    await importRecent({
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS], undefined, undefined, page),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: new Date("2026-12-01T00:00:00Z"),
+    });
+
+    expect(pageTokens).toEqual([undefined, "page-2", "page-2"]);
+    expect(
+      data()
+        .messages.map((message) => message.externalId)
+        .sort(),
+    ).toEqual(["g1", "g2"]);
   });
 });
 
@@ -314,5 +365,41 @@ describe("Gmail 사용량 한도", () => {
     });
     await expect(limited.getHistoryId()).rejects.toMatchObject({ status: 403 });
     expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 64000]);
+  });
+
+  it("TC-S42 Gmail API는 한 번에 한 페이지와 재개 토큰만 읽는다", async () => {
+    const pageRequests: { pageToken: string | null; maxResults: string | null }[] = [];
+    const api = createGmailApi("token", {
+      fetch: (url) => {
+        const requestUrl =
+          typeof url === "string" ? url : url instanceof Request ? url.url : url.href;
+        const params = new URL(requestUrl).searchParams;
+        pageRequests.push({
+          pageToken: params.get("pageToken"),
+          maxResults: params.get("maxResults"),
+        });
+        return Promise.resolve(
+          new Response(
+            JSON.stringify(
+              pageRequests.length === 1
+                ? { messages: [{ id: "g1" }], nextPageToken: "page-2" }
+                : { messages: [{ id: "g2" }] },
+            ),
+          ),
+        );
+      },
+    });
+
+    await expect(api.listMessagePage("after:123")).resolves.toEqual({
+      messageIds: ["g1"],
+      nextPageToken: "page-2",
+    });
+    await expect(api.listMessagePage("after:123", "page-2")).resolves.toEqual({
+      messageIds: ["g2"],
+    });
+    expect(pageRequests).toEqual([
+      { pageToken: null, maxResults: "5" },
+      { pageToken: "page-2", maxResults: "5" },
+    ]);
   });
 });

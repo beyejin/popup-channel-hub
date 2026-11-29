@@ -394,6 +394,14 @@
 - [ ] **행동:** Gmail API를 부른다.
 - [ ] **Expected response:** 1, 2, 4, 8, 16, 32초 기다린 뒤 정상 결과를 돌려준다.
 
+### TC-S42 — Gmail 처음 가져오기를 저장한 페이지부터 재개한다
+
+- [ ] **Endpoint:** `GET /api/cron/gmail-sync` (로직은 `lib/connections/gmail/import.ts`)
+- [ ] **Request:** 크론 비밀값을 담아 호출
+- [ ] **준비:** 페이지가 둘 이상인 Gmail 결과, 첫 페이지 저장 후 실행 중단, DB에 남은 페이지 토큰과 기준 시각
+- [ ] **행동:** 다음 크론 호출에서 처음 가져오기를 재개한다.
+- [ ] **Expected response:** 저장된 페이지 토큰부터 가져오고, 처음 저장한 3개월 기준 시각을 유지하며, 앞 페이지의 메일을 중복 저장하지 않는다.
+
 ### TC-F03 — 로그인하지 않은 요청
 
 - [ ] **Endpoint:** `GET /api/contacts` (제안)

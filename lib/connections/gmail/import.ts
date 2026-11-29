@@ -4,9 +4,18 @@ import { toImportBatch } from "./convert";
 
 export type ImportStatus = "importing" | "done" | "failed";
 
+export interface ImportCheckpoint {
+  since: Date;
+  historyId: string | null;
+  /** null은 첫 페이지, 빈 문자열은 모든 페이지를 저장한 상태 */
+  pageToken: string | null;
+}
+
 export interface ImportStore {
   setStatus(status: ImportStatus, syncCursor?: string): Promise<void>;
   saveBatch(batch: ImportBatch): Promise<void>;
+  getImportCheckpoint(): Promise<ImportCheckpoint | null>;
+  saveImportCheckpoint(checkpoint: ImportCheckpoint): Promise<void>;
 }
 
 // 한 번에 동시에 받는 메일 수. Gmail 사용량 한도를 넘지 않게 작게 둔다.
@@ -37,7 +46,7 @@ export function importSince(now: Date): Date {
 }
 
 /**
- * 처음 연결했을 때 최근 3개월의 받은·보낸 메일을 가져온다(TC-S01).
+ * 처음 연결했을 때 최근 3개월의 받은·보낸 메일을 페이지 단위로 가져온다(TC-S01, S42).
  * 실패하면 상태를 `failed`로 두고, 로그에는 토큰과 메일 내용을 남기지 않는다(TC-F05).
  */
 export async function importRecent(input: {
@@ -47,19 +56,45 @@ export async function importRecent(input: {
   myAddress: string;
   now?: Date;
 }): Promise<ImportStatus> {
-  const since = importSince(input.now ?? new Date());
-  await input.store.setStatus("importing");
   try {
-    // 동기화 시작점을 먼저 잡아 두어야 가져오는 동안 온 메일을 놓치지 않는다.
-    const historyId = await input.gmail.getHistoryId();
+    await input.store.setStatus("importing");
+    const saved = await input.store.getImportCheckpoint();
+    let checkpoint = saved;
+    if (checkpoint === null) {
+      checkpoint = {
+        since: importSince(input.now ?? new Date()),
+        historyId: null,
+        pageToken: null,
+      };
+      await input.store.saveImportCheckpoint(checkpoint);
+    }
+
+    const since = checkpoint.since;
+    let historyId = checkpoint.historyId;
+    let pageToken = checkpoint.pageToken;
+    if (historyId === null) {
+      historyId = await input.gmail.getHistoryId();
+      await input.store.saveImportCheckpoint({ since, historyId, pageToken });
+    }
+
+    if (pageToken === "") {
+      await input.store.setStatus("done", historyId);
+      return "done";
+    }
+
     const query = `after:${String(Math.floor(since.getTime() / 1000))}`;
-    for (const page of await input.gmail.listMessageIds(query)) {
-      const fetched = await fetchMessages(input.gmail, page);
+    let hasMore = true;
+    while (hasMore) {
+      const page = await input.gmail.listMessagePage(query, pageToken ?? undefined);
+      const fetched = await fetchMessages(input.gmail, page.messageIds);
       // 검색어와 별개로 기준 시점보다 오래된 메일은 버린다.
       const recent = fetched.filter((m) => Number(m.internalDate) >= since.getTime());
       await input.store.saveBatch(
         toImportBatch(recent, { connectionId: input.connectionId, myAddress: input.myAddress }),
       );
+      pageToken = page.nextPageToken ?? "";
+      await input.store.saveImportCheckpoint({ since, historyId, pageToken });
+      hasMore = pageToken !== "";
     }
     await input.store.setStatus("done", historyId);
     return "done";
