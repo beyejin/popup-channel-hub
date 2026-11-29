@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   AppShell,
+  Avatar,
   Badge,
   Collapsible,
   EmptyState,
@@ -12,12 +13,16 @@ import {
   TextInput,
   VStack,
 } from "@astryxdesign/core";
+import { useHotkeys } from "@astryxdesign/core/hooks";
+import { Kbd } from "@astryxdesign/core/Kbd";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
 import { Layout, LayoutContent, LayoutHeader, LayoutPanel } from "@astryxdesign/core/Layout";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Selector } from "@astryxdesign/core/Selector";
 import type { ChatMessage as ChatMessageData, ConversationLocation } from "@/lib/conversations";
 import {
+  CHANNEL_LABELS,
   contactMessages,
   defaultContacts,
   listConversations,
@@ -25,6 +30,7 @@ import {
   roomMessages,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
+import type { SourceChannel } from "@/lib/messages";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 
 // 저장은 UTC, 화면은 한국 시간(PRD 가정 A-12)
@@ -39,14 +45,26 @@ const koreanTimeParts = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-function formatTime(sentAt: string): string {
-  const parts = Object.fromEntries(
+function timeParts(sentAt: string): Record<string, string> {
+  return Object.fromEntries(
     koreanTimeParts.formatToParts(new Date(sentAt)).map((part) => [part.type, part.value]),
   );
+}
+
+function formatTime(sentAt: string): string {
+  const parts = timeParts(sentAt);
   return `${parts.year}. ${parts.month}. ${parts.day}. ${parts.hour}:${parts.minute}`;
 }
 
+/** 목록용 짧은 시각. 연도를 뺀다. */
+function formatShortTime(sentAt: string): string {
+  const parts = timeParts(sentAt);
+  return `${parts.month}. ${parts.day}. ${parts.hour}:${parts.minute}`;
+}
+
 const store = sampleMessageStore;
+const ALL_CHANNELS = "all";
+const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
 
 export default function InboxPage() {
   const [contacts, setContacts] = useState(() => defaultContacts(store));
@@ -57,6 +75,11 @@ export default function InboxPage() {
   });
   const [query, setQuery] = useState("");
   const [highlightId, setHighlightId] = useState<string>();
+  const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
+  const visibleItems =
+    channelFilter === ALL_CHANNELS
+      ? items
+      : items.filter((item) => item.channels.includes(channelFilter as SourceChannel));
 
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
@@ -83,6 +106,37 @@ export default function InboxPage() {
     }
   }
 
+  // 목록에서 위아래 대화로 이동한다. 지금 대화가 목록에 없으면 첫 대화를 연다.
+  function moveSelection(step: number) {
+    const index = visibleItems.findIndex(
+      (item) => item.kind === selected?.kind && item.id === selected.id,
+    );
+    const next = visibleItems.at(index === -1 ? 0 : Math.max(0, index + step));
+    if (next) open({ kind: next.kind, id: next.id });
+  }
+
+  useHotkeys([
+    {
+      keys: "mod+k",
+      allowInInputs: true,
+      onPress: () => {
+        document.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+      },
+    },
+    {
+      keys: "alt+ArrowUp",
+      onPress: () => {
+        moveSelection(-1);
+      },
+    },
+    {
+      keys: "alt+ArrowDown",
+      onPress: () => {
+        moveSelection(1);
+      },
+    },
+  ]);
+
   function merge(sourceId: string | null) {
     if (!sourceId || selected?.kind !== "contact") return;
     setContacts((list) => mergeContacts(list, selected.id, sourceId));
@@ -101,6 +155,27 @@ export default function InboxPage() {
           onChange={setQuery}
           hasClear
         />
+        <HStack gap={2}>
+          <Kbd keys="mod+k" />
+          <Text type="supporting">검색</Text>
+          <Kbd keys="alt+up" />
+          <Kbd keys="alt+down" />
+          <Text type="supporting">대화 이동</Text>
+        </HStack>
+        {storeChannels.length > 1 && !parsed.ok && (
+          <SegmentedControl
+            label="채널"
+            size="sm"
+            layout="fill"
+            value={channelFilter}
+            onChange={setChannelFilter}
+          >
+            <SegmentedControlItem value={ALL_CHANNELS} label="전체" />
+            {storeChannels.map((channel) => (
+              <SegmentedControlItem key={channel} value={channel} label={CHANNEL_LABELS[channel]} />
+            ))}
+          </SegmentedControl>
+        )}
         {parsed.ok ? (
           results.length > 0 ? (
             <List header="검색 결과" hasDividers edge="flush">
@@ -108,7 +183,7 @@ export default function InboxPage() {
                 <ListItem
                   key={result.messageId}
                   label={result.subject ?? result.bodyText ?? "(본문 없음)"}
-                  description={formatTime(result.sentAt)}
+                  description={`${CHANNEL_LABELS[result.channel]} · ${formatShortTime(result.sentAt)}`}
                   onClick={() => {
                     const location = result.locations.at(0);
                     if (location) open(location, result.messageId);
@@ -120,13 +195,32 @@ export default function InboxPage() {
             <EmptyState isCompact title="결과 없음" description="다른 검색어로 찾아보세요." />
           )
         ) : (
-          <List header="상대" hasDividers edge="flush">
-            {items.map((item) => (
+          <List hasDividers edge="flush">
+            {visibleItems.map((item) => (
               <ListItem
                 key={item.id}
+                align="first-line"
+                startContent={
+                  <Avatar
+                    name={item.title}
+                    size="md"
+                    shape={item.kind === "room" ? "rounded" : "circle"}
+                    tooltip={false}
+                  />
+                }
                 label={item.title}
-                description={formatTime(item.lastMessageAt)}
-                endContent={item.kind === "room" ? <Badge label="대화방" /> : undefined}
+                description={
+                  <VStack gap={0}>
+                    <Text type="supporting" maxLines={1}>
+                      {item.preview}
+                    </Text>
+                    <Text type="supporting" size="sm">
+                      {item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
+                      {item.kind === "room" ? " 대화방" : ""}
+                    </Text>
+                  </VStack>
+                }
+                endContent={<Text type="supporting">{formatShortTime(item.lastMessageAt)}</Text>}
                 isSelected={item.kind === selected?.kind && item.id === selected.id}
                 onClick={() => {
                   open({ kind: item.kind, id: item.id });
