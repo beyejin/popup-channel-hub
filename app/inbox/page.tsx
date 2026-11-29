@@ -36,9 +36,10 @@ import {
 import { sampleMessageStore } from "@/lib/fixtures/messages";
 import type { ReplyStatus } from "@/lib/inquiries";
 import { REPLY_STATUS_LABELS, replyStatuses } from "@/lib/inquiries";
-import type { SourceChannel } from "@/lib/messages";
+import { mergeImport, type SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
+import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
 // 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
@@ -82,15 +83,26 @@ function ReplyBadge({ status }: { status?: ReplyStatus }) {
   return <Badge variant="info" label={REPLY_STATUS_LABELS[status]} />;
 }
 
-const store = sampleMessageStore;
 const ALL_CHANNELS = "all";
 const ALL_STATUSES = "all";
 const AWAITING_ONLY = "awaitingReply";
-const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
 
 export default function InboxPage() {
   const now = useNow();
-  const [contacts, setContacts] = useState(() => defaultContacts(store));
+  // 가짜 데이터에 슬랙에서 불러온 메시지를 더한다. 상대 목록은 사용자의 합치기를 지키며 새 상대만 더한다.
+  const [data, setData] = useState(() => ({
+    store: sampleMessageStore,
+    contacts: defaultContacts(sampleMessageStore),
+  }));
+  const { store, contacts } = data;
+  const slackState = useSlackImport((batch) => {
+    setData((current) => {
+      const next = mergeImport(current.store, batch);
+      return { store: next, contacts: addNewContacts(current.contacts, next) };
+    });
+  });
+  const slackStatus = slackStatusText(slackState);
+  const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
   const items = listConversations(store, contacts);
   const [selected, setSelected] = useState<ConversationLocation | undefined>(() => {
     const first = items.at(0);
@@ -177,16 +189,27 @@ export default function InboxPage() {
 
   function merge(sourceId: string | null) {
     if (!sourceId || selected?.kind !== "contact") return;
-    setContacts((list) => mergeContacts(list, selected.id, sourceId));
+    setData((current) => ({
+      ...current,
+      contacts: mergeContacts(current.contacts, selected.id, sourceId),
+    }));
   }
 
   function split(identityId: string | null) {
     if (!identityId || selected?.kind !== "contact") return;
-    setContacts((list) => splitContact(store, list, selected.id, identityId));
+    setData((current) => ({
+      ...current,
+      contacts: splitContact(current.store, current.contacts, selected.id, identityId),
+    }));
   }
 
   const sidebarBody = (
     <VStack gap={3}>
+      {slackStatus !== undefined && (
+        <Text type="supporting" role="status">
+          {slackStatus}
+        </Text>
+      )}
       <TextInput
         label="검색"
         isLabelHidden
