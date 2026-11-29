@@ -1,0 +1,18 @@
+### 로그인하지 않은 상대 목록 요청 (401)
+GET http://localhost:3000/api/contacts
+Accept: application/json
+
+### 로그인한 상대 목록 (sessionCookie는 HTTP Client 환경에서 설정)
+GET http://localhost:3000/api/contacts?limit=20&offset=0
+Accept: application/json
+Cookie: {{sessionCookie}}
+
+### 상대 대화 (contactId는 상대 목록의 id)
+GET http://localhost:3000/api/contacts/{{contactId}}/messages?limit=20&offset=0
+Accept: application/json
+Cookie: {{sessionCookie}}
+
+### 검색
+GET http://localhost:3000/api/search?q=example&limit=20&offset=0
+Accept: application/json
+Cookie: {{sessionCookie}}
