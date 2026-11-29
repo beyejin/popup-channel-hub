@@ -38,7 +38,7 @@ npm run dev
 - [ ] 기능별 미정 사항 결정 및 팀 합의
 - [ ] 통합 PRD와 기존 PRD·MVP 명세 형식 제안 팀 검토 ([기존 제안](docs/prd-구조-제안.md))
 - [ ] Gmail·슬랙 연결 방식과 권한, 사용자 인증, 데이터 저장과 AI 처리 방식 결정
-- [ ] Google OAuth 설정과 프로젝트용 Slack 앱을 준비하고 실제 읽기 연결 검증 (Gmail API·Gmail MCP API 사용 설정 완료, [확인 결과](docs/prd.md#공식-mcp-연결-확인-2026-11-29))
+- [ ] 테스트용 Google OAuth와 프로젝트용 Slack 앱으로 실제 읽기 연결 검증 (Google OAuth 클라이언트 생성, Slack 앱 설치 준비 완료, [확인 결과](docs/prd.md#공식-mcp-연결-확인-2026-11-29))
 - [ ] 구조 초안 팀 검토 후 기존 담당 범위와 브리프 갱신
 - [ ] 팀 협업 컨벤션과 테스트 도구 결정
 - [ ] 1차 MVP 구현과 기능별 검증
