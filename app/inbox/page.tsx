@@ -72,9 +72,9 @@ function formatShortTime(sentAt: string): string {
 const KEEP_LINES = { whiteSpace: "pre-line" } as const;
 
 // 답장 메일의 이전 메일 인용은 접어 둔다(PRD 가정 A-13).
-function MessageBody({ bodyText }: { bodyText?: string }) {
+function MessageBody({ bodyText, subject }: { bodyText?: string; subject?: string }) {
   if (bodyText === undefined) return <Text>(본문 없음)</Text>;
-  const { body, quoted } = splitQuotedText(bodyText);
+  const { body, quoted } = splitQuotedText(bodyText, { subject });
   return (
     <VStack gap={2}>
       <Text textWrap="wrap" style={KEEP_LINES}>
@@ -389,7 +389,7 @@ export default function InboxPage() {
               <ChatMessageBubble>
                 <VStack gap={1}>
                   {message.subject && <Text weight="semibold">{message.subject}</Text>}
-                  <MessageBody bodyText={message.bodyText} />
+                  <MessageBody bodyText={message.bodyText} subject={message.subject} />
                 </VStack>
               </ChatMessageBubble>
             </ChatMessage>
