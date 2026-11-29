@@ -91,8 +91,9 @@ export default function LoginPage() {
         content={
           <LayoutContent padding={4}>
             <Grid columns={{ minWidth: 380, max: 2 }} gap={8} height="100%">
-              {brand}
+              {/* 휴대폰처럼 한 칸으로 쌓일 때 로그인 버튼이 먼저 보이게 로그인을 앞에 둔다. */}
               {login}
+              {brand}
             </Grid>
           </LayoutContent>
         }
