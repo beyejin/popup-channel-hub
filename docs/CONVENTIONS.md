@@ -1,7 +1,7 @@
 # 컨벤션
 
 - 상태: `proposed` · 팀 합의 전
-- 출처: 알밤메이트 `docs/CONVENTIONS.md`에서 언어와 프레임워크에 상관없는 규칙만 가져왔다. Spring·JPA 전용 규칙과 브랜치·PR 절차는 가져오지 않았다.
+- 출처: 알밤메이트 `docs/CONVENTIONS.md`와 이전 팀 노션의 「팀 프로젝트 컨벤션 가이드」에서 언어와 프레임워크에 상관없는 규칙만 가져왔다. Spring 전용 규칙과 브랜치·PR 절차는 가져오지 않았다.
 
 서식과 기계적인 코드 규칙은 Prettier와 ESLint가 검사한다([ADR 0009](adr/0009-코드-품질-검사.md)). 이 문서에는 도구가 판단할 수 없는 규칙만 둔다.
 
@@ -27,6 +27,27 @@
 - 함수 이름은 행위를 구체적으로 쓴다. 예: `parseKakaoExport()`, `groupMessagesByContact()`
 - `process()`, `handle()`, `doWork()`, `updateData()`, `check()`처럼 뜻이 넓은 이름은 피한다. 이벤트 핸들러처럼 역할이 이미 분명하면 `handleSubmit()`처럼 관용적인 이름을 쓸 수 있다.
 - 뜻을 잃는 축약어를 쓰지 않는다. 예: `currentUserId`는 쓰고 `uid`, `cnt`, `val`은 쓰지 않는다.
+- 불리언은 `is`, `has`, `can`으로 시작한다. 예: `isConnected`, `hasUnread`
+
+| 대상                       | 형식                   | 예시                                    |
+| -------------------------- | ---------------------- | --------------------------------------- |
+| 컴포넌트 파일              | PascalCase             | `Conversation.tsx`                      |
+| 그 외 파일과 폴더          | 소문자 kebab-case      | `kakao.ts`, `connections/gmail/`        |
+| 컴포넌트, 타입, 인터페이스 | PascalCase             | `UploadSection`, `ContactThread`        |
+| 함수, 변수                 | camelCase              | `groupByContact`, `sampleThreads`       |
+| 고정 상수                  | `UPPER_SNAKE_CASE`     | `MAX_RETRY_COUNT`, `SLACK_HISTORY_DAYS` |
+| 테스트 파일                | 대상 이름 + `.test.ts` | `parsers.test.ts`                       |
+
+- 고정 상수는 모듈 최상위에서 바뀌지 않는 설정값에만 쓴다. 계산해서 만든 값이나 객체 목록은 camelCase로 쓴다.
+- 외부 API가 주는 `snake_case` 속성 이름은 그대로 둔다.
+
+## 타입과 import
+
+- 객체 모양은 `interface`, 유니언과 조합은 `type`으로 정의한다.
+- named export만 쓴다. default export는 Next가 요구하는 파일(`page`, `layout` 등)에만 쓴다.
+- 타입만 가져올 때는 `import type`을 쓴다.
+- 다른 기능은 `@/lib/...` 절대 경로로, 같은 폴더 안은 `./` 상대 경로로 가져온다.
+- import 순서는 정하지 않는다.
 
 ## 오류 처리
 
@@ -51,6 +72,14 @@
 - 코드를 그대로 번역하지 않고, 이름만으로 드러나지 않는 이유와 계약을 적는다.
 - 주석은 한국어로 쓰고, 코드 식별자와 기술 용어는 원래 표기를 유지한다.
 - 자명한 함수에는 주석을 붙이지 않는다.
+- 주석 처리한 코드를 남기지 않는다. 지난 코드는 Git 기록으로 찾는다.
+- 남겨 둘 메모는 아래 태그로 시작한다.
+
+| 태그    | 사용 시점                         |
+| ------- | --------------------------------- |
+| `TODO`  | 나중에 구현하거나 개선할 사항     |
+| `FIXME` | 알고 있는 버그나 임시 처리한 코드 |
+| `NOTE`  | 다른 사람이 꼭 알아야 할 정보     |
 
 ## 과한 설계 제한
 
@@ -75,9 +104,3 @@
 | `test`     | 테스트 추가 또는 수정                     |
 | `ci`       | CI 설정 변경                              |
 | `chore`    | 설정, 패키지 관리, 파일 정리 등 기타 작업 |
-
-## 아직 정하지 않은 것
-
-- 파일과 폴더 이름 형식(kebab-case, camelCase 등)
-- 컴포넌트, 타입, 상수 이름 형식
-- import 순서, default export와 named export 중 무엇을 쓸지

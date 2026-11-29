@@ -61,7 +61,7 @@ npm run dev
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
 - [ ] MVP 구조 초안 팀 검토 후 채널 연결 방식, 공통 메시지 타입과 기존 담당 범위 확정
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
-- [ ] 팀 협업 컨벤션 결정 (알밤메이트 기준 초안: [CONVENTIONS](docs/CONVENTIONS.md), 파일·컴포넌트 이름과 import 규칙은 미정)
+- [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
 - [ ] 1차 MVP 구현과 기능별 검증
 - [ ] 구독 요금, 결제 범위와 실제 사용 검증
 
