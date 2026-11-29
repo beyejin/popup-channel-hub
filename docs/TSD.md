@@ -15,11 +15,11 @@ PRD가 정한 동작을 어떻게 만들지 정한다. 아래 내용은 구현 �
 | AI            | Claude API(`@anthropic-ai/sdk`, 모델 `claude-opus-5-5`), 구조화 출력 | 현재 데모에서 사용 중. 새 MVP 유지 여부 미정([아직 정하지 않은 것](#11-아직-정하지-않은-것))        |
 | 배포          | Vercel                                                               | 현재 데모 기준                                                                                      |
 | 채널 연결     | Gmail API, Slack Web API·Events API                                  | 제안([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
-| 로그인        | Google 계정                                                          | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)             |
-| 저장소        | PostgreSQL                                                           | 예진 선택, 팀 검토 전([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                               |
+| 로그인        | Google 계정(Auth.js)                                                 | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)             |
+| 저장소        | Supabase PostgreSQL(서울 리전)                                       | 예진 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                                           |
 | 자동 테스트   | Vitest                                                               | 예진 선택, 설치·설정 전([ADR 0008](adr/0008-테스트-도구.md))                                        |
 | API 직접 확인 | IntelliJ HTTP Client                                                 | API 요청·응답 확인                                                                                  |
-| 작업 실행     | 미정                                                                 | [아직 정하지 않은 것](#11-아직-정하지-않은-것)                                                      |
+| 작업 실행     | Vercel Cron + 백그라운드 작업 큐                                     | 예진 결정. 큐 제품과 크론 요금제는 확인 필요([채널 연결](#4-채널-연결))                             |
 
 ## 2. 개발 환경
 
@@ -86,16 +86,18 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 ### 4-1. Gmail
 
-- OAuth로 `gmail.readonly` 권한 하나만 요청한다.
+- Google 로그인(Auth.js)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
 - 처음 연결하면 `messages.list`에 기간 검색어를 붙여 최근 3개월의 받은·보낸 메일을 가져온다.
 - 이후에는 마지막 `historyId`부터 `history.list`로 바뀐 것만 가져온다.
-- 새 메일 확인은 주기적으로 한다([PRD Gmail 연결](prd.md#6-1-gmail-연결)). 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.
+- 새 메일 확인은 Vercel Cron으로 5분마다 한다([PRD Gmail 연결](prd.md#6-1-gmail-연결)). Vercel Hobby 요금제는 크론을 하루 1회로 제한하는 것으로 알려져 있어, 요금제나 다른 스케줄러(Supabase `pg_cron` 등)를 확인한다. 사용자가 늘면 `users.watch`와 Pub/Sub 알림으로 바꾼다.
 - Google 앱은 테스트 상태로 운영하고 테스트 사용자로 시연한다. 공개 출시 전에 제한 범위 검증을 받는다.
 
 ### 4-2. 슬랙
 
 - 슬랙 앱을 사용자 토큰(OAuth)으로 설치한다. DM, 그룹 DM, 공개·비공개 채널을 읽는 범위만 요청한다.
-- 처음 연결할 때만 `conversations.history`·`conversations.replies`로 최근 90일 기록을 가져온다([PRD 슬랙 연결](prd.md#6-2-슬랙-연결)).
+- 처음 연결할 때만 `conversations.history`·`conversations.replies`로 최근 60일 기록을 가져온다([PRD 슬랙 연결](prd.md#6-2-슬랙-연결)).
+- 마켓플레이스 밖 앱은 기록 읽기가 분당 1회·15개로 제한되므로, 처음 가져오기는 백그라운드 작업 큐에서 대화방 단위로 나눠 실행한다. 대화방별 진행 위치(cursor)를 저장해 끊기면 이어서 가져오고, DM → 그룹 DM → 채널, 최근 → 과거 순으로 가져온다([ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)).
+- 연결 직후부터 Events API를 켜서, 처음 가져오기와 겹치는 메시지는 원본 ID로 중복을 막는다.
 - 이후 새 메시지는 Events API로 받는다. 이벤트 요청은 `SLACK_SIGNING_SECRET`으로 검증한다.
 - 마켓플레이스 밖 앱의 기록 읽기 한도와 API 약관의 저장 조항을 구현 전에 확인한다(ADR 0005).
 
@@ -130,22 +132,25 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 모든 경로는 로그인한 사용자의 데이터만 다룬다. JSON 요청·응답을 쓴다.
 
-| 메서드       | 경로                                  | 동작                                           |
-| ------------ | ------------------------------------- | ---------------------------------------------- |
-| `GET`        | `/api/connections`                    | 연결 목록과 상태                               |
-| `GET`        | `/api/connections/gmail/start`        | Gmail 권한 동의 화면으로 이동                  |
-| `GET`        | `/api/connections/gmail/callback`     | 동의 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `GET`        | `/api/connections/slack/start`        | 슬랙 앱 설치 화면으로 이동                     |
-| `GET`        | `/api/connections/slack/callback`     | 설치 결과를 받아 연결 저장, 처음 가져오기 시작 |
-| `POST`       | `/api/connections/slack/events`       | 슬랙 새 메시지 이벤트 수신                     |
-| `DELETE`     | `/api/connections/{channel}`          | 연결 해제와 그 채널 데이터 삭제                |
-| `GET`        | `/api/contacts`                       | 상대 목록(마지막 메시지 시각 내림차순)         |
-| `GET`        | `/api/contacts/{id}/merge-candidates` | 이 상대와 합칠 후보 목록                       |
-| `POST`       | `/api/contacts/{id}/merge`            | 다른 상대를 같은 사람으로 수동 연결            |
-| `POST`       | `/api/contacts/{id}/rooms`            | 대화방 항목을 이 상대 안에 넣기                |
-| `GET`        | `/api/contacts/{id}/messages`         | 상대의 대화, 보낸 시각 최신순                  |
-| `GET`        | `/api/search?q=&limit=&offset=`       | 검색                                           |
-| `GET`, `PUT` | `/api/preferences`                    | 온보딩 설정 조회·저장                          |
+| 메서드       | 경로                                                       | 동작                                                       |
+| ------------ | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| `GET`        | `/api/connections`                                         | 연결 목록과 상태                                           |
+| `GET`        | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                              |
+| `GET`        | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작             |
+| `GET`        | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                 |
+| `GET`        | `/api/connections/slack/callback`                          | 설치 결과를 받아 연결 저장, 처음 가져오기 시작             |
+| `POST`       | `/api/connections/slack/events`                            | 슬랙 새 메시지 이벤트 수신                                 |
+| `DELETE`     | `/api/connections/{channel}`                               | 연결 해제와 그 채널 데이터 삭제                            |
+| `GET`        | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                     |
+| `GET`        | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                   |
+| `POST`       | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                        |
+| `POST`       | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                      |
+| `POST`       | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                             |
+| `POST`       | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만) |
+| `DELETE`     | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                  |
+| `GET`        | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                              |
+| `GET`        | `/api/search?q=&limit=&offset=`                            | 검색                                                       |
+| `GET`, `PUT` | `/api/preferences`                                         | 온보딩 설정 조회·저장                                      |
 
 ### 6-1. 입력 규칙과 오류
 
@@ -163,7 +168,10 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 ## 8. 보안
 
-- 채널 토큰은 `TOKEN_ENCRYPTION_KEY`로 암호화해 서버 저장소에만 둔다. 브라우저 응답에 넣지 않는다.
+- 채널 토큰은 `TOKEN_ENCRYPTION_KEY`로 앱에서 따로 암호화해 서버 저장소에만 둔다. 브라우저 응답에 넣지 않는다.
+- 메시지 본문은 앱에서 따로 암호화하지 않는다. 호스팅의 저장 암호화와 전송 암호화(TLS)에 맡긴다. 본문까지 앱에서 암호화하면 부분 일치 검색을 할 수 없다.
+- 백업은 호스팅 기본 백업을 쓴다. 삭제한 데이터도 백업 보관 기간 동안 남을 수 있음을 사용자에게 안내한다.
+- 탈퇴하면 사용자의 모든 데이터와 채널 토큰을 지운다.
 - 모든 조회 쿼리에 사용자 ID 조건을 붙인다.
 - 로그에 메시지 본문과 토큰을 남기지 않는다.
 - 연결 해제하면 채널의 토큰을 취소하고 그 채널의 메시지를 삭제한다.
@@ -192,6 +200,6 @@ PRD는 여러 문의의 답변 여부와 후속 단계 파악을 목표로 한�
 
 - 문의의 구분 단위, 답변 여부와 후속 단계의 데이터·판단·변경 방식 및 자동화 여부
 - 채널 연결을 우리 서버가 직접 하는지([채널 연결](#4-채널-연결), [ADR 0004](adr/0004-Gmail-데이터-입력-방식.md)·[0005](adr/0005-슬랙-데이터-입력-방식.md)), 공식 MCP로 하는지([연결 확인 기록](연결-확인-기록.md))
-- PostgreSQL의 호스팅 위치, 암호화 방식과 보관 기간 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))
 - AI 공급자. 현재 데모는 Claude API를 쓰며, 새 MVP에서 유지할지는 확정하지 않았다([ADR 0002](adr/0002-사용자-AI와-MCP-기반-구조.md) 재검토와 함께 정한다)
-- 동기화 작업을 실행하는 방법(서버리스 예약 작업, 작업 큐 등)과 재시도
+- 백그라운드 작업 큐 제품(DB 작업 테이블 + 크론, 외부 큐 서비스 등)과 재시도 정책
+- Auth.js가 Next.js 16에서 동작하는지(설치 전 확인)

@@ -50,11 +50,12 @@ npm run dev
 - [ ] 기능별 미정 사항 결정 및 팀 합의
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [ ] [PRD 가정 표](docs/prd.md#9-3-가정)와 TSD·테스트 케이스 팀 검토
-- [ ] 새 ADR 팀 검토: [0010 상대 묶기와 동일인 합치기](docs/adr/0010-상대-묶기와-동일인-합치기.md), [0011 Google 계정 로그인](docs/adr/0011-Google-계정-로그인.md). [ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md)는 재검토 중
+- [x] ADR 0005(슬랙 60일)·0007(DB 운영)·0010(상대 묶기)·0011(Google 로그인) 결정, `accepted` (2026-11-30 예진 결정). [ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md)는 재검토 중
 - [ ] 네 채널의 연결 방식과 권한, 사용자 인증, 데이터 저장과 AI 처리 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
 - [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
-- [ ] PostgreSQL 호스팅 위치, 운영 방식과 설계 초안 팀 검토
+- [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
+- [ ] 구현 전 확인: 슬랙 API 약관의 저장 조항, Vercel 크론 요금제(5분 확인), Auth.js의 Next.js 16 동작, 백그라운드 작업 큐 제품, Supabase 서울 리전·무료 일시 중지 조건
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
