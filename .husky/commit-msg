@@ -1,0 +1,13 @@
+subject=$(head -n 1 "$1")
+
+case "$subject" in
+  "Merge "* | "Revert "* | "fixup! "* | "squash! "*) exit 0 ;;
+esac
+
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|test|ci|chore): [^ ].*[^.]$'; then
+  echo "커밋 메시지 형식이 맞지 않습니다: $subject" >&2
+  echo "형식: type: 한국어 subject (마침표 없음)" >&2
+  echo "type: feat, fix, docs, style, refactor, test, ci, chore" >&2
+  echo "자세한 기준: docs/CONVENTIONS.md#커밋" >&2
+  exit 1
+fi
