@@ -1,0 +1,110 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+const deps = vi.hoisted(() => ({
+  session: vi.fn(),
+  load: vi.fn(),
+  save: vi.fn(),
+  remove: vi.fn(),
+  exchange: vi.fn(),
+}));
+vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: deps.session } } }));
+vi.mock("@/lib/db/slack", () => ({
+  getSlackForUser: deps.load,
+  saveSlackForUser: deps.save,
+  deleteSlackForUser: deps.remove,
+}));
+vi.mock("@/lib/connections/slack", () => ({
+  SlackApiError: class SlackApiError extends Error {
+    code = "error";
+  },
+  createSlackApi: () => vi.fn(),
+  exchangeSlackCode: deps.exchange,
+  buildSlackAuthorizeUrl: () => "https://slack.com/oauth/v2/authorize",
+  loadSlackMessages: vi.fn(),
+  getSlackConnection: () => undefined,
+  forgetSlackConnection: () => undefined,
+}));
+vi.mock("@/lib/db/tokens", () => import("../lib/db/tokens"));
+
+import { GET as status, DELETE as disconnect } from "../app/api/connections/slack/route";
+import { POST as messages } from "../app/api/connections/slack/messages/route";
+import { GET as start } from "../app/api/connections/slack/start/route";
+
+beforeEach(() => {
+  Object.values(deps).forEach((fn) => fn.mockReset());
+});
+it("TC-F03 로그인하지 않은 슬랙 조회와 연결 변경을 거절한다", async () => {
+  deps.session.mockResolvedValue(null);
+  expect((await status(new NextRequest("http://localhost/api/connections/slack"))).status).toBe(
+    401,
+  );
+  expect(
+    (
+      await disconnect(
+        new NextRequest("http://localhost/api/connections/slack", { method: "DELETE" }),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (
+      await messages(
+        new NextRequest("http://localhost/api/connections/slack/messages", { method: "POST" }),
+      )
+    ).status,
+  ).toBe(401);
+  expect(
+    (await start(new NextRequest("http://localhost/api/connections/slack/start"))).status,
+  ).toBe(401);
+  expect(deps.load).not.toHaveBeenCalled();
+  expect(deps.remove).not.toHaveBeenCalled();
+});
+it("TC-F04 이전 쿠키가 있어도 현재 로그인 사용자 연결만 조회한다", async () => {
+  deps.session.mockResolvedValue({ user: { id: "user-b" } });
+  deps.load.mockResolvedValue(undefined);
+  const result = await status(
+    new NextRequest("http://localhost/api/connections/slack", {
+      headers: { cookie: "slack_connection=old-user-a" },
+    }),
+  );
+  expect(await result.json()).toEqual({ connected: false });
+  expect(deps.load).toHaveBeenCalledWith("user-b");
+});
+
+it("TC-F04 연결 시작 후 계정이 바뀌면 슬랙 콜백은 토큰을 교환하지 않는다", async () => {
+  vi.stubEnv("TOKEN_ENCRYPTION_KEY", Buffer.alloc(32, 1).toString("base64"));
+  vi.stubEnv("SLACK_CLIENT_ID", "test-client");
+  vi.stubEnv("SLACK_CLIENT_SECRET", "test-secret");
+  const { encryptToken } = await import("../lib/db/tokens");
+  const { GET: callback } = await import("../app/api/connections/slack/callback/route");
+  deps.session.mockResolvedValue({ user: { id: "user-b" } });
+  const stateCookie = encryptToken(JSON.stringify({ state: "test-state", userId: "user-a" }));
+  const result = await callback(
+    new NextRequest("http://localhost/api/connections/slack/callback?code=test&state=test-state", {
+      headers: { cookie: `slack_oauth_state=${stateCookie}` },
+    }),
+  );
+  expect(result.headers.get("location")).toContain("slack=failed");
+  expect(deps.exchange).not.toHaveBeenCalled();
+  expect(deps.save).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
+
+it("TC-S19 같은 사용자로 승인한 슬랙 연결을 저장한다", async () => {
+  vi.stubEnv("TOKEN_ENCRYPTION_KEY", Buffer.alloc(32, 1).toString("base64"));
+  vi.stubEnv("SLACK_CLIENT_ID", "test-client");
+  vi.stubEnv("SLACK_CLIENT_SECRET", "test-secret");
+  const { encryptToken } = await import("../lib/db/tokens");
+  const { GET: callback } = await import("../app/api/connections/slack/callback/route");
+  const connection = { teamId: "T_TEST", userId: "U_TEST", token: "fake-token" };
+  deps.session.mockResolvedValue({ user: { id: "user-a" } });
+  deps.exchange.mockResolvedValue(connection);
+  const stateCookie = encryptToken(JSON.stringify({ state: "test-state", userId: "user-a" }));
+  const result = await callback(
+    new NextRequest("http://localhost/api/connections/slack/callback?code=test&state=test-state", {
+      headers: { cookie: `slack_oauth_state=${stateCookie}` },
+    }),
+  );
+  expect(result.headers.get("location")).toContain("slack=connected");
+  expect(deps.save).toHaveBeenCalledWith("user-a", connection);
+  vi.unstubAllEnvs();
+});

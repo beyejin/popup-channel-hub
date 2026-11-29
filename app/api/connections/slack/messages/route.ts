@@ -2,11 +2,11 @@ import type { NextRequest } from "next/server";
 import {
   SlackApiError,
   createSlackApi,
-  getSlackConnection,
   loadSlackMessages,
   type SlackResume,
 } from "@/lib/connections/slack";
-import { CONNECTION_COOKIE } from "../_shared";
+import { auth } from "@/lib/auth";
+import { getSlackForUser } from "@/lib/db/slack";
 
 function isResume(value: unknown): value is SlackResume {
   return (
@@ -26,7 +26,9 @@ function isResume(value: unknown): value is SlackResume {
  * 본문에 이전 응답의 `resume`을 넣으면 한도에 걸린 위치부터 이어서 가져온다(TC-S31).
  */
 export async function POST(request: NextRequest) {
-  const connection = getSlackConnection(request.cookies.get(CONNECTION_COOKIE)?.value);
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) return Response.json({ error: "로그인이 필요합니다" }, { status: 401 });
+  const connection = await getSlackForUser(session.user.id);
   if (!connection) return Response.json({ error: "슬랙이 연결되지 않았습니다." }, { status: 404 });
 
   let resume: SlackResume | undefined;

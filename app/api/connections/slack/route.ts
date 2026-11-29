@@ -1,27 +1,30 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createSlackApi, forgetSlackConnection, getSlackConnection } from "@/lib/connections/slack";
-import { CONNECTION_COOKIE } from "./_shared";
+import { auth } from "@/lib/auth";
+import { createSlackApi } from "@/lib/connections/slack";
+import { deleteSlackForUser, getSlackForUser } from "@/lib/db/slack";
 
-/** 슬랙 연결 상태. 토큰은 돌려주지 않는다. 예진의 `/api/connections`가 생기면 그쪽으로 합친다. */
-export function GET(request: NextRequest) {
-  const connection = getSlackConnection(request.cookies.get(CONNECTION_COOKIE)?.value);
+/** 슬랙 연결 상태. 로그인 사용자 소유의 연결만 찾고 토큰은 반환하지 않는다. */
+export async function GET(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) return Response.json({ error: "로그인이 필요합니다" }, { status: 401 });
+  const connection = await getSlackForUser(session.user.id);
   return Response.json(
     connection ? { connected: true, teamName: connection.teamName } : { connected: false },
     { headers: { "Cache-Control": "no-store" } },
   );
 }
 
-/** 슬랙 연결 해제. 토큰을 취소하고 서버에서 지운다. 메시지는 저장하지 않았으므로 지울 것이 없다. */
 export async function DELETE(request: NextRequest) {
-  const connection = forgetSlackConnection(request.cookies.get(CONNECTION_COOKIE)?.value);
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) return Response.json({ error: "로그인이 필요합니다" }, { status: 401 });
+  const connection = await getSlackForUser(session.user.id);
   if (connection) {
     try {
       await createSlackApi(connection.token)("auth.revoke", {});
     } catch {
-      // 취소에 실패해도 우리 쪽 연결은 지운다. 사용자는 슬랙 설정에서 앱을 직접 지울 수 있다.
+      // 취소에 실패해도 우리 쪽 연결은 지운다.
     }
+    await deleteSlackForUser(session.user.id, connection);
   }
-  const response = new NextResponse(null, { status: 204 });
-  response.cookies.delete(CONNECTION_COOKIE);
-  return response;
+  return new NextResponse(null, { status: 204 });
 }

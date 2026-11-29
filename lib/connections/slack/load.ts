@@ -1,6 +1,6 @@
 // 슬랙 메시지를 조회할 때만 가져와 공통 형식으로 바꾼다. 서버에 저장하지 않는다.
-// 슬랙 API 약관은 다른 조직 데이터의 영구 사본·색인·장기 저장과 사용자 요청과 무관한 백그라운드 수집을
-// 금지한다(ADR 0005 약관 확인 결과). 그래서 사용자가 화면을 열 때만 부르고, 결과는 응답으로만 넘긴다.
+// 슬랙 Web API 데이터의 보관 조건을 확인하는 동안 사용자가 화면을 열 때만 부르고,
+// 결과는 응답으로만 넘긴다(ADR 0005).
 import type { Conversation, Identity, ImportBatch, Message } from "../../messages";
 import { SlackApiError, SlackRateLimitError, type SlackApi } from "./api";
 import type { SlackConnection } from "./oauth";
