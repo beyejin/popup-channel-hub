@@ -1,0 +1,160 @@
+// 상대 목록과 상대별 대화. PRD 6-3절과 ADR 0010을 따른다.
+import type { Message, MessageStore, SourceChannel } from "../messages";
+import { compareLatestFirst } from "../messages";
+
+/** 사용자가 보는 사람. 여러 채널의 신원을 사용자가 직접 합칠 수 있다. */
+export interface Contact {
+  id: string;
+  displayName: string;
+  identityIds: string[];
+}
+
+/** 상대 목록의 한 줄. 그룹 DM과 채널은 사람이 아니라 대화방 항목이다. */
+export interface ConversationListItem {
+  kind: "contact" | "room";
+  id: string;
+  title: string;
+  lastMessageAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  channel: SourceChannel;
+  isMine: boolean;
+  /** 상대는 `이름 (채널)`, 내가 보낸 메시지는 `나` */
+  senderLabel: string;
+  sentAt: string;
+  subject?: string;
+  bodyText?: string;
+  ccNames: string[];
+}
+
+const CHANNEL_LABELS: Record<SourceChannel, string> = {
+  gmail: "Gmail",
+  slack: "슬랙",
+  kakao: "카카오톡",
+  instagram: "인스타그램",
+};
+
+function isRoomMessage(store: MessageStore, message: Message): boolean {
+  const conversation = store.conversations.find((item) => item.id === message.conversationId);
+  return conversation?.kind === "group" || conversation?.kind === "channel";
+}
+
+// 내가 보낸 메시지는 직접 받는 사람(To), 받은 메시지는 보낸 사람이 상대다. 참조인(CC)은 넣지 않는다.
+function counterpartIds(message: Message): string[] {
+  const role = message.direction === "sent" ? "to" : "sender";
+  return message.participants.filter((p) => p.role === role).map((p) => p.identityId);
+}
+
+function personalMessages(store: MessageStore): Message[] {
+  return store.messages.filter((message) => !isRoomMessage(store, message));
+}
+
+/** 합치기 전의 기본 상대 목록. 채널별 신원마다 상대 하나를 만든다. */
+export function defaultContacts(store: MessageStore): Contact[] {
+  const identityIds = new Set(personalMessages(store).flatMap(counterpartIds));
+  return store.identities
+    .filter((identity) => identityIds.has(identity.id))
+    .map((identity) => ({
+      id: `contact:${identity.id}`,
+      displayName: identity.displayName,
+      identityIds: [identity.id],
+    }));
+}
+
+function messagesOf(store: MessageStore, contact: Contact): Message[] {
+  return personalMessages(store)
+    .filter((message) => counterpartIds(message).some((id) => contact.identityIds.includes(id)))
+    .sort(compareLatestFirst);
+}
+
+/** 상대와 대화방을 마지막 메시지 시각 내림차순으로 돌려준다. */
+export function listConversations(
+  store: MessageStore,
+  contacts: Contact[],
+): ConversationListItem[] {
+  const contactItems = contacts.flatMap((contact): ConversationListItem[] => {
+    const latest = messagesOf(store, contact).at(0);
+    return latest
+      ? [
+          {
+            kind: "contact",
+            id: contact.id,
+            title: contact.displayName,
+            lastMessageAt: latest.sentAt,
+          },
+        ]
+      : [];
+  });
+  const roomItems = store.conversations
+    .filter((conversation) => conversation.kind === "group" || conversation.kind === "channel")
+    .flatMap((conversation): ConversationListItem[] => {
+      const latest = store.messages
+        .filter((message) => message.conversationId === conversation.id)
+        .sort(compareLatestFirst)
+        .at(0);
+      return latest
+        ? [
+            {
+              kind: "room",
+              id: conversation.id,
+              title: conversation.title ?? conversation.externalId,
+              lastMessageAt: latest.sentAt,
+            },
+          ]
+        : [];
+    });
+  return [...contactItems, ...roomItems].sort(
+    (a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt) || b.id.localeCompare(a.id),
+  );
+}
+
+function identityName(store: MessageStore, identityId: string | undefined): string {
+  return (
+    store.identities.find((identity) => identity.id === identityId)?.displayName ?? "알 수 없음"
+  );
+}
+
+function toChatMessage(store: MessageStore, message: Message): ChatMessage {
+  const isMine = message.direction === "sent";
+  const senderId = message.participants.find((p) => p.role === "sender")?.identityId;
+  return {
+    id: message.id,
+    channel: message.channel,
+    isMine,
+    senderLabel: isMine
+      ? "나"
+      : `${identityName(store, senderId)} (${CHANNEL_LABELS[message.channel]})`,
+    sentAt: message.sentAt,
+    subject: message.subject,
+    bodyText: message.bodyText,
+    ccNames: message.participants
+      .filter((p) => p.role === "cc")
+      .map((p) => identityName(store, p.identityId)),
+  };
+}
+
+/** 한 상대의 대화를 보낸 시각 최신순으로 돌려준다. 없는 상대면 빈 배열이다. */
+export function contactMessages(
+  store: MessageStore,
+  contacts: Contact[],
+  contactId: string,
+): ChatMessage[] {
+  const contact = contacts.find((item) => item.id === contactId);
+  return contact ? messagesOf(store, contact).map((message) => toChatMessage(store, message)) : [];
+}
+
+/** 사용자가 같은 사람이라고 고른 두 상대를 합친다. 이름은 대상 상대의 것을 유지한다. */
+export function mergeContacts(contacts: Contact[], targetId: string, sourceId: string): Contact[] {
+  const target = contacts.find((contact) => contact.id === targetId);
+  const source = contacts.find((contact) => contact.id === sourceId);
+  if (!target || !source || target === source) return contacts;
+  return contacts
+    .filter((contact) => contact !== source)
+    .map((contact) =>
+      contact === target
+        ? { ...target, identityIds: [...target.identityIds, ...source.identityIds] }
+        : contact,
+    );
+}

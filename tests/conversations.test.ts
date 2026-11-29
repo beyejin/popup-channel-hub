@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import {
+  contactMessages,
+  defaultContacts,
+  listConversations,
+  mergeContacts,
+} from "../lib/conversations";
+import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
+
+const sender = (identityId: string) => ({ identityId, role: "sender" as const });
+const to = (identityId: string) => ({ identityId, role: "to" as const });
+const cc = (identityId: string) => ({ identityId, role: "cc" as const });
+
+function contactOf(identityId: string) {
+  return `contact:${identityId}`;
+}
+
+describe("상대 목록", () => {
+  it("TC-S04 마지막 메시지가 최신인 상대부터 정렬한다", () => {
+    const data = store([
+      email({
+        id: "a1",
+        conversationId: "t-a",
+        sentAt: "2026-11-29T09:00:00+09:00",
+        participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+      }),
+      email({
+        id: "b1",
+        conversationId: "t-b",
+        sentAt: "2026-11-30T09:00:00+09:00",
+        participants: [sender(i.gmailB.id), to(i.gmailMe.id)],
+      }),
+    ]);
+
+    const items = listConversations(data, defaultContacts(data));
+
+    expect(items.map((item) => item.id)).toEqual([contactOf(i.gmailB.id), contactOf(i.gmailA.id)]);
+  });
+
+  it("TC-S05 참조인은 상대 목록에 넣지 않고 메일의 참조인으로 보여 준다", () => {
+    const data = store([
+      email({
+        id: "m1",
+        conversationId: "t1",
+        direction: "sent",
+        sentAt: "2026-11-30T00:00:00Z",
+        participants: [sender(i.gmailMe.id), to(i.gmailA.id), cc(i.gmailC.id)],
+      }),
+    ]);
+    const contacts = defaultContacts(data);
+
+    const items = listConversations(data, contacts);
+    const message = contactMessages(data, contacts, contactOf(i.gmailA.id)).at(0);
+
+    expect(items.map((item) => item.id)).toEqual([contactOf(i.gmailA.id)]);
+    expect(message?.ccNames).toEqual(["참조인 C"]);
+  });
+
+  it("TC-S09 슬랙 채널은 대화방 항목 하나로 나오고 상대 A의 DM에 섞이지 않는다", () => {
+    const data = store(
+      [
+        slack({
+          id: "dm1",
+          conversationId: "dm-a",
+          sentAt: "2026-11-29T00:00:00Z",
+          participants: [sender(i.slackA.id), to(i.slackMe.id)],
+        }),
+        slack({
+          id: "ch1",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T00:00:00Z",
+          participants: [sender(i.slackA.id)],
+        }),
+        slack({
+          id: "ch2",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T01:00:00Z",
+          participants: [sender(i.slackD.id)],
+        }),
+      ],
+      [
+        conversation("dm-a", "direct", "slack"),
+        { ...conversation("ch-popup", "channel", "slack"), title: "#popup" },
+      ],
+    );
+    const contacts = defaultContacts(data);
+
+    const items = listConversations(data, contacts);
+
+    expect(items.map((item) => [item.kind, item.id, item.title])).toEqual([
+      ["room", "ch-popup", "#popup"],
+      ["contact", contactOf(i.slackA.id), "상대 A"],
+    ]);
+    expect(contactMessages(data, contacts, contactOf(i.slackA.id)).map((m) => m.id)).toEqual([
+      "dm1",
+    ]);
+  });
+});
+
+describe("상대별 대화", () => {
+  it("TC-S07 최신순으로 내가 보냈는지, 채널, 시각, 원문과 이름 옆 채널을 보여 준다", () => {
+    const data = store([
+      email({
+        id: "r1",
+        conversationId: "t1",
+        sentAt: "2026-11-28T00:00:00Z",
+        bodyText: "첫 문의",
+        participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+      }),
+      email({
+        id: "s1",
+        conversationId: "t1",
+        direction: "sent",
+        sentAt: "2026-11-29T00:00:00Z",
+        bodyText: "답장",
+        participants: [sender(i.gmailMe.id), to(i.gmailA.id)],
+      }),
+      email({
+        id: "r2",
+        conversationId: "t1",
+        sentAt: "2026-11-30T00:00:00Z",
+        bodyText: "  단가 조정\n원문 그대로  ",
+        participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+      }),
+    ]);
+
+    const messages = contactMessages(data, defaultContacts(data), contactOf(i.gmailA.id));
+
+    expect(messages.map((m) => [m.id, m.isMine, m.channel, m.sentAt, m.senderLabel])).toEqual([
+      ["r2", false, "gmail", "2026-11-30T00:00:00Z", "가나 스튜디오 (Gmail)"],
+      ["s1", true, "gmail", "2026-11-29T00:00:00Z", "나"],
+      ["r1", false, "gmail", "2026-11-28T00:00:00Z", "가나 스튜디오 (Gmail)"],
+    ]);
+    expect(messages[0]?.bodyText).toBe("  단가 조정\n원문 그대로  ");
+  });
+
+  it("TC-S06 TC-S21 받는 사람이 여럿인 메일은 두 상대에 모두 나오고 원문은 하나다", () => {
+    const data = store([
+      email({
+        id: "m1",
+        conversationId: "t1",
+        direction: "sent",
+        sentAt: "2026-11-30T00:00:00Z",
+        participants: [sender(i.gmailMe.id), to(i.gmailA.id), to(i.gmailB.id), cc(i.gmailC.id)],
+      }),
+    ]);
+    const contacts = defaultContacts(data);
+
+    const forA = contactMessages(data, contacts, contactOf(i.gmailA.id));
+    const forB = contactMessages(data, contacts, contactOf(i.gmailB.id));
+
+    expect(forA.map((m) => m.id)).toEqual(["m1"]);
+    expect(forB.map((m) => m.id)).toEqual(["m1"]);
+    expect(data.messages).toHaveLength(1);
+    expect(forA[0]?.ccNames).toEqual(["참조인 C"]);
+  });
+
+  it("없는 상대를 조회하면 빈 대화를 돌려준다", () => {
+    const data = store([]);
+    expect(contactMessages(data, defaultContacts(data), "contact:없음")).toEqual([]);
+  });
+});
+
+describe("같은 사람 합치기", () => {
+  const data = store([
+    email({
+      id: "mail",
+      conversationId: "t1",
+      sentAt: "2026-11-29T00:00:00Z",
+      participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+    }),
+    slack({
+      id: "dm",
+      conversationId: "dm-a",
+      sentAt: "2026-11-30T00:00:00Z",
+      participants: [sender(i.slackA.id), to(i.slackMe.id)],
+    }),
+  ]);
+
+  it("TC-S08 Gmail A와 슬랙 A를 합치면 목록에 하나만 있고 두 채널 메시지가 섞여 나온다", () => {
+    const contacts = mergeContacts(
+      defaultContacts(data),
+      contactOf(i.gmailA.id),
+      contactOf(i.slackA.id),
+    );
+
+    const items = listConversations(data, contacts);
+    const messages = contactMessages(data, contacts, contactOf(i.gmailA.id));
+
+    expect(items.map((item) => item.id)).toEqual([contactOf(i.gmailA.id)]);
+    expect(messages.map((m) => [m.id, m.senderLabel])).toEqual([
+      ["dm", "상대 A (슬랙)"],
+      ["mail", "가나 스튜디오 (Gmail)"],
+    ]);
+  });
+
+  it("TC-S22 합친 결과를 다시 써도 연결이 유지된다", () => {
+    const merged = mergeContacts(
+      defaultContacts(data),
+      contactOf(i.gmailA.id),
+      contactOf(i.slackA.id),
+    );
+    const reopened = structuredClone(merged);
+
+    expect(contactMessages(data, reopened, contactOf(i.gmailA.id)).map((m) => m.id)).toEqual([
+      "dm",
+      "mail",
+    ]);
+  });
+
+  it("자기 자신이나 없는 상대와는 합치지 않는다", () => {
+    const contacts = defaultContacts(data);
+    expect(mergeContacts(contacts, contactOf(i.gmailA.id), contactOf(i.gmailA.id))).toEqual(
+      contacts,
+    );
+    expect(mergeContacts(contacts, contactOf(i.gmailA.id), "contact:없음")).toEqual(contacts);
+  });
+});
