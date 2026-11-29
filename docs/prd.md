@@ -93,7 +93,8 @@
 
 - Gmail 공식 MCP의 초기화와 도구 목록 조회는 인증 없이 성공했습니다. 인증 없이 `list_labels`를 호출하면 HTTP 401이 반환됐으며, 실제 계정의 메일 읽기는 아직 검증하지 못했습니다. [Gmail MCP](https://developers.google.com/workspace/gmail/api/reference/mcp)
 - Slack 공식 MCP 엔드포인트는 인증 없는 초기화 요청에 HTTP 401을 반환했습니다. 실제 워크스페이스의 DM·그룹 DM·채널·스레드 읽기는 아직 검증하지 못했습니다. Slack은 MCP 클라이언트에 등록된 앱 ID를 요구하고, 현재 마켓플레이스 공개 앱 또는 내부 앱만 사용할 수 있다고 안내합니다. [Slack MCP](https://docs.slack.dev/ai/slack-mcp-server/)
-- 프로젝트에서 사용할 Google OAuth 클라이언트와 Slack 앱 인증은 이 저장소와 현재 도구 목록에서 확인되지 않았습니다. 다른 위치에 존재할 가능성은 확인하지 못했습니다. 별도의 연결된 서비스가 있다고 해서 이 프로젝트의 MCP 연결이 검증된 것은 아닙니다.
+- 테스트용 Google Cloud 프로젝트를 만들고 Gmail API와 Gmail MCP API를 사용 설정했습니다. OAuth 동의 화면은 작성 중이며 클라이언트 생성과 실제 연결은 아직 완료하지 않았습니다.
+- 코코네 슬랙 워크스페이스를 확인했습니다. 프로젝트용 Slack 앱은 아직 생성하지 못했으며, 기존 앱은 변경하지 않았습니다.
 - 두 서비스 모두 실제 연결 시 사용자 동의가 필요합니다. Gmail 본문 읽기는 제한된 권한이며, Google의 검증·보안 평가 적용 여부는 데이터 처리 방식과 배포 범위에 따라 확인합니다. [Gmail 권한](https://developers.google.com/workspace/gmail/api/auth/scopes)
 - 다음 실험: 프로젝트용 OAuth 설정과 테스트 워크스페이스를 준비한 뒤 각 채널에서 읽기 권한만으로 연결·가져오기·스레드 확인을 수행합니다. 실제 대화 내용과 자격 증명은 저장소에 남기지 않습니다. Gmail 자동 갱신은 별도 설계·검증합니다.
 
