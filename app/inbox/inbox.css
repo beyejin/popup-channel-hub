@@ -75,9 +75,9 @@
 }
 .channel-icon,
 .all-channel {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -87,20 +87,20 @@
   opacity: 0.45;
 }
 .hub-shell .gmail {
-  color: #b3433b;
-  background: #fbe9e7;
+  color: #fff;
+  background: #d93025;
 }
 .hub-shell .slack {
-  color: #5b4a7d;
-  background: #ece7f4;
+  color: #fff;
+  background: #4a154b;
 }
 .hub-shell .kakao {
-  color: #5c4a10;
-  background: #fbe9a8;
+  color: #3a1d1d;
+  background: #fee500;
 }
 .hub-shell .instagram {
-  color: #9b3f68;
-  background: #f9e5ee;
+  color: #fff;
+  background: #d6336c;
 }
 .all-channel {
   color: #fff;
@@ -213,7 +213,7 @@
 .conversation-row::after {
   content: "";
   position: absolute;
-  left: 72px;
+  left: 76px;
   right: 12px;
   bottom: 0;
   height: 1px;
@@ -232,12 +232,12 @@
 .avatar-wrap {
   position: relative;
   flex: none;
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
 }
 .person-avatar {
-  width: 52px;
-  height: 52px;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -301,12 +301,13 @@
   white-space: nowrap;
 }
 .row-preview {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--sub);
   font-size: 13px;
+  line-height: 1.35;
   margin-top: 3px;
 }
 .result-row {
@@ -394,25 +395,27 @@
 }
 .conversation-card {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   max-width: 60%;
-  padding: 6px 16px 6px 8px;
+  padding: 10px 20px;
+  text-align: center;
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 2px 12px rgb(20 30 50 / 14%);
 }
 .header-avatar {
-  width: 36px;
-  height: 36px;
-  font-size: 15px;
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
 }
 .conversation-title {
   min-width: 0;
 }
 .conversation-title h2 {
   font-family: var(--head-font);
-  font-size: 15px;
+  font-size: 14px;
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -420,7 +423,7 @@
 }
 .conversation-title p {
   color: var(--sub);
-  font-size: 12px;
+  font-size: 11px;
   margin: 1px 0 0;
 }
 .conversation-actions {
@@ -439,18 +442,21 @@
   font-size: 12px;
 }
 .contact-mutation-error {
-  margin: 72px 24px 0;
+  margin: 120px 24px 0;
   color: #a34242;
   font-size: 12px;
 }
 .conversation-scroll {
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   flex: 1;
-  padding-top: 64px;
+  padding-top: 112px;
 }
 .timeline {
+  width: 100%;
   max-width: 820px;
-  margin: auto;
+  margin: auto auto 0;
   padding: 8px 24px 24px;
 }
 .date-divider {
@@ -463,8 +469,11 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  max-width: 78%;
-  margin-bottom: 4px;
+  max-width: 72%;
+  margin-bottom: 3px;
+}
+.timeline-message.group-start {
+  margin-top: 12px;
 }
 .timeline-message.mine {
   margin-left: auto;
@@ -473,9 +482,10 @@
   min-width: 0;
 }
 .msg-avatar {
+  position: relative;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -486,6 +496,15 @@
 }
 .msg-avatar.ghost {
   visibility: hidden;
+}
+.msg-avatar .avatar-badge {
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-color: #fff;
+  font-size: 9px;
+  font-style: normal;
 }
 /* 슬랙 스레드 답글은 들여 써서 원글과 구분한다(TC-S58). */
 .timeline-message.thread-reply {
@@ -512,9 +531,13 @@
   font-size: 13px;
 }
 .message-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 10px;
   background: var(--bubble);
   border-radius: 18px;
-  padding: 8px 14px;
+  padding: 7px 14px;
   font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
@@ -524,12 +547,18 @@
   background: var(--brand);
   color: #fff;
 }
+.message-card > .message-meta,
+.message-card > .message-subject,
+.message-card > .attachments,
+.message-card > .link-chips,
+.message-card > .quoted {
+  flex-basis: 100%;
+}
 .message-time {
-  display: block;
-  margin-top: 4px;
+  margin-left: auto;
   color: var(--sub);
   font-size: 11px;
-  text-align: right;
+  white-space: nowrap;
 }
 .mine .message-time {
   color: #cfdcf7;
@@ -600,10 +629,16 @@
   white-space: nowrap;
 }
 .conversation-footer {
-  padding: 10px 24px 14px;
-  text-align: center;
+  padding: 8px 16px 14px;
+}
+.composer-bar {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  border-radius: 14px;
+  background: #f1f2f4;
   color: var(--sub);
-  font-size: 12px;
+  font-size: 14px;
 }
 .empty-conversation {
   margin: auto;

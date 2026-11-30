@@ -132,3 +132,34 @@ export function groupChatTimeline<T extends TimelineMessage>(
   }
   return items;
 }
+
+export type ChatItem<T extends TimelineMessage> =
+  | { type: "day"; key: string; label: string }
+  | (T & { type: "message"; showTime: boolean; showName: boolean });
+
+/**
+ * 화면용 채팅 순서로 바꾼다. 오래된 메시지가 위, 최신이 아래에 오고 날짜 구분선은 그날 메시지 앞에 둔다.
+ * 묶음의 첫 말풍선에만 이름(`showName`), 마지막 말풍선에만 시각(`showTime`)을 보인다.
+ */
+export function toChatOrder<T extends TimelineMessage>(items: TimelineItem<T>[]): ChatItem<T>[] {
+  const days: { day: { key: string; label: string }; messages: (T & { showTime: boolean })[] }[] =
+    [];
+  for (const item of items) {
+    if (item.type === "day") days.push({ day: { key: item.key, label: item.label }, messages: [] });
+    else days.at(-1)?.messages.push(item);
+  }
+  return days.reverse().flatMap(({ day, messages }) => {
+    const ascending = messages.reverse();
+    return [
+      { type: "day" as const, ...day },
+      ...ascending.map((message, index) => {
+        const previous = ascending[index - 1];
+        const showName =
+          index === 0 ||
+          previous.senderLabel !== message.senderLabel ||
+          Date.parse(message.sentAt) - Date.parse(previous.sentAt) > GROUP_GAP_MS;
+        return { ...message, type: "message" as const, showName };
+      }),
+    ];
+  });
+}

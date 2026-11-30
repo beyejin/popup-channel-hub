@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHotkeys } from "@astryxdesign/core/hooks";
 import Link from "next/link";
 import "./inbox.css";
@@ -27,7 +27,13 @@ import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { findLinks } from "./links";
 import { splitPreview, tidyEmailText, tidyPreview } from "./text";
-import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
+import {
+  fullTimeLabel,
+  groupChatTimeline,
+  listTimeLabel,
+  messageTimeLabel,
+  toChatOrder,
+} from "./time";
 
 // 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
 // 하이드레이션이 끝나면 브라우저의 현재 시각으로 다시 그린다.
@@ -198,6 +204,7 @@ export function InboxView({
   const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
   // 반응형 약속: 768px 이하에서는 목록과 대화를 한 화면씩 보여 준다. 더 넓으면 나란히 둔다.
   const [isListShown, setIsListShown] = useState(true);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const visibleItems = items.filter(
     (item) =>
       channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
@@ -224,6 +231,11 @@ export function InboxView({
       : selected
         ? roomMessages(store, selected.id)
         : [];
+  // 채팅은 아래가 최신이다. 대화를 열면 맨 아래로 가고, 검색 결과로 열 때는 그 메시지로 간다.
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller && highlightId === undefined) scroller.scrollTop = scroller.scrollHeight;
+  }, [selected?.kind, selected?.id, messages.length, highlightId, isListShown]);
   const mergeOptions = items
     .filter(
       (item) =>
@@ -748,7 +760,7 @@ export function InboxView({
               {transientLinkNotice}
             </p>
           )}
-          <div className="conversation-scroll">
+          <div className="conversation-scroll" ref={scrollRef}>
             {messages.length === 0 ? (
               <div className="empty-conversation">
                 <strong>대화를 선택해 주세요</strong>
@@ -756,14 +768,14 @@ export function InboxView({
               </div>
             ) : (
               <div className="timeline">
-                {groupChatTimeline(messages, now).map((message) =>
+                {toChatOrder(groupChatTimeline(messages, now)).map((message) =>
                   message.type === "day" ? (
                     <div className="date-divider" key={message.key}>
                       <span>{message.label}</span>
                     </div>
                   ) : (
                     <article
-                      className={`timeline-message ${message.isMine ? "mine" : ""} ${message.isThreadReply ? "thread-reply" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
+                      className={`timeline-message ${message.isMine ? "mine" : ""} ${message.showName ? "group-start" : ""} ${message.isThreadReply ? "thread-reply" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
                       key={message.id}
                       id={`message-${message.id}`}
                     >
@@ -773,13 +785,16 @@ export function InboxView({
                           aria-hidden="true"
                         >
                           {message.senderLabel.slice(0, 1)}
+                          <i className={`avatar-badge ${message.channel}`}>
+                            {channelGlyph(message.channel)}
+                          </i>
                         </span>
                       )}
                       <div className="msg-col">
                         <div className="message-card">
                           {(!message.isMine || message.isThreadReply) && (
                             <div className="message-meta">
-                              {!message.isMine && message.showTime && (
+                              {!message.isMine && message.showName && (
                                 <strong>{message.senderLabel}</strong>
                               )}
                               {message.isThreadReply && (
@@ -810,7 +825,8 @@ export function InboxView({
                           )}
                           {message.showTime && (
                             <time className="message-time">
-                              {CHANNEL_LABELS[message.channel]} · {messageTimeLabel(message.sentAt)}
+                              {message.isMine ? `${CHANNEL_LABELS[message.channel]} · ` : ""}
+                              {messageTimeLabel(message.sentAt)}
                             </time>
                           )}
                         </div>
@@ -821,7 +837,9 @@ export function InboxView({
               </div>
             )}
           </div>
-          <footer className="conversation-footer">대화는 각 채널에서 이어갈 수 있어요.</footer>
+          <footer className="conversation-footer">
+            <div className="composer-bar">대화는 각 채널에서 이어갈 수 있어요.</div>
+          </footer>
         </section>
       )}
     </main>

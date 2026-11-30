@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, groupChatTimeline, listTimeLabel } from "../app/inbox/time";
+import { dayLabel, groupChatTimeline, listTimeLabel, toChatOrder } from "../app/inbox/time";
 
 // 기준 시각: 한국 시간 2026-11-30(월) 15:00
 const NOW = Date.parse("2026-11-30T06:00:00Z");
@@ -71,5 +71,38 @@ describe("TC-S46 날짜 구분선과 시각 묶기", () => {
       item.type === "message" && item.showTime ? [item.id] : [],
     );
     expect(shown).toEqual(["b", "a"]);
+  });
+});
+
+describe("TC-S46 채팅 순서", () => {
+  const msg = (id: string, sender: string, sentAt: string) => ({ id, senderLabel: sender, sentAt });
+
+  it("오래된 메시지가 위, 날짜 구분선은 그날 메시지 앞에 둔다", () => {
+    const newestFirst = [
+      msg("c", "B", "2026-11-30T03:00:00Z"),
+      msg("b", "A", "2026-11-29T03:05:00Z"),
+      msg("a", "A", "2026-11-29T03:00:00Z"),
+    ];
+    const kinds = toChatOrder(groupChatTimeline(newestFirst, NOW)).map((item) =>
+      item.type === "day" ? "day" : item.id,
+    );
+    expect(kinds).toEqual(["day", "a", "b", "day", "c"]);
+  });
+
+  it("묶음의 첫 말풍선에만 이름, 마지막 말풍선에만 시각을 보인다", () => {
+    const newestFirst = [
+      msg("c", "A", "2026-11-30T03:20:00Z"),
+      msg("b", "A", "2026-11-30T03:05:00Z"),
+      msg("a", "A", "2026-11-30T03:00:00Z"),
+    ];
+    const rows = toChatOrder(groupChatTimeline(newestFirst, NOW)).flatMap((item) =>
+      item.type === "message" ? [[item.id, item.showName, item.showTime]] : [],
+    );
+    // a·b는 5분 간격이라 한 묶음, c는 15분 뒤라 새 묶음
+    expect(rows).toEqual([
+      ["a", true, false],
+      ["b", false, true],
+      ["c", true, true],
+    ]);
   });
 });
