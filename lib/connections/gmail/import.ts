@@ -41,7 +41,13 @@ export async function fetchMessages(gmail: GmailApi, ids: string[]): Promise<Gma
 /** 처음 연결 기준 시점. PRD: 처음 최근 3개월 */
 export function importSince(now: Date): Date {
   const since = new Date(now);
+  const day = since.getUTCDate();
+  since.setUTCDate(1);
   since.setUTCMonth(since.getUTCMonth() - 3);
+  const lastDay = new Date(
+    Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 0),
+  ).getUTCDate();
+  since.setUTCDate(Math.min(day, lastDay));
   return since;
 }
 

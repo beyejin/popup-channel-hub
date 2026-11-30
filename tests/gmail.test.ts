@@ -10,6 +10,7 @@ import { toImportBatch } from "../lib/connections/gmail/convert";
 import { disconnectGmail } from "../lib/connections/gmail/disconnect";
 import {
   importRecent,
+  importSince,
   type ImportCheckpoint,
   type ImportStore,
 } from "../lib/connections/gmail/import";
@@ -140,6 +141,12 @@ describe("Gmail 변환", () => {
 });
 
 describe("Gmail 처음 가져오기", () => {
+  it("TC-S50 3개월 전 날짜가 대상 달에 없으면 그 달의 마지막 날로 맞춘다", () => {
+    expect(importSince(new Date("2026-05-31T12:30:00Z")).toISOString()).toBe(
+      "2026-02-28T12:30:00.000Z",
+    );
+  });
+
   it("TC-S01 최근 3개월의 받은 메일과 보낸 메일만 저장하고 상태가 완료가 된다", async () => {
     const { store, statuses, data } = memoryStore();
 
