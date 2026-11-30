@@ -56,11 +56,15 @@ async function loadPage(resume: SlackLoadResult["resume"]): Promise<SlackLoadRes
 }
 
 /** 슬랙이 연결되어 있으면 최근 60일을 불러와 배치마다 `onBatch`로 넘긴다. */
-export function useSlackImport(onBatch: (batch: ImportBatch) => void): SlackImportState {
+export function useSlackImport(
+  onBatch: (batch: ImportBatch) => void,
+  enabled = true,
+): SlackImportState {
   const [state, setState] = useState<SlackImportState>({ status: "off" });
   const handleBatch = useEffectEvent(onBatch);
 
   useEffect(() => {
+    if (!enabled) return;
     let isActive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -99,7 +103,7 @@ export function useSlackImport(onBatch: (batch: ImportBatch) => void): SlackImpo
       isActive = false;
       clearTimeout(timer);
     };
-  }, []);
+  }, [enabled]);
 
   return state;
 }

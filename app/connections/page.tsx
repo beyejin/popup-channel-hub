@@ -36,12 +36,12 @@ const CHANNELS: ChannelInfo[] = [
   {
     channel: "kakao",
     scope: "개인·단체 대화",
-    blockedReason: "개인 대화를 읽는 공식 API가 없어 내보내기 파일 방식을 검토 중입니다 (ADR 0001)",
+    blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0001)",
   },
   {
     channel: "instagram",
     scope: "DM",
-    blockedReason: "프로페셔널 계정 공식 API와 앱 심사를 검토 중입니다 (ADR 0006)",
+    blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0006)",
   },
 ];
 
