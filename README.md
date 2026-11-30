@@ -60,7 +60,7 @@ npm run dev
 - [x] 슬랙 API 약관 적용 범위 재확인: 장기 저장 금지는 Data Access·Real-Time Search API 조항이며 현재 코드는 Web API를 사용한다. 외부 조직 API Data(메타데이터 포함)는 조직 승인과 최소 보관이 필요하다. 연결 표에는 워크스페이스·사용자 ID가 저장돼 있어 보관 허용 여부와 삭제 시점의 팀 확인이 남았다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-팀-검토안-8-2026-11-30))
 - [x] 배포 환경 설정: Vercel에 GitHub 저장소 연결·Production 배포, Supabase Cron 5분 호출 설정 및 실제 실행 확인
 - [x] Vercel 커밋 이메일: 이 checkout에 GitHub ID 기반 `noreply`를 설정하고 `.local` 주소 금지 규칙을 [AGENTS.md](AGENTS.md)에 기록
-- [ ] 새 `main` 커밋의 Vercel 배포 성공 여부 확인
+- [ ] 새 `main` 커밋의 Vercel 배포 성공 여부 확인: 태웅 계정 커밋은 Vercel이 "Deployment was blocked"로 막고 예진 커밋이 올라올 때만 최신 `main`이 배포됨(2026-12-01). 팀 초대는 당장 어려워, 예진이 대시보드에서 `main`을 직접 배포하거나 Deploy Hook URL을 만들어 공유하는 방법 중 하나로 정해야 함
 - [x] Supabase Free 플랜의 일시 중지 조건 확인: 7일 동안 DB 활동이 낮으면 자동 중지될 수 있음. 5분 Gmail 크론이 DB를 주기적으로 조회·갱신하지만 중지 제외를 보장하진 않으므로 소유자 경고 메일 확인 필요 ([공식 안내](https://supabase.com/docs/guides/platform/free-project-pausing))
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
