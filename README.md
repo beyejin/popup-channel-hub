@@ -37,6 +37,7 @@ npm run dev
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
 - [작업 검증 루프](docs/작업-검증-루프.md): 작업 단위, 실패 처리와 인수인계 방법
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
+- Vercel 배포용 커밋은 연결된 GitHub 계정의 인증된 이메일 또는 그 계정의 GitHub `noreply` 주소를 사용합니다([상세 규칙](AGENTS.md)).
 - [구조와 담당 범위](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 폴더별 담당(예진·태웅)과 기존 데모 구조
 - [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
 
@@ -58,6 +59,8 @@ npm run dev
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
 - [x] 슬랙 API 약관 적용 범위 재확인: 장기 저장 금지는 Data Access·Real-Time Search API 조항이며 현재 코드는 Web API를 사용한다. 외부 조직 API Data(메타데이터 포함)는 조직 승인과 최소 보관이 필요하다. 연결 표에는 워크스페이스·사용자 ID가 저장돼 있어 보관 허용 여부와 삭제 시점의 팀 확인이 남았다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-팀-검토안-8-2026-11-30))
 - [x] 배포 환경 설정: Vercel에 GitHub 저장소 연결·Production 배포, Supabase Cron 5분 호출 설정 및 실제 실행 확인
+- [x] Vercel 커밋 이메일: 이 checkout에 GitHub ID 기반 `noreply`를 설정하고 `.local` 주소 금지 규칙을 [AGENTS.md](AGENTS.md)에 기록
+- [ ] 새 `main` 커밋의 Vercel 배포 성공 여부 확인
 - [x] Supabase Free 플랜의 일시 중지 조건 확인: 7일 동안 DB 활동이 낮으면 자동 중지될 수 있음. 5분 Gmail 크론이 DB를 주기적으로 조회·갱신하지만 중지 제외를 보장하진 않으므로 소유자 경고 메일 확인 필요 ([공식 안내](https://supabase.com/docs/guides/platform/free-project-pausing))
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)

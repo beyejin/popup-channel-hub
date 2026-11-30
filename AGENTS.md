@@ -6,6 +6,7 @@
 - 실제 대화 파일은 `data/private/`에만 두고 커밋하지 않습니다. 샘플 데이터에 실명·연락처를 넣지 않습니다.
 - `ANTHROPIC_API_KEY`는 `.env.local`에만 둡니다. Claude API 호출은 서버 코드(`lib/summary/`, `app/api/`)에서만 합니다.
 - 완료라고 말하기 전에 `npm run typecheck`와 `npm run build`가 통과하는지 확인합니다.
+- Vercel 배포용 커밋 이메일은 Vercel에 연결된 GitHub 계정의 인증된 주소 또는 해당 계정의 GitHub ID 기반 `noreply` 주소를 씁니다. 커밋 전 `git config user.email`을 확인하고 `.local` 주소는 사용하지 않습니다.
 - 브랜치를 만들지 않고 `main`에서 바로 작업합니다. 시작 전과 푸시 전에 `git pull --rebase origin main`으로 최신 상태를 받고, 커밋한 뒤 바로 푸시합니다.
 - 여러 명이 동시에 `main`에 올리므로 맡은 기능 폴더만 바꾸고 커밋은 작게 나눕니다. 충돌이 나면 다른 사람의 변경을 지우지 말고 멈춰서 사용자에게 확인합니다.
 - 커밋 메시지: `type: 한국어 변경 내용` (예: `feat: 카톡 내보내기 파서 추가`). type과 나머지 규칙은 `docs/CONVENTIONS.md`를 따릅니다.
