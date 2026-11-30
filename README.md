@@ -77,7 +77,7 @@ npm run dev
 - [x] Slack 앱 실제 읽기 검증([#9](https://github.com/beyejin/popup-channel-hub/issues/9), 2026-11-30 태웅): 테스트 워크스페이스에서 로컬 https로 동의 취소·연결·빈 결과·채널·스레드·DM 읽기·해제를 확인했다([기록](docs/연결-확인-기록.md#테스트-워크스페이스-slack-연결읽기해제-확인-2026-11-30)). 앱 설정이 없을 때와 동의 취소 시 연결 화면으로 돌아가게 고쳤다(TC-F18).
   - [x] 배포본 Slack 연결(2026-11-30): Vercel Production에 Slack 값 세 개를 넣고 재배포한 뒤 `popup-channel-hub.vercel.app`에서 연결·읽기·해제를 확인했다
   - [x] 테스트용 Slack 앱의 Client Secret·Signing Secret 재발급 후 Vercel·로컬 값 교체, 배포본 재연결 확인, 예전 Client Secret 폐기(2026-12-01)
-  - [ ] 후속: 자기 DM 목록 미표시, 스레드 답글 구분 없음, 거부·실패 같은 문구, `teamName` 비어 있음, 불러오기 실패 시 원인 구분·재시도·재연결 안내 없음. 권한 부족·네트워크 오류는 실제 재현 안 함
+  - [ ] 후속 이슈: 자기 DM 목록 미표시(#21), 스레드 답글 구분 없음(#22), 거부·실패 같은 문구와 불러오기 실패 복구 안내 없음(#23, 권한 부족·네트워크 오류 재현 포함), `teamName` 비어 있음(#24)
 - [ ] 이전 기록에서 노출된 데스크톱 OAuth 클라이언트 비밀번호 상태 재확인 및 폐기·교체. [연결 확인 기록](docs/연결-확인-기록.md)에는 노출된 새 비밀번호가 사용 설정 상태라고 적혀 있어 현재 콘솔 확인이 필요함
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
 - [x] MVP 구조와 담당 범위 정리: [ARCHITECTURE](ARCHITECTURE.md)에 MVP 폴더별 담당 표, 공통 메시지 형식은 `lib/messages`로 확정. 빈 `lib/summaries`·`lib/preferences` 삭제, 온보딩은 MVP 제외
