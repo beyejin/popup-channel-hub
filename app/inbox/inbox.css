@@ -380,6 +380,11 @@
   padding: 8px;
   font-size: 12px;
 }
+.contact-mutation-error {
+  margin: 8px 36px 0;
+  color: #a34242;
+  font-size: 12px;
+}
 .conversation-scroll {
   overflow-y: auto;
   flex: 1;

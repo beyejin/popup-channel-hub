@@ -435,16 +435,16 @@
 
 ### TC-S47 — 상대 합치기를 재조회 후에도 유지
 
-- [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `GET /api/contacts`
-- [ ] **준비:** 서로 다른 채널 연결에서 온 두 상대와 각 상대의 메시지
-- [ ] **행동:** 두 상대를 합친 뒤 상대 목록과 대화를 다시 조회한다.
-- [ ] **Expected response:** 대상 상대 하나만 나오고 두 신원과 메시지가 모두 연결돼 있다. 다시 조회해도 합치기가 유지된다.
+- [ ] **Endpoint:** `/inbox`, `POST /api/contacts/{id}/merge`, `GET /api/contacts`
+- [ ] **준비:** 로그인한 테스트 계정에 저장된 Gmail 메시지가 있는 두 상대
+- [ ] **행동:** `/inbox`에서 한 상대를 선택해 다른 상대와 합친 뒤 페이지를 새로고침한다.
+- [ ] **Expected response:** 목록에 대상 상대 하나만 나오고 두 신원과 메시지가 연결돼 있다. 새로고침 후에도 합치기가 유지된다.
 
 ### TC-S48 — 상대에서 신원 하나를 나눠 원래 대화를 복원
 
-- [ ] **Endpoint:** `POST /api/contacts/{id}/split`, `GET /api/contacts`
+- [ ] **Endpoint:** `/inbox`, `POST /api/contacts/{id}/split`, `GET /api/contacts`
 - [ ] **준비:** 두 신원을 합친 상대와 각각의 메시지
-- [ ] **행동:** 신원 하나를 나눈 뒤 상대 목록과 두 대화를 다시 조회한다.
+- [ ] **행동:** `/inbox`에서 합친 상대의 신원 하나를 나눈 뒤 페이지를 새로고침한다.
 - [ ] **Expected response:** 두 상대가 다시 나오며 각 대화에는 해당 신원의 메시지만 보인다. 원래 남은 상대의 ID와 이름은 유지된다.
 
 ### TC-S49 — 거절한 합치기 후보를 다시 보여 주지 않음

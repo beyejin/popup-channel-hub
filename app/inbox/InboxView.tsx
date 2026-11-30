@@ -4,7 +4,11 @@ import { useState, useSyncExternalStore } from "react";
 import { useHotkeys } from "@astryxdesign/core/hooks";
 import Link from "next/link";
 import "./inbox.css";
-import type { ChatMessage as ChatMessageData, ConversationLocation } from "@/lib/conversations";
+import type {
+  ChatMessage as ChatMessageData,
+  Contact,
+  ConversationLocation,
+} from "@/lib/conversations";
 import {
   CHANNEL_LABELS,
   contactIdentities,
@@ -16,7 +20,7 @@ import {
   splitContact,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
-import { mergeImport, type SourceChannel } from "@/lib/messages";
+import { mergeImport, type MessageStore, type SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
@@ -86,14 +90,46 @@ function MessageBody({
 const ALL_CHANNELS = "all";
 const DISPLAY_CHANNELS: SourceChannel[] = ["gmail", "slack", "kakao", "instagram"];
 const UPCOMING_CHANNELS: SourceChannel[] = ["kakao", "instagram"];
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function InboxView({ preview = false }: { preview?: boolean }) {
+interface InboxData {
+  store: MessageStore;
+  contacts: Contact[];
+}
+
+interface ContactResponse {
+  id: string;
+  displayName: string;
+  identities: { id: string; channel: SourceChannel; displayName: string }[];
+}
+
+function toContact(contact: ContactResponse): Contact {
+  return {
+    id: contact.id,
+    displayName: contact.displayName,
+    identityIds: contact.identities.map((identity) => identity.id),
+  };
+}
+
+export function InboxView({
+  preview = false,
+  initialData,
+  initialLoadError,
+  persistContactChanges = false,
+}: {
+  preview?: boolean;
+  initialData?: InboxData;
+  initialLoadError?: string;
+  persistContactChanges?: boolean;
+}) {
   const now = useNow();
   // 가짜 데이터에 슬랙에서 불러온 메시지를 더한다. 상대 목록은 사용자의 합치기를 지키며 새 상대만 더한다.
   const [data, setData] = useState(() => ({
-    store: sampleMessageStore,
-    contacts: defaultContacts(sampleMessageStore),
+    store: initialData?.store ?? sampleMessageStore,
+    contacts: initialData?.contacts ?? defaultContacts(sampleMessageStore),
   }));
+  const [contactChangePending, setContactChangePending] = useState(false);
+  const [contactChangeError, setContactChangeError] = useState<string>();
   const { store, contacts } = data;
   const slackState = useSlackImport((batch) => {
     setData((current) => {
@@ -131,13 +167,19 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
         ? roomMessages(store, selected.id)
         : [];
   const mergeOptions = items
-    .filter((item) => item.kind === "contact" && item.id !== selected?.id)
+    .filter(
+      (item) =>
+        item.kind === "contact" &&
+        item.id !== selected?.id &&
+        (!persistContactChanges || UUID_PATTERN.test(item.id)),
+    )
     .map((item) => ({ value: item.id, label: item.title }));
   // 대상 상대의 원래 신원은 뗄 수 없으므로 뺀다.
   const splitOptions =
     selected?.kind === "contact"
       ? contactIdentities(store, contacts, selected.id)
           .filter((identity) => `contact:${identity.identityId}` !== selected.id)
+          .filter((identity) => !persistContactChanges || UUID_PATTERN.test(identity.identityId))
           .map((identity) => ({ value: identity.identityId, label: identity.label }))
       : [];
 
@@ -199,20 +241,91 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
     },
   ]);
 
-  function merge(sourceId: string | null) {
-    if (!sourceId || selected?.kind !== "contact") return;
-    setData((current) => ({
-      ...current,
-      contacts: mergeContacts(current.contacts, selected.id, sourceId),
-    }));
+  async function merge(sourceId: string | null) {
+    if (!sourceId || selected?.kind !== "contact" || contactChangePending) return;
+    setContactChangeError(undefined);
+    if (!persistContactChanges) {
+      setData((current) => ({
+        ...current,
+        contacts: mergeContacts(current.contacts, selected.id, sourceId),
+      }));
+      return;
+    }
+
+    setContactChangePending(true);
+    try {
+      const response = await fetch(`/api/contacts/${selected.id}/merge`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contactId: sourceId }),
+      });
+      const result = (await response.json()) as
+        { contact: ContactResponse } | { error?: { message?: string } };
+      if (!response.ok || !("contact" in result)) {
+        setContactChangeError(
+          ("error" in result ? result.error?.message : undefined) ?? "사람을 합치지 못했습니다.",
+        );
+        return;
+      }
+      const merged = toContact(result.contact);
+      setData((current) => ({
+        ...current,
+        contacts: [
+          ...current.contacts.filter(
+            (contact) => contact.id !== selected.id && contact.id !== sourceId,
+          ),
+          merged,
+        ],
+      }));
+    } catch {
+      setContactChangeError("사람을 합치지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setContactChangePending(false);
+    }
   }
 
-  function split(identityId: string | null) {
-    if (!identityId || selected?.kind !== "contact") return;
-    setData((current) => ({
-      ...current,
-      contacts: splitContact(current.store, current.contacts, selected.id, identityId),
-    }));
+  async function split(identityId: string | null) {
+    if (!identityId || selected?.kind !== "contact" || contactChangePending) return;
+    setContactChangeError(undefined);
+    if (!persistContactChanges) {
+      setData((current) => ({
+        ...current,
+        contacts: splitContact(current.store, current.contacts, selected.id, identityId),
+      }));
+      return;
+    }
+
+    setContactChangePending(true);
+    try {
+      const response = await fetch(`/api/contacts/${selected.id}/split`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identityId }),
+      });
+      const result = (await response.json()) as
+        | { contact: ContactResponse; splitContact: ContactResponse }
+        | { error?: { message?: string } };
+      if (!response.ok || !("contact" in result) || !("splitContact" in result)) {
+        setContactChangeError(
+          ("error" in result ? result.error?.message : undefined) ?? "사람을 나누지 못했습니다.",
+        );
+        return;
+      }
+      const remaining = toContact(result.contact);
+      const splitOff = toContact(result.splitContact);
+      setData((current) => ({
+        ...current,
+        contacts: [
+          ...current.contacts.filter((contact) => contact.id !== selected.id),
+          remaining,
+          splitOff,
+        ],
+      }));
+    } catch {
+      setContactChangeError("사람을 나누지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setContactChangePending(false);
+    }
   }
 
   return (
@@ -449,8 +562,9 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
                 <select
                   aria-label="같은 사람으로 합치기"
                   value=""
+                  disabled={contactChangePending}
                   onChange={(event) => {
-                    merge(event.target.value);
+                    void merge(event.target.value);
                   }}
                 >
                   <option value="">사람 합치기</option>
@@ -465,8 +579,9 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
                 <select
                   aria-label="합친 사람 나누기"
                   value=""
+                  disabled={contactChangePending}
                   onChange={(event) => {
-                    split(event.target.value);
+                    void split(event.target.value);
                   }}
                 >
                   <option value="">사람 나누기</option>
@@ -479,6 +594,11 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
               )}
             </div>
           </header>
+          {(initialLoadError ?? contactChangeError) && (
+            <p className="contact-mutation-error" role="alert">
+              {contactChangeError ?? initialLoadError}
+            </p>
+          )}
           <div className="conversation-scroll">
             {messages.length === 0 ? (
               <div className="empty-conversation">
