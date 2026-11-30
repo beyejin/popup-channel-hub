@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PREVIEW_LINES, splitPreview, tidyEmailText } from "../app/inbox/text";
+import { PREVIEW_LINES, splitPreview, tidyEmailText, tidyPreview } from "../app/inbox/text";
 
 describe("TC-S60 메일 본문 정리", () => {
   it("기호만 있는 구분선 줄을 뺀다", () => {
@@ -17,6 +17,10 @@ describe("TC-S60 메일 본문 정리", () => {
 
   it("연속된 빈 줄을 하나로 줄이고 앞뒤 공백을 자른다", () => {
     expect(tidyEmailText("\n\n안녕  \n\n\n\n\n내용\n\n")).toBe("안녕\n\n내용");
+  });
+
+  it("목록 미리보기에서 기호 반복을 뺀다", () => {
+    expect(tidyPreview("Vercel ************ New sign-in --- 확인")).toBe("Vercel New sign-in 확인");
   });
 
   it("긴 본문은 앞부분과 나머지로 나누고 짧은 본문은 나누지 않는다", () => {

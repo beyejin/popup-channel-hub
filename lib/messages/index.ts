@@ -57,6 +57,8 @@ export interface Message {
   sourceUrl?: string;
   /** 오프셋이 포함된 ISO 8601 문자열 */
   sentAt: string;
+  /** 광고·알림 메일(Gmail 프로모션·소셜·업데이트 분류 또는 수신 거부 헤더). 없으면 일반 메시지 */
+  isBulk?: boolean;
 }
 
 export interface MessageStore {

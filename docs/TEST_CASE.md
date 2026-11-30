@@ -546,6 +546,16 @@
 - [ ] **행동:** 상대의 대화를 연다.
 - [ ] **Expected response:** 기호만 있는 구분선 줄은 보이지 않고, 긴 주소는 `[링크: 도메인]`으로 줄며 원래 주소는 본문 아래 링크 칩(TC-S52)으로 연다. 본문이 길면 앞 8줄만 먼저 보이고 "이어서 보기"로 펼친다. 슬랙 메시지는 정리하지 않는다. 저장된 원문은 바뀌지 않는다. 화면은 채널 레일, 대화 목록(아바타·채널 배지), 말풍선 채팅의 3단이며 받은 메시지는 왼쪽, 내가 보낸 메시지는 오른쪽에 나온다.
 
+### TC-S61 — 광고·알림 메일 숨기기
+
+- [ ] **Endpoint:** 받은편지함 `/inbox`, 로직은 `lib/connections/gmail/convert.ts`, `lib/db/messages.ts`, `lib/db/read-messages.ts`
+- [ ] **Request:** 없음
+
+- [ ] **근거:** [PRD 6-3 상대별 대화](prd.md#6-3-상대별-대화)
+- [ ] **준비:** Gmail 라벨이 `CATEGORY_PROMOTIONS`·`CATEGORY_SOCIAL`·`CATEGORY_UPDATES`인 받은 메일, `List-Unsubscribe` 헤더가 있는 받은 메일, 일반 받은 메일, 프로모션 라벨이 붙은 내가 보낸 메일.
+- [ ] **행동:** 메일을 가져온 뒤 받은편지함을 연다. "광고·알림 메일 숨기기"를 끄고 켠다.
+- [ ] **Expected response:** 앞의 두 종류만 `isBulk`로 저장되고(`messages.is_bulk`) 일반 메일과 내가 보낸 메일은 아니다. 숨기기는 기본으로 켜져 있어 목록·대화·검색에서 해당 메시지가 빠지고, 광고 메일만 있던 상대는 목록에서 사라진다. 끄면 다시 보인다. 같은 상대의 일반 메일은 계속 보인다. 저장된 메시지는 지우지 않는다. 숨길 메일이 없으면 토글이 보이지 않는다. 이 기능 이전에 가져온 메일은 가져오기를 다시 해야 표시된다.
+
 ### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
 
 - [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`, `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`

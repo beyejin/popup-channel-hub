@@ -155,6 +155,34 @@ describe("Gmail 변환", () => {
   });
 });
 
+describe("TC-S61 광고·알림 메일 표시", () => {
+  const base = (id: string, from: string) =>
+    gmailMessage({ id, sentAt: "2026-11-29T01:00:00Z", from, to: ME });
+
+  it("프로모션·소셜·업데이트 라벨과 수신 거부 헤더가 있는 받은 메일에 isBulk를 붙인다", () => {
+    const promo = { ...base("p1", "news@example.com"), labelIds: ["CATEGORY_PROMOTIONS"] };
+    const social = { ...base("p2", "sns@example.com"), labelIds: ["INBOX", "CATEGORY_SOCIAL"] };
+    const updates = { ...base("p3", "bot@example.com"), labelIds: ["CATEGORY_UPDATES"] };
+    const unsubscribe = base("p4", "list@example.com");
+    unsubscribe.payload.headers?.push({
+      name: "list-unsubscribe",
+      value: "<mailto:u@example.com>",
+    });
+    const batch = toImportBatch([promo, social, updates, unsubscribe], {
+      connectionId: "c1",
+      myAddress: ME,
+    });
+    expect(batch.messages.map((message) => message.isBulk)).toEqual([true, true, true, true]);
+  });
+
+  it("일반 메일과 내가 보낸 메일에는 붙이지 않는다", () => {
+    const normal = { ...base("n1", "pm-a@example.com"), labelIds: ["INBOX", "CATEGORY_PERSONAL"] };
+    const sent = { ...base("n2", ME), labelIds: ["CATEGORY_PROMOTIONS"] };
+    const batch = toImportBatch([normal, sent], { connectionId: "c1", myAddress: ME });
+    expect(batch.messages.map((message) => "isBulk" in message)).toEqual([false, false]);
+  });
+});
+
 describe("Gmail 처음 가져오기", () => {
   it("TC-S50 3개월 전 날짜가 대상 달에 없으면 그 달의 마지막 날로 맞춘다", () => {
     expect(importSince(new Date("2026-05-31T12:30:00Z")).toISOString()).toBe(

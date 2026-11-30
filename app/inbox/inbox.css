@@ -196,6 +196,21 @@
   color: var(--sub);
   font-size: 12px;
 }
+.bulk-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 20px 8px;
+  color: var(--sub);
+  font-size: 12px;
+  cursor: pointer;
+}
+.bulk-toggle input {
+  accent-color: var(--brand);
+}
+.bulk-toggle span {
+  margin-left: auto;
+}
 .conversation-list {
   overflow-y: auto;
   padding: 0 8px 16px;

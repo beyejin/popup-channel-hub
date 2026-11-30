@@ -37,6 +37,7 @@ interface MessageRow {
   attachment_names: string[] | null;
   source_url: string | null;
   sent_at: Date;
+  is_bulk: boolean;
 }
 interface ParticipantRow {
   message_id: string;
@@ -65,7 +66,7 @@ export async function readMessageStore(userId: string, db: Queryable): Promise<M
   const messages = (
     await db.query(
       `select m.id, c.channel, m.external_id, m.conversation_id, m.source_thread_id,
-    m.direction, m.subject, m.body_text, m.attachment_names, m.source_url, m.sent_at
+    m.direction, m.subject, m.body_text, m.attachment_names, m.source_url, m.sent_at, m.is_bulk
     from messages m join connections c on c.id = m.connection_id and c.user_id = m.user_id
     join conversations t on t.id = m.conversation_id and t.user_id = m.user_id and t.connection_id = m.connection_id
     where m.user_id = $1`,
@@ -118,6 +119,7 @@ export async function readMessageStore(userId: string, db: Queryable): Promise<M
         attachments: m.attachment_names.map((name) => ({ name })),
       }),
       ...(m.source_url !== null && { sourceUrl: m.source_url }),
+      ...(m.is_bulk && { isBulk: true }),
     })),
   };
 }

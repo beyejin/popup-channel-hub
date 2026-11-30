@@ -171,11 +171,12 @@ export function createImportStore(userId: string, connectionId: string): ImportS
             message.id,
             `insert into "messages" ("user_id", "connection_id", "conversation_id", "external_id",
                "source_thread_id", "sender_identity_id", "direction", "subject", "body_text",
-               "attachment_names", "source_url", "sent_at")
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+               "attachment_names", "source_url", "sent_at", "is_bulk")
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
              on conflict ("connection_id", "conversation_id", "external_id") do update set
                "subject" = excluded."subject", "body_text" = excluded."body_text",
-               "attachment_names" = excluded."attachment_names", "updated_at" = now()
+               "attachment_names" = excluded."attachment_names", "is_bulk" = excluded."is_bulk",
+               "updated_at" = now()
              returning "id"`,
             [
               userId,
@@ -190,6 +191,7 @@ export function createImportStore(userId: string, connectionId: string): ImportS
               message.attachments?.map((a) => a.name) ?? null,
               message.sourceUrl ?? null,
               message.sentAt,
+              message.isBulk === true,
             ],
           );
           await client.query(`delete from "message_participants" where "message_id" = $1`, [

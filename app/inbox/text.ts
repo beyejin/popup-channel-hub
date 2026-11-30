@@ -30,6 +30,14 @@ export function tidyEmailText(text: string): string {
     .trim();
 }
 
+/** 목록 한 줄 미리보기에서 기호 반복(`*****`)을 뺀다. 이미 한 줄로 합쳐진 글을 받는다. */
+export function tidyPreview(preview: string): string {
+  return preview
+    .replace(/[*\-=_#~·•]{3,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** 긴 본문은 앞부분만 먼저 보이고 나머지는 펼치게 나눈다. */
 export function splitPreview(text: string): { head: string; rest?: string } {
   const lines = text.split("\n");

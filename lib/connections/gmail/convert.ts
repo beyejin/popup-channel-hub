@@ -51,6 +51,16 @@ function bodyText(payload: GmailPart): string | undefined {
     .trim();
 }
 
+// Gmail이 광고·알림으로 분류한 메일. 받은 메일만 해당하며, 내가 보낸 메일은 분류하지 않는다.
+const BULK_LABELS = new Set(["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_UPDATES"]);
+
+function isBulkMail(item: GmailMessage): boolean {
+  return (
+    (item.labelIds ?? []).some((label) => BULK_LABELS.has(label)) ||
+    header(item.payload, "List-Unsubscribe") !== undefined
+  );
+}
+
 export function toImportBatch(
   raw: GmailMessage[],
   options: { connectionId: string; myAddress: string },
@@ -100,19 +110,21 @@ export function toImportBatch(
       .filter((p) => p.filename)
       .map((p) => ({ name: p.filename ?? "" }));
 
+    const direction = from?.email === me ? "sent" : "received";
     return {
       id: `gmail:${options.connectionId}:m:${item.id}`,
       channel: "gmail",
       externalId: item.id,
       conversationId,
       sourceThreadId: item.threadId,
-      direction: from?.email === me ? "sent" : "received",
+      direction,
       participants,
       subject,
       bodyText: bodyText(item.payload),
       attachments: attachments.length > 0 ? attachments : undefined,
       sourceUrl: `https://mail.google.com/mail/?authuser=${encodeURIComponent(me)}#all/${item.id}`,
       sentAt: new Date(Number(item.internalDate)).toISOString(),
+      ...(direction === "received" && isBulkMail(item) && { isBulk: true }),
     };
   });
 

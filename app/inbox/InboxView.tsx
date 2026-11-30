@@ -26,7 +26,7 @@ import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { findLinks } from "./links";
-import { splitPreview, tidyEmailText } from "./text";
+import { splitPreview, tidyEmailText, tidyPreview } from "./text";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
 // 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
@@ -95,6 +95,10 @@ function MessageBody({
       )}
     </>
   );
+}
+
+function withoutBulk(store: MessageStore): MessageStore {
+  return { ...store, messages: store.messages.filter((message) => message.isBulk !== true) };
 }
 
 function channelGlyph(channel: SourceChannel): string {
@@ -169,7 +173,11 @@ export function InboxView({
   const [contactChangePending, setContactChangePending] = useState(false);
   const [contactChangeError, setContactChangeError] = useState<string>();
   const [transientLinkNotice, setTransientLinkNotice] = useState<string>();
-  const { store, contacts } = data;
+  const { contacts } = data;
+  // 광고·알림 메일은 기본으로 숨긴다. 저장된 데이터는 지우지 않고 화면에서만 거른다.
+  const [hideBulk, setHideBulk] = useState(true);
+  const bulkCount = data.store.messages.filter((message) => message.isBulk === true).length;
+  const store = hideBulk ? withoutBulk(data.store) : data.store;
   const { state: slackState, retry: retrySlack } = useSlackImport((batch) => {
     setData((current) => {
       const next = mergeImport(current.store, batch);
@@ -253,6 +261,17 @@ export function InboxView({
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
+  }
+
+  function toggleBulk(hide: boolean) {
+    setHideBulk(hide);
+    setHighlightId(undefined);
+    if (!hide) return;
+    // 숨기면 지금 대화가 사라질 수 있어, 남은 대화가 없으면 첫 대화를 연다.
+    const remaining = listConversations(withoutBulk(data.store), contacts);
+    if (remaining.some((item) => item.kind === selected?.kind && item.id === selected.id)) return;
+    const first = remaining.at(0);
+    setSelected(first && { kind: first.kind, id: first.id });
   }
 
   function selectChannel(channel: string) {
@@ -506,6 +525,19 @@ export function InboxView({
           </span>
           <span>{parsed.ok ? results.length : visibleItems.length}</span>
         </div>
+        {bulkCount > 0 && (
+          <label className="bulk-toggle">
+            <input
+              type="checkbox"
+              checked={hideBulk}
+              onChange={(event) => {
+                toggleBulk(event.target.checked);
+              }}
+            />
+            광고·알림 메일 숨기기
+            <span>{bulkCount}</span>
+          </label>
+        )}
         {gmailStatus && (
           <p className="sync-status" role="status">
             {gmailStatus.text}
@@ -619,7 +651,7 @@ export function InboxView({
                     <strong>{item.title}</strong>
                     <time>{listTimeLabel(item.lastMessageAt, now)}</time>
                   </span>
-                  <span className="row-preview">{item.preview}</span>
+                  <span className="row-preview">{tidyPreview(item.preview)}</span>
                 </span>
               </button>
             ))

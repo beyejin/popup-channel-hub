@@ -14,6 +14,8 @@ export interface GmailMessage {
   threadId: string;
   /** 밀리초 문자열 */
   internalDate: string;
+  /** Gmail이 붙인 라벨. 프로모션·소셜·업데이트 분류도 여기에 있다 */
+  labelIds?: string[];
   payload: GmailPart;
 }
 

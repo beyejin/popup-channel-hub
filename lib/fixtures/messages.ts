@@ -20,10 +20,17 @@ export const sampleMessageStore: MessageStore = {
     },
     { id: "i-c-gmail", channel: "gmail", externalId: "cc-c@example.com", displayName: "시공팀 C" },
     { id: "i-d-slack", channel: "slack", externalId: "U_D", displayName: "디자이너 D" },
+    {
+      id: "i-news-gmail",
+      channel: "gmail",
+      externalId: "news@example.com",
+      displayName: "팝업 뉴스레터",
+    },
   ],
   conversations: [
     { id: "t-quote", channel: "gmail", externalId: "thread-quote", kind: "email_thread" },
     { id: "t-artwork", channel: "gmail", externalId: "thread-artwork", kind: "email_thread" },
+    { id: "t-news", channel: "gmail", externalId: "thread-news", kind: "email_thread" },
     { id: "dm-a", channel: "slack", externalId: "D_A", kind: "direct" },
     {
       id: "ch-popup",
@@ -34,6 +41,21 @@ export const sampleMessageStore: MessageStore = {
     },
   ],
   messages: [
+    {
+      id: "m-news-1",
+      channel: "gmail",
+      externalId: "gmail-news-1",
+      conversationId: "t-news",
+      direction: "received",
+      participants: [
+        { identityId: "i-news-gmail", role: "sender" },
+        { identityId: "i-me-gmail", role: "to" },
+      ],
+      subject: "이번 주 팝업 소식",
+      bodyText: "***************\n이번 주 신규 팝업 12곳을 소개합니다.\n***************",
+      sentAt: "2026-11-29T01:00:00Z",
+      isBulk: true,
+    },
     {
       id: "m-quote-1",
       channel: "gmail",
