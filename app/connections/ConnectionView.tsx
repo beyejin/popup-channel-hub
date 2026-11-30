@@ -13,6 +13,7 @@ type ConnectionState = "unknown" | "disconnected" | "connected" | "denied" | "fa
 interface ChannelInfo {
   channel: SourceChannel;
   scope: string;
+  browserLoginUrl: string;
   /** 연결을 시작하는 경로 */
   startPath?: string;
   /** 아직 연결 기능을 사용할 수 없는 이유 */
@@ -22,22 +23,26 @@ interface ChannelInfo {
 const CHANNELS: ChannelInfo[] = [
   {
     channel: "gmail",
+    browserLoginUrl: "https://accounts.google.com/",
     scope: "받은 메일과 보낸 메일, 최근 3개월",
     startPath: "/api/connections/gmail/start",
   },
   {
     channel: "slack",
+    browserLoginUrl: "https://slack.com/signin",
     scope:
       "DM, 그룹 DM, 채널과 스레드 답글, 최근 60일. 저장하지 않고 받은편지함을 열 때 불러옵니다",
     startPath: "/api/connections/slack/start",
   },
   {
     channel: "kakao",
+    browserLoginUrl: "https://accounts.kakao.com/",
     scope: "개인·단체 대화",
     blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0001)",
   },
   {
     channel: "instagram",
+    browserLoginUrl: "https://www.instagram.com/accounts/login/",
     scope: "DM",
     blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0006)",
   },
@@ -267,16 +272,27 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
       >
         {active && (
           <div className="channel-sheet">
-            <button
-              className="sheet-close"
-              type="button"
-              aria-label="닫기"
-              onClick={() => {
-                dialogRef.current?.close();
-              }}
-            >
-              ×
-            </button>
+            <div className="sheet-header">
+              <button
+                className="sheet-close"
+                type="button"
+                aria-label="닫기"
+                onClick={() => {
+                  dialogRef.current?.close();
+                }}
+              >
+                ×
+              </button>
+              <a
+                className="sheet-browser-login"
+                href={active.browserLoginUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${CHANNEL_LABELS[active.channel]} 브라우저에서 로그인하기 (새 탭)`}
+              >
+                브라우저에서 로그인하기 <span aria-hidden="true">↗</span>
+              </a>
+            </div>
             <div className="sheet-content">
               <span className="sheet-icon">
                 <Image src={`/channel-icons/${active.channel}.jpg`} alt="" width={72} height={72} />
