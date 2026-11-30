@@ -600,7 +600,7 @@
 - [ ] **행동:** 한도 초과가 아닌 403과, 계속 한도 초과인 응답으로 Gmail API를 부른다.
 - [ ] **Expected response:** 권한 오류는 바로 실패한다. 한도 초과는 1, 2, 4, 8, 16, 32, 64초를 기다린 뒤에도 계속되면 실패한다.
 
-### TC-F18 — 슬랙 연결 시작·동의 실패 복구
+### TC-F20 — 슬랙 연결 시작·동의 실패 복구
 
 - [ ] **Endpoint:** `GET /api/connections/slack/start`, `GET /api/connections/slack/callback`
 - [ ] **Request:** 슬랙 앱 설정(`SLACK_CLIENT_ID`·`SLACK_CLIENT_SECRET`) 없이 연결을 시작하거나, 동의 화면에서 취소해 `error=access_denied`로 돌아온다.
