@@ -496,6 +496,16 @@
 - [ ] **Expected response:** 각 필드가 1:1·그룹방에서 반복 재현되는지, 첨부가 파일명만 보이는지 또는 전혀 노출되지 않는지 구분해 기록한다. 대화 본문은 테스트 결과물에 복사하지 않는다.
 - [ ] **정책 확인:** 접근성 읽기와 상대방 대화 데이터 사용에 대한 카카오 정책 및 시험 참여자의 동의를 확인하기 전에는 제품 구현이나 수집 범위를 확정하지 않는다. [ADR 0001](adr/0001-카톡-데이터-입력-방식.md)
 
+### TC-S56 — 슬랙 연결 상태에 워크스페이스 이름 표시
+
+- [ ] **Endpoint:** `GET /api/connections/slack/callback`, `GET /api/connections/slack`
+- [ ] **Request:** 슬랙 동의 후 연결 상태를 조회한다.
+
+- [ ] **근거:** [이슈 #24](https://github.com/beyejin/popup-channel-hub/issues/24)
+- [ ] **준비:** OAuth 응답에 `team.name`이 있는 슬랙 연결
+- [ ] **행동:** 연결을 저장한 뒤 상태를 조회한다.
+- [ ] **Expected response:** 워크스페이스 이름은 토큰과 함께 암호화해 저장하고, 상태 응답의 `teamName`으로 돌려준다. 이름이 없던 기존 연결은 다시 연결하면 채워진다.
+
 ### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
 
 - [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`, `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`

@@ -30,6 +30,8 @@ export async function saveSlackForUser(userId: string, connection: SlackConnecti
             teamId: connection.teamId,
             userId: connection.userId,
             token: connection.token,
+            // 연결 화면에 워크스페이스 이름을 보여 주려고 함께 저장한다.
+            ...(connection.teamName ? { teamName: connection.teamName } : {}),
           }),
         ),
       ],

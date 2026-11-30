@@ -28,6 +28,7 @@ afterAll(async () => {
       expect(await getSlackForUser(user)).toEqual({
         teamId: connection.teamId,
         userId: connection.userId,
+        teamName: connection.teamName,
         token: connection.token,
       });
       expect(await getSlackForUser(other)).toBeUndefined();
@@ -40,12 +41,14 @@ afterAll(async () => {
       expect(await getSlackForUser(user)).toEqual({
         teamId: connection.teamId,
         userId: connection.userId,
+        teamName: connection.teamName,
         token: connection.token,
       });
       await deleteSlackForUser(other, connection);
       expect(await getSlackForUser(user)).toEqual({
         teamId: connection.teamId,
         userId: connection.userId,
+        teamName: connection.teamName,
         token: connection.token,
       });
     } finally {
