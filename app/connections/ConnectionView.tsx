@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import "./connections.css";
+import { authClient } from "@/lib/auth/client";
 import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
 
@@ -131,6 +132,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -193,6 +196,23 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     }
   }
 
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        setSignOutError("로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.");
+        setSigningOut(false);
+        return;
+      }
+      window.location.replace("/login");
+    } catch {
+      setSignOutError("로그아웃을 완료하지 못했습니다. 다시 시도해 주세요.");
+      setSigningOut(false);
+    }
+  }
+
   const active = CHANNELS.find(({ channel }) => channel === activeChannel);
   const activeState = active ? stateOf(active.channel) : "unknown";
   const lookup = active ? lookups[active.channel] : undefined;
@@ -210,12 +230,29 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
         <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
           ‹
         </Link>
+        {!preview && (
+          <button
+            className="connect-logout"
+            type="button"
+            disabled={signingOut}
+            onClick={() => {
+              void signOut();
+            }}
+          >
+            {signingOut ? "로그아웃 중…" : "로그아웃"}
+          </button>
+        )}
       </header>
       <div className="connect-layout">
         <section className="connect-intro">
           <h1>계정 연동</h1>
         </section>
         <section className="connect-content" aria-label="연동할 계정">
+          {signOutError && (
+            <p className="connection-feedback" role="alert">
+              {signOutError}
+            </p>
+          )}
           {callbackError && (
             <p className="connection-feedback" role="status">
               {CHANNEL_LABELS[callbackError.channel]} 연결을 완료하지 못했습니다. 다시 시도해

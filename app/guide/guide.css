@@ -1,0 +1,45 @@
+.guide-page {
+  min-height: 100dvh;
+  padding: 36px 24px 72px;
+  background: #f7f8f6;
+  color: #202d29;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+.guide-content {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.guide-back {
+  color: #568276;
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.guide-back:focus-visible {
+  outline: 3px solid #85b2a1;
+  outline-offset: 3px;
+}
+.guide-page h1 {
+  margin: 28px 0 36px;
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: -0.05em;
+}
+.guide-section + .guide-section {
+  margin-top: 36px;
+  padding-top: 32px;
+  border-top: 1px solid #dce4df;
+}
+.guide-section h2 {
+  margin: 0 0 18px;
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+.guide-section ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+  color: #52635a;
+  font-size: 14px;
+  line-height: 1.8;
+  word-break: keep-all;
+}

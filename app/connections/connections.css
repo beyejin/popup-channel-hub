@@ -17,6 +17,9 @@
   outline-offset: 3px;
 }
 .connect-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   max-width: 1360px;
   margin: auto;
   padding: 28px 6%;
@@ -32,6 +35,19 @@
   text-decoration: none;
   font-size: 32px !important;
   line-height: 1;
+}
+.connect-logout {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: #53695f;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+.connect-logout:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 .connect-layout {
   max-width: 550px;
@@ -256,6 +272,9 @@
   }
   .connect-back {
     background: #25313a;
+  }
+  .connect-logout {
+    color: #c8d6cf;
   }
   .connect-layout {
     padding: 18px 24px max(24px, env(safe-area-inset-bottom));

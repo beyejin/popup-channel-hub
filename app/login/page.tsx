@@ -93,7 +93,13 @@ export default function LoginPage() {
           </div>
         </section>
       </div>
-      <footer className="login-footer">팝업을 만드는 사람들을 위한 대화 공간</footer>
+      <footer className="login-footer">
+        <span>팝업을 만드는 사람들을 위한 대화 공간</span>
+        <nav aria-label="서비스 안내">
+          <Link href="/guide#use">서비스 이용 안내</Link>
+          <Link href="/guide#privacy">개인정보 처리 안내</Link>
+        </nav>
+      </footer>
     </main>
   );
 }

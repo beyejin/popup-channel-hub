@@ -223,12 +223,29 @@
   margin-right: 5px;
 }
 .login-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   max-width: 1360px;
   width: 100%;
   margin: auto;
   padding: 0 6% 26px;
   color: #a4afa9;
   font-size: 11px;
+}
+.login-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.login-footer a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.login-footer a:focus-visible {
+  outline: 3px solid #85b2a1;
+  outline-offset: 3px;
 }
 @media (max-width: 768px) {
   .login-top {
@@ -254,6 +271,8 @@
     border-radius: 20px;
   }
   .login-footer {
+    align-items: flex-start;
+    flex-direction: column;
     padding: 0 22px 25px;
   }
 }
