@@ -7,6 +7,7 @@ import type { ImportBatch, MessageStore } from "../../lib/messages";
 
 export type SlackImportState =
   | { status: "off" }
+  | { status: "checking" }
   | { status: "loading"; progress?: SlackLoadResult["progress"] }
   | { status: "waiting"; seconds: number; progress: SlackLoadResult["progress"] }
   | { status: "done"; progress: SlackLoadResult["progress"] }
@@ -60,7 +61,9 @@ export function useSlackImport(
   onBatch: (batch: ImportBatch) => void,
   enabled = true,
 ): SlackImportState {
-  const [state, setState] = useState<SlackImportState>({ status: "off" });
+  const [state, setState] = useState<SlackImportState>(
+    enabled ? { status: "checking" } : { status: "off" },
+  );
   const handleBatch = useEffectEvent(onBatch);
 
   useEffect(() => {
@@ -91,7 +94,11 @@ export function useSlackImport(
 
     isSlackConnected()
       .then(async (connected) => {
-        if (!isActive || !connected) return;
+        if (!isActive) return;
+        if (!connected) {
+          setState({ status: "off" });
+          return;
+        }
         setState({ status: "loading" });
         await run();
       })
@@ -117,12 +124,14 @@ export function slackStatusText(state: SlackImportState): string | undefined {
   switch (state.status) {
     case "off":
       return undefined;
+    case "checking":
+      return "슬랙 연결 확인 중";
     case "loading":
       return `슬랙 불러오는 중${count(state.progress)}`;
     case "waiting":
-      return `슬랙 사용량 한도로 ${String(state.seconds)}초 뒤 이어서 불러옵니다${count(state.progress)}`;
+      return `슬랙 사용량 한도로 ${String(state.seconds)}초 뒤 이어서 불러옵니다${count(state.progress)} · 불러온 메시지는 현재 화면에만 표시됩니다`;
     case "done":
-      return `슬랙 최근 60일 불러옴${count(state.progress)}`;
+      return `슬랙 최근 60일 불러옴${count(state.progress)} · 현재 화면에서만 확인할 수 있습니다`;
     case "failed":
       return "슬랙 메시지를 불러오지 못했습니다";
   }

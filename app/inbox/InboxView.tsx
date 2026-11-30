@@ -111,6 +111,28 @@ function toContact(contact: ContactResponse): Contact {
   };
 }
 
+function preserveSlackLinks(
+  contact: Contact,
+  currentContacts: Contact[],
+  ...contactIds: string[]
+): Contact {
+  const slackIds = new Set(
+    contactIds.flatMap(
+      (contactId) =>
+        currentContacts
+          .find((current) => current.id === contactId)
+          ?.identityIds.filter((identityId) => identityId.startsWith("slack:")) ?? [],
+    ),
+  );
+  return {
+    ...contact,
+    identityIds: [
+      ...contact.identityIds,
+      ...[...slackIds].filter((id) => !contact.identityIds.includes(id)),
+    ],
+  };
+}
+
 export function InboxView({
   preview = false,
   initialData,
@@ -130,6 +152,7 @@ export function InboxView({
   }));
   const [contactChangePending, setContactChangePending] = useState(false);
   const [contactChangeError, setContactChangeError] = useState<string>();
+  const [transientLinkNotice, setTransientLinkNotice] = useState<string>();
   const { store, contacts } = data;
   const slackState = useSlackImport((batch) => {
     setData((current) => {
@@ -157,9 +180,18 @@ export function InboxView({
   const upcomingChannel = UPCOMING_CHANNELS.find(
     (channel) => channel === channelFilter && !storeChannels.includes(channel),
   );
+  const slackNotConnected =
+    !preview &&
+    channelFilter === "slack" &&
+    slackState.status === "off" &&
+    !storeChannels.includes("slack");
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
   const current = items.find((item) => item.kind === selected?.kind && item.id === selected.id);
+  const isSlackOnlyContact = (contactId: string) =>
+    contacts
+      .find((contact) => contact.id === contactId)
+      ?.identityIds.every((identityId) => identityId.startsWith("slack:")) ?? false;
   const messages: ChatMessageData[] =
     selected?.kind === "contact"
       ? contactMessages(store, contacts, selected.id)
@@ -171,7 +203,11 @@ export function InboxView({
       (item) =>
         item.kind === "contact" &&
         item.id !== selected?.id &&
-        (!persistContactChanges || UUID_PATTERN.test(item.id)),
+        (!persistContactChanges ||
+          (selected?.kind === "contact" &&
+            (UUID_PATTERN.test(selected.id)
+              ? UUID_PATTERN.test(item.id) || isSlackOnlyContact(item.id)
+              : isSlackOnlyContact(item.id)))),
     )
     .map((item) => ({ value: item.id, label: item.title }));
   // 대상 상대의 원래 신원은 뗄 수 없으므로 뺀다.
@@ -179,7 +215,12 @@ export function InboxView({
     selected?.kind === "contact"
       ? contactIdentities(store, contacts, selected.id)
           .filter((identity) => `contact:${identity.identityId}` !== selected.id)
-          .filter((identity) => !persistContactChanges || UUID_PATTERN.test(identity.identityId))
+          .filter(
+            (identity) =>
+              !persistContactChanges ||
+              UUID_PATTERN.test(identity.identityId) ||
+              identity.identityId.startsWith("slack:"),
+          )
           .map((identity) => ({ value: identity.identityId, label: identity.label }))
       : [];
 
@@ -244,11 +285,16 @@ export function InboxView({
   async function merge(sourceId: string | null) {
     if (!sourceId || selected?.kind !== "contact" || contactChangePending) return;
     setContactChangeError(undefined);
-    if (!persistContactChanges) {
+    setTransientLinkNotice(undefined);
+    const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(sourceId);
+    if (!persistContactChanges || transientLink) {
       setData((current) => ({
         ...current,
         contacts: mergeContacts(current.contacts, selected.id, sourceId),
       }));
+      if (persistContactChanges && transientLink) {
+        setTransientLinkNotice("Slack 상대 연결은 화면을 닫으면 사라집니다.");
+      }
       return;
     }
 
@@ -267,14 +313,13 @@ export function InboxView({
         );
         return;
       }
-      const merged = toContact(result.contact);
       setData((current) => ({
         ...current,
         contacts: [
           ...current.contacts.filter(
             (contact) => contact.id !== selected.id && contact.id !== sourceId,
           ),
-          merged,
+          preserveSlackLinks(toContact(result.contact), current.contacts, selected.id, sourceId),
         ],
       }));
     } catch {
@@ -287,11 +332,16 @@ export function InboxView({
   async function split(identityId: string | null) {
     if (!identityId || selected?.kind !== "contact" || contactChangePending) return;
     setContactChangeError(undefined);
-    if (!persistContactChanges) {
+    setTransientLinkNotice(undefined);
+    const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(identityId);
+    if (!persistContactChanges || transientLink) {
       setData((current) => ({
         ...current,
         contacts: splitContact(current.store, current.contacts, selected.id, identityId),
       }));
+      if (persistContactChanges && transientLink) {
+        setTransientLinkNotice("Slack 상대 연결은 화면을 닫으면 사라집니다.");
+      }
       return;
     }
 
@@ -317,7 +367,7 @@ export function InboxView({
         ...current,
         contacts: [
           ...current.contacts.filter((contact) => contact.id !== selected.id),
-          remaining,
+          preserveSlackLinks(remaining, current.contacts, selected.id),
           splitOff,
         ],
       }));
@@ -386,7 +436,7 @@ export function InboxView({
           <Link href={preview ? "/preview/channels" : "/connections"} className="connect-link">
             <span>＋</span> 채널 연결 관리
           </Link>
-          <div className="sample-note">샘플 데이터 포함</div>
+          {preview && <div className="sample-note">샘플 데이터 미리보기</div>}
         </div>
       </aside>
       <section className={`hub-list ${!isListShown ? "mobile-hidden" : ""}`} aria-label="대화 목록">
@@ -440,7 +490,7 @@ export function InboxView({
             </button>
           ))}
         </div>
-        <div className="mobile-sample-note">샘플 데이터 포함</div>
+        {preview && <div className="mobile-sample-note">샘플 데이터 미리보기</div>}
         <div className="list-meta">
           <span>
             {parsed.ok
@@ -485,6 +535,15 @@ export function InboxView({
               <strong>{CHANNEL_LABELS[upcomingChannel]} 연결 준비 중</strong>
               <p>연결 기능을 준비하고 있어요. 준비가 끝나면 이곳에서 대화를 볼 수 있어요.</p>
               <Link href={preview ? "/preview/channels" : "/connections"}>채널 연결 관리</Link>
+            </div>
+          ) : slackNotConnected ? (
+            <div className="channel-placeholder" role="status">
+              <span className="channel-placeholder-icon slack" aria-hidden="true">
+                ✳
+              </span>
+              <strong>Slack 연결이 필요해요</strong>
+              <p>Slack을 연결하면 최근 60일 대화를 이곳에서 확인할 수 있어요.</p>
+              <Link href="/connections">Slack 연결 관리</Link>
             </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (
@@ -597,6 +656,11 @@ export function InboxView({
           {(initialLoadError ?? contactChangeError) && (
             <p className="contact-mutation-error" role="alert">
               {contactChangeError ?? initialLoadError}
+            </p>
+          )}
+          {transientLinkNotice && (
+            <p className="sync-status" role="status">
+              {transientLinkNotice}
             </p>
           )}
           <div className="conversation-scroll">
