@@ -1,6 +1,12 @@
 import { GmailApiError, type GmailApi } from "./api";
 import { toImportBatch } from "./convert";
-import { fetchMessages, importRecent, type ImportStatus, type ImportStore } from "./import";
+import {
+  classifyImportFailure,
+  fetchMessages,
+  importRecent,
+  type ImportStatus,
+  type ImportStore,
+} from "./import";
 
 /**
  * 마지막 시작점(historyId) 이후 새로 들어온 메일만 가져온다(TC-S39).
@@ -27,7 +33,7 @@ export async function syncChanges(input: {
   } catch (error) {
     if (error instanceof GmailApiError && error.status === 404) return importRecent(input);
     console.error("Gmail 동기화 실패:", error instanceof Error ? error.name : "알 수 없는 오류");
-    await input.store.setStatus("failed");
+    await input.store.recordFailure(classifyImportFailure(error));
     return "failed";
   }
 }

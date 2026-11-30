@@ -10,6 +10,7 @@ import { toImportBatch } from "../lib/connections/gmail/convert";
 import { disconnectGmail } from "../lib/connections/gmail/disconnect";
 import {
   importRecent,
+  classifyImportFailure,
   importSince,
   type ImportCheckpoint,
   type ImportStore,
@@ -94,10 +95,11 @@ function fakeGmail(
   };
 }
 
-function memoryStore() {
+function memoryStore(periodMonths = 3) {
   let data: MessageStore = { identities: [], conversations: [], messages: [] };
   const statuses: string[] = [];
   const cursors: (string | undefined)[] = [];
+  const failureKinds: string[] = [];
   let checkpoint: ImportCheckpoint | null = null;
   const store: ImportStore = {
     setStatus: (status, cursor) => {
@@ -105,6 +107,7 @@ function memoryStore() {
       cursors.push(cursor);
       return Promise.resolve();
     },
+    getImportPeriodMonths: () => Promise.resolve(periodMonths),
     saveBatch: (batch) => {
       data = mergeImport(data, batch);
       return Promise.resolve();
@@ -114,8 +117,20 @@ function memoryStore() {
       checkpoint = next;
       return Promise.resolve();
     },
+    recordFailure: (kind) => {
+      failureKinds.push(kind);
+      statuses.push("failed");
+      return Promise.resolve();
+    },
   };
-  return { store, statuses, cursors, data: () => data, checkpoint: () => checkpoint };
+  return {
+    store,
+    statuses,
+    cursors,
+    failureKinds,
+    data: () => data,
+    checkpoint: () => checkpoint,
+  };
 }
 
 afterEach(() => {
@@ -145,6 +160,25 @@ describe("Gmail 처음 가져오기", () => {
     expect(importSince(new Date("2026-05-31T12:30:00Z")).toISOString()).toBe(
       "2026-02-28T12:30:00.000Z",
     );
+  });
+
+  it("TC-S52 저장된 기간 설정에 맞춰 이전 메일까지 다시 가져온다", async () => {
+    const { store, data } = memoryStore(5);
+
+    await importRecent({
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS, FOUR_MONTHS]),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    });
+
+    expect(
+      data()
+        .messages.map((message) => message.externalId)
+        .sort(),
+    ).toEqual(["g1", "g2", "g4"]);
+    expect(importSince(NOW, 5).toISOString()).toBe("2026-06-30T00:00:00.000Z");
   });
 
   it("TC-S01 최근 3개월의 받은 메일과 보낸 메일만 저장하고 상태가 완료가 된다", async () => {
@@ -188,7 +222,7 @@ describe("Gmail 처음 가져오기", () => {
   });
 
   it("TC-F05 Gmail 오류가 나면 상태가 실패가 되고 로그에 본문이 남지 않는다", async () => {
-    const { store, statuses } = memoryStore();
+    const { store, statuses, failureKinds } = memoryStore();
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     await importRecent({
@@ -200,7 +234,15 @@ describe("Gmail 처음 가져오기", () => {
     });
 
     expect(statuses).toEqual(["importing", "failed"]);
+    expect(failureKinds).toEqual(["retryable"]);
     expect(JSON.stringify(log.mock.calls)).not.toContain(SECRET_BODY);
+  });
+
+  it("TC-F18 Gmail 권한 오류는 재인증이 필요하고 서버 오류는 재시도할 수 있다", () => {
+    expect(classifyImportFailure(new GmailApiError(401))).toBe("reauth_required");
+    expect(classifyImportFailure(new GmailApiError(403))).toBe("reauth_required");
+    expect(classifyImportFailure(new GmailApiError(403, true))).toBe("retryable");
+    expect(classifyImportFailure(new GmailApiError(503))).toBe("retryable");
   });
 
   it("TC-S42 오류 뒤에는 저장한 Gmail 페이지부터 가져오기를 이어간다", async () => {

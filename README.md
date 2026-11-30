@@ -90,7 +90,8 @@ npm run dev
   - [x] 로그인 필요 화면 보호(`proxy.ts`, 쿠키만 보는 빠른 확인), 채널 토큰 암호화(`lib/db/tokens.ts`, TC-S38·F13)
   - [x] Gmail 연결 시작·콜백(`/api/connections/gmail/start`·`callback`): `gmail.readonly`만 요청하고 계정 선택 화면을 띄움. 학교 계정으로 연결해 `connections`에 주소와 암호화된 refresh token 저장 확인.
   - [x] Gmail 처음 3개월 가져오기: 연결 직후 응답을 보낸 뒤(`after`) 받은·보낸 메일을 공통 형식으로 바꿔 DB에 저장. 가짜 Gmail 응답으로 TC-S01·S02·F05 확인, 실제 DB 저장소는 가짜 데이터로 중복 방지와 연결 삭제 시 함께 삭제를 확인. 학교 계정 297개를 약 134초에 가져와 저장하고 상태와 동기화 시작점을 확인함. 새 페이지 체크포인트로 시간 초과 뒤에도 이어서 가져옴(TC-S42)
-    - [ ] 가져오기 기간 변경 API/UI, 기간 축소 시 기존 메일 유지 여부와 실패 상태의 자동 재시도·재연결 안내 결정 및 구현([ADR 0015](docs/adr/0015-Gmail-가져오기-재개와-예약-동기화.md))
+    - [x] Gmail 기간 설정·실패 복구 API: 1~120개월 기간을 저장하고, 기간 축소 때 기존 메일을 보존함. 일시 오류는 최대 3회 자동 재시도하고 권한 오류는 재연결이 필요함([ADR 0015](docs/adr/0015-Gmail-가져오기-재개와-예약-동기화.md), TC-S52~S54, F18~F19)
+    - [ ] `/connections` 화면에서 기간 선택과 진행·실패·재시도 상태를 API에 연결
   - [x] Gmail 새 메일 동기화(`/api/cron/gmail-sync`, TC-S39·S40·F14): refresh token으로 접근 토큰을 갱신하고 `history.list`로 바뀐 것만 가져옴. 시작점이 만료되면 3개월을 다시 가져옴. 실제 학교 계정 토큰 갱신 확인. Supabase Cron 5분 호출과 실제 실행 성공 확인(2026-11-30)
   - [x] 연결 목록 `GET /api/connections`(토큰 제외), Gmail 연결 해제 `DELETE /api/connections/gmail`(토큰 취소 후 삭제, TC-S18). 임시 사용자로 Gmail만 지워지고 슬랙은 남는 것 확인(TC-S23)
   - 남은 것: 화면에서 `?gmail=` 결과 표시(태웅 화면). 학교 계정으로 보낸 시험 메일은 수동 동기화 후 DB 저장까지 확인함

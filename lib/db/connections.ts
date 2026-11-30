@@ -14,7 +14,8 @@ export async function saveConnection(input: {
     `insert into "connections" ("user_id", "channel", "external_account_id", "status", "encrypted_credentials")
      values ($1, $2, $3, 'connected', $4)
      on conflict ("user_id", "channel", "external_account_id")
-     do update set "status" = 'connected', "encrypted_credentials" = excluded."encrypted_credentials", "updated_at" = now()
+     do update set "status" = 'connected', "encrypted_credentials" = excluded."encrypted_credentials",
+                   "import_failure_kind" = null, "import_failure_count" = 0, "updated_at" = now()
      returning "id"`,
     [input.userId, input.channel, input.externalAccountId, encryptToken(input.credentials)],
   );
@@ -29,13 +30,19 @@ export interface ConnectionSummary {
   account: string | null;
   status: string;
   lastSyncedAt: string | null;
+  importPeriodMonths: number | null;
+  importFailureKind: "retryable" | "reauth_required" | "retry_exhausted" | null;
+  importFailureCount: number | null;
 }
 
 /** 화면에 보여 줄 연결 목록. 토큰은 넣지 않는다 */
 export async function listConnections(userId: string): Promise<ConnectionSummary[]> {
   const result = await pool.query<ConnectionSummary>(
     `select "id", "channel", "external_account_id" as "account", "status",
-            "last_synced_at" as "lastSyncedAt"
+            "last_synced_at" as "lastSyncedAt",
+            case when "channel" = 'gmail' then "import_period_months" end as "importPeriodMonths",
+            case when "channel" = 'gmail' then "import_failure_kind" end as "importFailureKind",
+            case when "channel" = 'gmail' then "import_failure_count" end as "importFailureCount"
      from "connections" where "user_id" = $1 order by "created_at"`,
     [userId],
   );
@@ -74,9 +81,74 @@ export interface SyncTarget {
   refreshToken: string;
 }
 
+export type GmailPeriodUpdateResult =
+  "updated" | "unchanged" | "not_found" | "importing" | "reauth_required";
+
+/** 기간 변경은 체크포인트만 초기화한다. 이미 가져온 메시지는 삭제하지 않는다(TC-S52). */
+export async function updateGmailImportPeriod(
+  userId: string,
+  connectionId: string,
+  months: number,
+): Promise<GmailPeriodUpdateResult> {
+  const result = await pool.query<{ outcome: GmailPeriodUpdateResult }>(
+    `with changed as (
+       update "connections"
+       set "import_period_months" = $3, "status" = 'connected',
+           "sync_cursor" = null, "import_since" = null, "import_cursor" = null,
+           "import_failure_kind" = null, "import_failure_count" = 0, "updated_at" = now()
+       where "id" = $1 and "user_id" = $2 and "channel" = 'gmail'
+         and "status" <> 'importing'
+         and coalesce("import_failure_kind", '') <> 'reauth_required'
+         and "import_period_months" <> $3
+       returning "id"
+     )
+     select case
+       when exists (select 1 from changed) then 'updated'
+       when not exists (select 1 from "connections" where "id" = $1 and "user_id" = $2 and "channel" = 'gmail') then 'not_found'
+       when exists (select 1 from "connections" where "id" = $1 and "user_id" = $2 and "channel" = 'gmail' and "status" = 'importing') then 'importing'
+       when exists (select 1 from "connections" where "id" = $1 and "user_id" = $2 and "channel" = 'gmail' and "import_failure_kind" = 'reauth_required') then 'reauth_required'
+       else 'unchanged'
+     end as "outcome"`,
+    [connectionId, userId, months],
+  );
+  const outcome = result.rows.at(0)?.outcome;
+  if (outcome === undefined) throw new Error("Gmail 가져오기 기간을 저장하지 못했습니다");
+  return outcome;
+}
+
+export type GmailRetryResult = "queued" | "not_found" | "not_failed" | "reauth_required";
+
+/** 실패한 가져오기를 다음 크론에서 다시 처리하도록 예약한다(TC-S54). */
+export async function retryGmailImport(
+  userId: string,
+  connectionId: string,
+): Promise<GmailRetryResult> {
+  const result = await pool.query<{ outcome: GmailRetryResult }>(
+    `with changed as (
+       update "connections"
+       set "status" = 'connected', "import_failure_kind" = null,
+           "import_failure_count" = 0, "updated_at" = now()
+       where "id" = $1 and "user_id" = $2 and "channel" = 'gmail'
+         and "status" = 'failed'
+         and coalesce("import_failure_kind", '') <> 'reauth_required'
+       returning "id"
+     )
+     select case
+       when exists (select 1 from changed) then 'queued'
+       when not exists (select 1 from "connections" where "id" = $1 and "user_id" = $2 and "channel" = 'gmail') then 'not_found'
+       when exists (select 1 from "connections" where "id" = $1 and "user_id" = $2 and "channel" = 'gmail' and "import_failure_kind" = 'reauth_required') then 'reauth_required'
+       else 'not_failed'
+     end as "outcome"`,
+    [connectionId, userId],
+  );
+  const outcome = result.rows.at(0)?.outcome;
+  if (outcome === undefined) throw new Error("Gmail 다시 시도를 예약하지 못했습니다");
+  return outcome;
+}
+
 /**
- * 크론이 처리할 Gmail 연결. 끝난 연결은 새 메일을, 가져오다 멈춘 연결(15분 넘게 `importing`)은
- * 저장된 페이지부터 다시 가져온다. 아직 가져오지 않은 연결은 처음 가져오고, 실패한 연결은 제외한다.
+ * 크론이 처리할 Gmail 연결. 끝난 연결은 새 메일을, 중단된 가져오기는 저장 위치부터 재개한다.
+ * 일시 실패는 5분 뒤부터 세 번의 총 시도 안에서 재시도한다. 재인증 실패는 제외한다.
  */
 export async function gmailSyncTargets(): Promise<SyncTarget[]> {
   const result = await pool.query<Omit<SyncTarget, "refreshToken"> & { credentials: string }>(
@@ -85,7 +157,9 @@ export async function gmailSyncTargets(): Promise<SyncTarget[]> {
      from "connections"
      where "channel" = 'gmail' and "encrypted_credentials" is not null
        and ("status" in ('done', 'connected')
-            or ("status" = 'importing' and "updated_at" < now() - interval '15 minutes'))`,
+            or ("status" = 'importing' and "updated_at" < now() - interval '15 minutes')
+            or ("status" = 'failed' and "import_failure_kind" = 'retryable'
+                and "import_failure_count" < 3 and "updated_at" < now() - interval '5 minutes'))`,
   );
   return result.rows.map(({ credentials, ...row }) => ({
     ...row,

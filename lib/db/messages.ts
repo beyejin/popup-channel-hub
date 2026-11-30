@@ -11,9 +11,37 @@ export function createImportStore(userId: string, connectionId: string): ImportS
          set "status" = $3, "sync_cursor" = coalesce($4, "sync_cursor"), "updated_at" = now(),
              "import_cursor" = case when $3 = 'done' then null else "import_cursor" end,
              "import_since" = case when $3 = 'done' then null else "import_since" end,
+             "import_failure_kind" = case when $3 = 'done' then null else "import_failure_kind" end,
+             "import_failure_count" = case when $3 = 'done' then 0 else "import_failure_count" end,
              "last_synced_at" = case when $3 = 'done' then now() else "last_synced_at" end
          where "id" = $1 and "user_id" = $2`,
         [connectionId, userId, status, syncCursor ?? null],
+      );
+    },
+
+    async getImportPeriodMonths() {
+      const result = await pool.query<{ months: number }>(
+        `select "import_period_months" as "months" from "connections"
+         where "id" = $1 and "user_id" = $2 and "channel" = 'gmail'`,
+        [connectionId, userId],
+      );
+      const months = result.rows.at(0)?.months;
+      if (months === undefined) throw new Error("Gmail 연결을 찾을 수 없습니다");
+      return months;
+    },
+
+    async recordFailure(kind) {
+      await pool.query(
+        `update "connections"
+         set "status" = 'failed',
+             "import_failure_count" = "import_failure_count" + 1,
+             "import_failure_kind" = case
+               when $3 = 'reauth_required' then 'reauth_required'
+               when "import_failure_count" + 1 >= 3 then 'retry_exhausted'
+               else 'retryable' end,
+             "updated_at" = now()
+         where "id" = $1 and "user_id" = $2 and "channel" = 'gmail'`,
+        [connectionId, userId, kind],
       );
     },
 

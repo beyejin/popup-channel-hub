@@ -100,7 +100,9 @@ lib/search/             검색
 - Google 로그인(Better Auth)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
 - Gmail API의 `429` 또는 사용량 한도 사유가 있는 `403`은 최대 일곱 번 기다렸다 재시도한다. 일반 권한 오류는 즉시 실패한다(TC-S41·F15). 메일 상세 조회는 한 번에 최대 다섯 개를 호출한다.
 - 처음 연결하면 `messages.list`에 기간 검색어를 붙여 최근 3개월의 받은·보낸 메일을 가져온다.
-- 가져오기 기준 시각, Gmail 시작점(`historyId`), 다음 페이지 토큰을 `connections`에 저장한다. 한 페이지는 5개 메일로 제한하고 저장 뒤 토큰을 갱신한다. 60초 실행 한도로 중단된 연결은 `importing` 상태가 15분을 넘긴 뒤 크론의 재개 대상이 된다(TC-S42). 이미 저장한 페이지를 다시 처리해도 원본 메일 ID의 upsert로 중복되지 않는다. `failed` 연결의 복구 방식은 미정이다.
+- 가져오기 기간은 연결별 `import_period_months`에 1~120개월로 저장하고 처음 값은 3개월이다. 기간을 바꾸면 체크포인트와 시작점을 초기화해 다음 크론 실행에서 새 범위를 가져온다. 이미 저장된 메일은 기간 축소 시에도 삭제하지 않는다. 가져오는 중 변경은 `409 IMPORT_IN_PROGRESS`로 거절한다.
+- 가져오기 기준 시각, Gmail 시작점(`historyId`), 다음 페이지 토큰을 `connections`에 저장한다. 한 페이지는 5개 메일로 제한하고 저장 뒤 토큰을 갱신한다. 60초 실행 한도로 중단된 연결은 `importing` 상태가 15분을 넘긴 뒤 크론의 재개 대상이 된다(TC-S42). 이미 저장한 페이지를 다시 처리해도 원본 메일 ID의 upsert로 중복되지 않는다.
+- 실패한 페이지는 마지막 체크포인트부터 재개한다. 401·403 또는 `invalid_grant`는 `reauth_required`로 표시하고 OAuth 재연결 전까지 자동 재시도하지 않는다. 나머지 실패는 5분 뒤 재시도하며 첫 시도를 포함해 최대 3회까지만 자동 실행한다. 연결별 실패는 분리해 처리하고, 다른 연결의 동기화는 계속한다. 자동 재시도를 모두 쓴 연결은 사용자가 다시 시도할 수 있다. 실패 분류와 횟수는 `connections.import_failure_kind`, `connections.import_failure_count`에 저장한다.
 - 이후에는 마지막 `historyId`부터 `history.list`로 바뀐 것만 가져온다.
 - Supabase Cron(`pg_cron`과 `pg_net`)이 배포된 `/api/cron/gmail-sync`를 5분마다 `CRON_SECRET`으로 호출한다. 주소와 비밀값은 Supabase Vault에 저장한다. 실제 호출과 새 메일 반영은 [README의 검증 기록](../README.md#할-일과-남은-문제)을 본다. 사용자 수가 늘면 `users.watch`와 Pub/Sub 알림을 검토한다.
 - Google 앱은 테스트 상태로 운영하고 테스트 사용자로 시연한다. 공개 출시 전에 제한 범위 검증을 받는다.
@@ -130,7 +132,7 @@ lib/search/             검색
 - 연결은 신원·대화방·메시지를 한 묶음으로 `mergeImport`에 넘긴다. 내부 ID는 새로 만들어도 되며, 채널·연결·원본 ID가 같으면 기존 항목으로 합친다. 신원과 대화방에는 `connectionId`를 채운다. 슬랙 사용자 ID는 워크스페이스마다 따로 정해지기 때문이다.
 - 메시지에 받는 사람이 없는 채널(슬랙 DM 등)은 `direct` 대화방의 `memberIdentityIds`에 나와 상대를 넣는다. 상대별 대화는 내가 보낸 DM의 상대를 여기서 찾는다.
 - 내 신원을 알 수 없는 메시지는 `direction: "unknown"`으로 둔다. 받은 메시지로 단정하지 않는다.
-- Gmail 저장 상태는 `connected`, `importing`, `done`, `failed`다. 연결 목록 API에 상태가 나오지만, 현재 연결 화면은 `connected`만 연결로 해석해 진행과 실패가 화면에 정확히 반영되지 않는다. 슬랙 메시지 불러오기 진행률과 실패는 받은편지함에서 표시한다.
+- Gmail 저장 상태는 `connected`, `importing`, `done`, `failed`다. 연결 목록 API는 기간과 실패 종류·횟수를 함께 반환한다. 연결 화면에서 진행·완료·실패 안내를 연결하는 작업은 화면 담당 범위다. 슬랙 메시지 불러오기 진행률과 실패는 받은편지함에서 표시한다.
 
 아래 API와 데이터 모델은 Gmail·슬랙 중심이다. 카톡·인스타그램은 [카카오톡과 인스타그램 DM](#4-3-카카오톡과-인스타그램-dm)의 상세 설계가 정해지면 보탠다.
 
@@ -152,27 +154,29 @@ lib/search/             검색
 
 사용자용 API는 로그인한 사용자의 데이터만 다룬다. OAuth 시작·콜백은 브라우저를 리디렉션하고, 연결 해제에 성공하면 `204`를 반환한다. 슬랙 이벤트는 서명, Gmail 크론은 전용 비밀값으로 검증한다.
 
-| 메서드   | 경로                                                       | 동작                                                              |
-| -------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| `GET`    | `/api/connections`                                         | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용        |
-| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                     |
-| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                    |
-| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                        |
-| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음              |
-| `GET`    | `/api/connections/slack`                                   | 로그인 사용자의 슬랙 연결 여부                                    |
-| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume? }` |
-| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증                                       |
-| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401  |
-| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`         | Gmail은 연결 및 관련 저장 데이터 삭제, 슬랙은 연결 정보 삭제      |
-| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                            |
-| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                          |
-| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                               |
-| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                             |
-| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                    |
-| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)        |
-| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                         |
-| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                     |
-| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                              |
+| 메서드   | 경로                                                       | 동작                                                                                   |
+| -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `GET`    | `/api/connections`                                         | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용                             |
+| `PATCH`  | `/api/connections/gmail`                                   | 본문 `{ connectionId, periodMonths }`로 기간을 바꾸고 다음 크론 실행을 예약. 1~120개월 |
+| `POST`   | `/api/connections/gmail`                                   | 본문 `{ connectionId }`로 실패한 가져오기를 다시 시도하도록 예약                       |
+| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                                          |
+| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                                         |
+| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                                             |
+| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음                                   |
+| `GET`    | `/api/connections/slack`                                   | 로그인 사용자의 슬랙 연결 여부                                                         |
+| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume? }`                      |
+| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증                                                            |
+| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                       |
+| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`         | Gmail은 연결 및 관련 저장 데이터 삭제, 슬랙은 연결 정보 삭제                           |
+| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                                                 |
+| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                                               |
+| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                                                    |
+| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                                                  |
+| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                                         |
+| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)                             |
+| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                              |
+| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                                          |
+| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                                                   |
 
 ### 6-1. 입력 규칙과 오류
 
@@ -180,6 +184,7 @@ lib/search/             검색
 - `limit`은 1~50, 기본 20이다. `offset`은 0 이상, 기본 0이다.
 - 사용자용 API에 로그인하지 않았으면 `401`을 돌려준다.
 - 없는 리소스와 다른 사용자의 리소스는 모두 `404`를 돌려준다. 다른 사용자의 데이터가 있는지 드러내지 않는다.
+- Gmail 기간 변경은 잘못된 기간에 `400 INVALID_REQUEST`, 가져오기 중이거나 재인증이 필요한 연결에는 `409`를 돌려준다. 재시도 요청은 실패하지 않은 연결에 `409 NOT_FAILED`, 재인증이 필요한 연결에 `409 REAUTH_REQUIRED`를 돌려준다.
 - 슬랙 메시지 조회의 외부 API 오류는 `502`를 돌려준다. Gmail OAuth 오류는 연결 화면의 결과로 돌려주고, 가져오기 중의 Gmail 오류는 DB에 `failed` 상태로 남긴다. 오류 응답에 토큰, 원문, 스택 트레이스를 넣지 않는다.
 
 ## 7. 주제 분류
@@ -222,7 +227,7 @@ lib/search/             검색
 
 ## 11. 아직 정하지 않은 것
 
-- 예진·태웅: Gmail 기간 설정 유지와 기간 축소 시 기존 메일 처리, 실패한 `failed` 동기화의 재시도·재연결 안내를 정한다. 현재 실패 연결은 예약 대상에서 빠지고 기간 설정도 완료 후 보존되지 않는다([ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)).
+- 태웅: Gmail 기간·실패 상태를 연결 화면에 표시하고 기간 변경 및 다시 시도 API를 화면에 연결한다([ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)).
 - 태웅·예진: 슬랙의 실제 워크스페이스 설치 승인과 비저장 운영을 확인한다. Web API로 받은 워크스페이스·사용자 ID도 API 메타데이터이므로 조직 승인, 최소 보관과 연결 해제 시 삭제 범위를 Slack 및 설치 조직에 확인한 뒤 저장 여부를 결정한다([ADR 0005](adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-팀-검토안-8-2026-11-30), [ADR 0014](adr/0014-슬랙-연결-소유권.md)).
 - 예진·태웅: Gmail DB 조회를 받은편지함에 연결하고 가져오기 진행·실패 상태를 표시한다. 동일인 후보·거절·분리와 방 배치의 저장 계약 및 채널 통합 조회는 함께 확정한다.
 - 태웅: 카카오톡과 인스타그램 DM의 접근 경로, 지원 경계와 갱신·해제를 검증한다.

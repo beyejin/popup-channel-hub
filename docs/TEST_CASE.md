@@ -461,11 +461,52 @@
 - [ ] **행동:** 최근 3개월의 시작 시각을 계산한다.
 - [ ] **Expected response:** 기준 시각을 유지하며 대상 달의 마지막 날인 `2026-02-28T12:30:00Z`가 된다.
 
+### TC-S52 — Gmail 가져오기 기간 변경과 기존 메일 보존
+
+- [ ] **Endpoint:** `PATCH /api/connections/gmail`, `GET /api/connections`, `GET /api/cron/gmail-sync`
+- [ ] **Request:** 로그인 사용자가 `{ "connectionId": "<Gmail 연결 ID>", "periodMonths": 6 }`을 보낸다.
+- [ ] **근거:** [PRD Gmail 연결](prd.md#6-1-gmail-연결), [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)
+- [ ] **준비:** 최근 3개월을 가져와 완료했고 4개월 전 메일은 저장되지 않은 연결.
+- [ ] **행동:** 6개월로 늘린 뒤 크론을 실행하고, 이후 1개월로 줄여 다시 실행한다.
+- [ ] **Expected response:** 두 변경 모두 `200`이며 연결 목록에 기간이 남는다. 6개월 가져오기는 4개월 전 메일을 추가한다. 1개월로 줄여도 기존 4개월 전 메일은 삭제되지 않고 계속 조회된다.
+
+### TC-S53 — Gmail 연결별 부분 실패와 자동 재시도
+
+- [ ] **Endpoint:** `GET /api/cron/gmail-sync` (로직은 `lib/connections/gmail/run.ts`)
+- [ ] **Request:** 크론 비밀값을 담아 호출.
+- [ ] **근거:** [PRD Gmail 연결](prd.md#6-1-gmail-연결), [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)
+- [ ] **준비:** Gmail 연결 두 개. 하나는 첫 페이지 저장 후 일시 오류, 다른 하나는 정상 응답한다.
+- [ ] **행동:** 크론을 실행한 뒤 5분 후 다시 실행한다. 일시 오류를 반복해 세 번째 실패도 재현한다.
+- [ ] **Expected response:** 첫 연결의 성공한 페이지와 체크포인트가 유지되고 두 번째 연결은 첫 호출에서 완료된다. 첫 연결은 5분 뒤 저장 위치부터 자동 재시도하며, 세 번 실패하면 `retry_exhausted`가 되어 자동 대상에서 빠진다.
+
+### TC-S54 — 자동 재시도 소진 후 사용자가 다시 시도
+
+- [ ] **Endpoint:** `POST /api/connections/gmail`, `GET /api/cron/gmail-sync`
+- [ ] **Request:** 로그인 사용자가 `{ "connectionId": "<Gmail 연결 ID>" }`을 보낸다.
+- [ ] **근거:** [PRD Gmail 연결](prd.md#6-1-gmail-연결), [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)
+- [ ] **준비:** `retry_exhausted` 연결.
+- [ ] **행동:** 다시 시도를 요청한 뒤 크론을 실행한다.
+- [ ] **Expected response:** API는 `202`를 반환하고 다음 크론 실행에서 저장된 체크포인트부터 재개한다. 메시지는 원본 ID upsert로 중복되지 않는다.
+
 ### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
 
 - [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`
 - [ ] **행동:** 다른 사용자의 상대 ID, 자기 자신, 속하지 않은 신원, 신원이 하나뿐인 상대를 변경한다.
 - [ ] **Expected response:** 다른 사용자 데이터는 `404 NOT_FOUND`, 현재 상태와 맞지 않는 합치기·나누기는 `409 CONFLICT`다. 저장 상태는 바뀌지 않는다.
+
+### TC-F18 — Gmail 재인증 실패는 자동 다시 시도하지 않음
+
+- [ ] **Endpoint:** `GET /api/cron/gmail-sync`, `POST /api/connections/gmail`
+- [ ] **준비:** Gmail 토큰 갱신이 `invalid_grant`를 반환하거나 메시지 조회가 권한 오류를 반환한다.
+- [ ] **행동:** 크론을 실행하고, 이후 자동 재시도와 사용자의 수동 다시 시도를 각각 요청한다.
+- [ ] **Expected response:** 연결 목록의 실패 종류가 `reauth_required`다. 다음 크론 대상에서 제외되고 수동 다시 시도는 `409 REAUTH_REQUIRED`를 반환한다. Gmail 재연결 후 다시 가져올 수 있다.
+
+### TC-F19 — 잘못된 Gmail 기간과 가져오기 중 변경 거부
+
+- [ ] **Endpoint:** `PATCH /api/connections/gmail`
+- [ ] **Request:** `periodMonths`가 1~120 범위 밖이거나 정수가 아닌 요청, 또는 현재 `importing` 상태인 연결.
+- [ ] **행동:** 잘못된 기간으로 변경하거나 진행 중인 가져오기의 기간을 바꾼다.
+- [ ] **Expected response:** 잘못된 기간은 `400 INVALID_REQUEST`, 가져오기 중 변경은 `409 IMPORT_IN_PROGRESS`다. 설정과 현재 체크포인트는 바뀌지 않는다.
 
 ### TC-F03 — 로그인하지 않은 요청
 

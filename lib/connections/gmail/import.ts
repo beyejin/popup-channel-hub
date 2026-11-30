@@ -3,6 +3,7 @@ import { GmailApiError, type GmailApi, type GmailMessage } from "./api";
 import { toImportBatch } from "./convert";
 
 export type ImportStatus = "importing" | "done" | "failed";
+export type ImportFailureKind = "retryable" | "reauth_required" | "retry_exhausted";
 
 export interface ImportCheckpoint {
   since: Date;
@@ -13,9 +14,11 @@ export interface ImportCheckpoint {
 
 export interface ImportStore {
   setStatus(status: ImportStatus, syncCursor?: string): Promise<void>;
+  getImportPeriodMonths(): Promise<number>;
   saveBatch(batch: ImportBatch): Promise<void>;
   getImportCheckpoint(): Promise<ImportCheckpoint | null>;
   saveImportCheckpoint(checkpoint: ImportCheckpoint): Promise<void>;
+  recordFailure(kind: Exclude<ImportFailureKind, "retry_exhausted">): Promise<void>;
 }
 
 // 한 번에 동시에 받는 메일 수. Gmail 사용량 한도를 넘지 않게 작게 둔다.
@@ -39,16 +42,28 @@ export async function fetchMessages(gmail: GmailApi, ids: string[]): Promise<Gma
 }
 
 /** 처음 연결 기준 시점. PRD: 처음 최근 3개월 */
-export function importSince(now: Date): Date {
+export function importSince(now: Date, periodMonths = 3): Date {
   const since = new Date(now);
   const day = since.getUTCDate();
   since.setUTCDate(1);
-  since.setUTCMonth(since.getUTCMonth() - 3);
+  since.setUTCMonth(since.getUTCMonth() - periodMonths);
   const lastDay = new Date(
     Date.UTC(since.getUTCFullYear(), since.getUTCMonth() + 1, 0),
   ).getUTCDate();
   since.setUTCDate(Math.min(day, lastDay));
   return since;
+}
+
+export function classifyImportFailure(
+  error: unknown,
+): Exclude<ImportFailureKind, "retry_exhausted"> {
+  if (
+    error instanceof GmailApiError &&
+    (error.status === 401 || (error.status === 403 && !error.rateLimited))
+  ) {
+    return "reauth_required";
+  }
+  return "retryable";
 }
 
 /**
@@ -67,8 +82,9 @@ export async function importRecent(input: {
     const saved = await input.store.getImportCheckpoint();
     let checkpoint = saved;
     if (checkpoint === null) {
+      const periodMonths = await input.store.getImportPeriodMonths();
       checkpoint = {
-        since: importSince(input.now ?? new Date()),
+        since: importSince(input.now ?? new Date(), periodMonths),
         historyId: null,
         pageToken: null,
       };
@@ -107,7 +123,7 @@ export async function importRecent(input: {
   } catch (error) {
     // 오류 메시지에도 메일 내용이 섞일 수 있어 종류만 남긴다.
     console.error("Gmail 가져오기 실패:", error instanceof Error ? error.name : "알 수 없는 오류");
-    await input.store.setStatus("failed");
+    await input.store.recordFailure(classifyImportFailure(error));
     return "failed";
   }
 }

@@ -29,6 +29,16 @@ export interface GmailTokens {
   scope: string;
 }
 
+export class GmailOAuthError extends Error {
+  constructor(
+    readonly status: number,
+    readonly reason?: string,
+  ) {
+    super(`Google 토큰 갱신 실패: ${String(status)}`);
+    this.name = "GmailOAuthError";
+  }
+}
+
 export async function exchangeCode(code: string): Promise<GmailTokens> {
   const response = await postToken({
     code,
@@ -70,7 +80,10 @@ async function postToken(params: Record<string, string>): Promise<Response> {
 /** 저장한 refresh token으로 새 접근 토큰을 받는다. 사용자가 권한을 거두면 실패한다 */
 export async function refreshAccessToken(refreshToken: string): Promise<string> {
   const response = await postToken({ grant_type: "refresh_token", refresh_token: refreshToken });
-  if (!response.ok) throw new Error(`Google 토큰 갱신 실패: ${String(response.status)}`);
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    throw new GmailOAuthError(response.status, body.error);
+  }
   return ((await response.json()) as { access_token: string }).access_token;
 }
 

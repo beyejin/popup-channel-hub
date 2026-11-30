@@ -32,7 +32,10 @@ export interface GmailApi {
 
 /** 상태 코드만 담는다. 응답 본문에는 메일 내용이 있을 수 있다 */
 export class GmailApiError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly rateLimited = false,
+  ) {
     super(`Gmail API 오류: ${String(status)}`);
     this.name = "GmailApiError";
   }
@@ -73,8 +76,9 @@ export function createGmailApi(
       });
       if (response.ok) return (await response.json()) as T;
       const delay = RETRY_DELAYS_MS.at(attempt);
-      if (delay === undefined || !(await isRateLimited(response))) {
-        throw new GmailApiError(response.status);
+      const rateLimited = await isRateLimited(response);
+      if (delay === undefined || !rateLimited) {
+        throw new GmailApiError(response.status, rateLimited);
       }
       await sleep(delay);
     }

@@ -1,8 +1,8 @@
 import { gmailSyncTargets } from "../../db/connections";
 import { createImportStore } from "../../db/messages";
 import { createGmailApi } from "./api";
-import { importRecent } from "./import";
-import { refreshAccessToken } from "./oauth";
+import { classifyImportFailure, importRecent } from "./import";
+import { GmailOAuthError, refreshAccessToken } from "./oauth";
 import { syncChanges } from "./sync";
 
 /** 크론에서 부른다. 연결 하나가 실패해도 나머지는 계속한다 */
@@ -14,10 +14,13 @@ export async function syncAllGmail(): Promise<{ done: number; failed: number }> 
     let accessToken: string;
     try {
       accessToken = await refreshAccessToken(target.refreshToken);
-    } catch {
-      // 사용자가 Google에서 권한을 거둔 경우 등. 다시 연결해야 한다.
+    } catch (error) {
       console.error("Gmail 토큰 갱신 실패");
-      await store.setStatus("failed");
+      await store.recordFailure(
+        error instanceof GmailOAuthError && error.reason === "invalid_grant"
+          ? "reauth_required"
+          : classifyImportFailure(error),
+      );
       failed += 1;
       continue;
     }
