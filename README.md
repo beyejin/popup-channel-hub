@@ -51,7 +51,7 @@ npm run dev
 - [ ] 기능별 미정 사항 결정 및 팀 합의
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [x] PRD·TSD·테스트 케이스 정합성 검토 ([#3](https://github.com/beyejin/popup-channel-hub/issues/3)). 구현 상태와 팀 확인이 필요한 결정을 [TSD 검토표](docs/TSD.md#prdtsd테스트-케이스-정합성-검토)에 기록함.
-- [ ] 예진·태웅 확인: Gmail 가져오기 상태 표시, 슬랙 설치 조직 승인·최소 ID 보관 허용 범위·권한 철회 시 삭제. Gmail 조회 API와 받은편지함 연결 코드는 구현됐으며, 예진은 슬랙 비저장·내부 테스트 워크스페이스 한정 방향에 동의했지만 팀 합의 전 ADR은 `proposed`다.
+- [ ] Slack 정책 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 연결 해제 시 로컬 연결 행은 삭제하지만 외부 `tokens_revoked`·`app_uninstalled` 이벤트는 아직 처리하지 않음. 태웅은 내부 테스트 워크스페이스 설치 승인·앱 범위를, 예진은 타 조직 배포 승인과 최소 ID 보관 허용 범위를 확인해야 하며 ADR은 `proposed`다. Gmail 가져오기 상태 표시는 별도 미완료 항목이다.
 - [x] ADR 0005(슬랙 60일)·0007(DB 운영)·0010(상대 묶기)·0011(Google 로그인) 결정, `accepted` (2026-11-30 예진 결정). AI 기능은 현재 범위에서 제외하며 공급자·MCP를 선택하지 않음([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md), [#4](https://github.com/beyejin/popup-channel-hub/issues/4))
 - [ ] 네 채널의 연결 방식과 권한, 사용자 인증, 데이터 저장 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
