@@ -3,6 +3,7 @@ import { isCronRequest } from "../lib/auth/cron";
 import {
   createGmailApi,
   GmailApiError,
+  PAGE_SIZE,
   type GmailApi,
   type GmailMessage,
 } from "../lib/connections/gmail/api";
@@ -444,6 +445,35 @@ describe("Gmail 사용량 한도", () => {
     expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 32000, 64000]);
   });
 
+  it("TC-S42 마감 시각이 지나면 저장한 페이지에서 멈추고 importing으로 남는다", async () => {
+    const { store, data, checkpoint } = memoryStore();
+    const page = (pageToken?: string) =>
+      Promise.resolve(
+        pageToken === "page-2"
+          ? { messageIds: ["g2"] }
+          : { messageIds: ["g1"], nextPageToken: "page-2" },
+      );
+    const input = {
+      gmail: fakeGmail([ONE_MONTH, TWO_MONTHS], undefined, undefined, page),
+      store,
+      connectionId: "c1",
+      myAddress: ME,
+      now: NOW,
+    };
+
+    await expect(importRecent({ ...input, deadline: 0 })).resolves.toBe("importing");
+    expect(checkpoint()?.pageToken).toBe("page-2");
+    expect(data().messages.map((message) => message.externalId)).toEqual(["g1"]);
+
+    // 마감이 없으면 남은 페이지를 이어서 끝낸다.
+    await expect(importRecent(input)).resolves.toBe("done");
+    expect(
+      data()
+        .messages.map((message) => message.externalId)
+        .sort(),
+    ).toEqual(["g1", "g2"]);
+  });
+
   it("TC-S42 Gmail API는 한 번에 한 페이지와 재개 토큰만 읽는다", async () => {
     const pageRequests: { pageToken: string | null; maxResults: string | null }[] = [];
     const api = createGmailApi("token", {
@@ -475,8 +505,8 @@ describe("Gmail 사용량 한도", () => {
       messageIds: ["g2"],
     });
     expect(pageRequests).toEqual([
-      { pageToken: null, maxResults: "5" },
-      { pageToken: "page-2", maxResults: "5" },
+      { pageToken: null, maxResults: String(PAGE_SIZE) },
+      { pageToken: "page-2", maxResults: String(PAGE_SIZE) },
     ]);
   });
 });

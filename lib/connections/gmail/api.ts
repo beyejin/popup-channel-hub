@@ -46,6 +46,8 @@ export class GmailApiError extends Error {
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 // 사용량 한도에 걸리면 분당 한도가 회복될 시간을 두고 다시 시도한다.
+/** 한 번에 읽는 메일 수. 너무 작으면 왕복이 많아 시간 한도 안에 끝나지 않는다 */
+export const PAGE_SIZE = 25;
 const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 16000, 32000, 64000];
 const RATE_LIMIT_REASONS = new Set(["rateLimitExceeded", "userRateLimitExceeded"]);
 
@@ -88,8 +90,8 @@ export function createGmailApi(
 
   return {
     async listMessagePage(query, pageToken) {
-      // 5개씩 상세 조회해 함수가 중단돼도 다음 실행에서 가까운 위치부터 재개한다.
-      const params = new URLSearchParams({ q: query, maxResults: "5" });
+      // 페이지마다 체크포인트를 저장하므로 함수가 중단돼도 다음 실행에서 가까운 위치부터 재개한다.
+      const params = new URLSearchParams({ q: query, maxResults: String(PAGE_SIZE) });
       if (pageToken !== undefined) params.set("pageToken", pageToken);
       const body = await get<{ messages?: { id: string }[]; nextPageToken?: string }>(
         `/messages?${params.toString()}`,

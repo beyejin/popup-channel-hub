@@ -157,7 +157,7 @@ export async function gmailSyncTargets(): Promise<SyncTarget[]> {
      from "connections"
      where "channel" = 'gmail' and "encrypted_credentials" is not null
        and ("status" in ('done', 'connected')
-            or ("status" = 'importing' and "updated_at" < now() - interval '15 minutes')
+            or ("status" = 'importing' and "updated_at" < now() - interval '3 minutes')
             or ("status" = 'failed' and "import_failure_kind" = 'retryable'
                 and "import_failure_count" < 3 and "updated_at" < now() - interval '5 minutes'))`,
   );

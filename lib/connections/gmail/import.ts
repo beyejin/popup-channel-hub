@@ -76,6 +76,8 @@ export async function importRecent(input: {
   connectionId: string;
   myAddress: string;
   now?: Date;
+  /** 이 시각(ms)이 지나면 저장한 위치에서 멈추고 `importing`으로 돌아간다. 다음 크론이 이어받는다 */
+  deadline?: number;
 }): Promise<ImportStatus> {
   try {
     await input.store.setStatus("importing");
@@ -117,6 +119,9 @@ export async function importRecent(input: {
       pageToken = page.nextPageToken ?? "";
       await input.store.saveImportCheckpoint({ since, historyId, pageToken });
       hasMore = pageToken !== "";
+      if (hasMore && input.deadline !== undefined && Date.now() >= input.deadline) {
+        return "importing";
+      }
     }
     await input.store.setStatus("done", historyId);
     return "done";

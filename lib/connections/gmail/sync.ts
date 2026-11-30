@@ -19,6 +19,7 @@ export async function syncChanges(input: {
   myAddress: string;
   cursor: string;
   now?: Date;
+  deadline?: number;
 }): Promise<ImportStatus> {
   try {
     const { messageIds, historyId } = await input.gmail.listHistory(input.cursor);

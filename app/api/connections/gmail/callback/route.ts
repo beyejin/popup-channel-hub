@@ -8,6 +8,7 @@ import {
 } from "@/lib/connections/gmail/oauth";
 import { createGmailApi } from "@/lib/connections/gmail/api";
 import { importRecent } from "@/lib/connections/gmail/import";
+import { SYNC_BUDGET_MS } from "@/lib/connections/gmail/run";
 import { saveConnection } from "@/lib/db/connections";
 import { createImportStore } from "@/lib/db/messages";
 
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
         store: createImportStore(userId, connectionId),
         connectionId,
         myAddress,
+        deadline: Date.now() + SYNC_BUDGET_MS,
       }),
     );
     return back("connected");
