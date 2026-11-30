@@ -15,6 +15,7 @@ import {
   ContactConflictError,
   ContactNotFoundError,
   mergeStoredContacts,
+  rejectMergeCandidate,
   splitStoredIdentity,
 } from "../lib/db/contacts";
 
@@ -129,4 +130,36 @@ it("TC-F17 자기 자신을 합치는 요청은 충돌로 처리한다", async (
     ContactConflictError,
   );
   expect(dependencies.connect).not.toHaveBeenCalled();
+});
+
+it("TC-F17 다른 사용자의 신원은 나누지 않고 롤백한다", async () => {
+  dependencies.clientQuery
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ id: ids.target }] })
+    .mockResolvedValueOnce({ rows: [] });
+
+  await expect(splitStoredIdentity("user-a", ids.target, ids.identity)).rejects.toBeInstanceOf(
+    ContactNotFoundError,
+  );
+  expect(dependencies.clientQuery).toHaveBeenCalledWith("rollback");
+  expect(dependencies.clientQuery).not.toHaveBeenCalledWith(
+    expect.stringContaining('insert into "contacts"'),
+    expect.anything(),
+  );
+});
+
+it("TC-F17 다른 사용자의 후보는 거절 기록에 저장하지 않는다", async () => {
+  dependencies.query
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{ id: ids.target }] });
+
+  await expect(rejectMergeCandidate("user-a", ids.target, ids.source)).rejects.toBeInstanceOf(
+    ContactNotFoundError,
+  );
+  expect(dependencies.query).toHaveBeenNthCalledWith(
+    1,
+    expect.stringContaining('where source."user_id" = $1'),
+    ["user-a", ids.target, ids.source],
+  );
 });

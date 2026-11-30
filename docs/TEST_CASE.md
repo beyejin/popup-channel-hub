@@ -250,13 +250,13 @@
 
 ### TC-S29 — 같은 사람 합치기 되돌리기
 
-- [ ] **Endpoint:** 미정 (로직은 `lib/conversations`의 `splitContact`)
-- [ ] **Request:** 미정
+- [ ] **Endpoint:** `POST /api/contacts/{id}/split`, `GET /api/contacts`, `GET /api/contacts/{id}/messages`
+- [ ] **Request:** `{ "identityId": "<분리할 신원 ID>" }`
 
 - [ ] **근거:** [PRD 상대별 대화](prd.md#6-3-상대별-대화), [ADR 0010](adr/0010-상대-묶기와-동일인-합치기.md)
-- [ ] **준비:** Gmail A와 슬랙 A를 같은 사람으로 합쳐 둔다.
-- [ ] **행동:** 합친 상대에서 슬랙 A 신원을 떼어 낸다.
-- [ ] **Expected response:** 목록에 두 상대가 다시 나오고, Gmail A 대화에는 메일만, 슬랙 A 대화에는 슬랙 메시지만 보인다. 남은 상대의 이름과 ID는 그대로다.
+- [ ] **준비:** 저장된 대화가 있는 서로 다른 두 채널의 상대를 합쳐 둔다. Slack 메시지는 저장하지 않으므로 예시는 Gmail 상대 두 명으로 구성한다.
+- [ ] **행동:** 합친 상대에서 신원 하나를 분리하고, 목록과 두 대화를 다시 조회한다.
+- [ ] **Expected response:** 목록에 두 상대가 다시 나오고 각 대화에는 해당 신원의 메시지만 보인다. 남은 상대의 이름과 ID는 그대로다. 변경된 UI 상태가 아니라 DB 재조회 결과가 적용된다.
 
 ### TC-S30 — 넣은 대화방 빼기
 
@@ -490,9 +490,9 @@
 
 ### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
 
-- [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`
-- [ ] **행동:** 다른 사용자의 상대 ID, 자기 자신, 속하지 않은 신원, 신원이 하나뿐인 상대를 변경한다.
-- [ ] **Expected response:** 다른 사용자 데이터는 `404 NOT_FOUND`, 현재 상태와 맞지 않는 합치기·나누기는 `409 CONFLICT`다. 저장 상태는 바뀌지 않는다.
+- [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`, `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`
+- [ ] **행동:** 다른 사용자의 상대·후보·신원 ID, 자기 자신, 상대에 속하지 않은 신원, 신원이 하나뿐인 상대를 변경한다.
+- [ ] **Expected response:** 다른 사용자 데이터는 `404 NOT_FOUND`, 현재 상태와 맞지 않는 합치기·나누기는 `409 CONFLICT`다. 거절은 로그인 사용자의 상대만 기록하며 저장 상태는 사용자 범위 밖에서 바뀌지 않는다.
 
 ### TC-F18 — Gmail 재인증 실패는 자동 다시 시도하지 않음
 
