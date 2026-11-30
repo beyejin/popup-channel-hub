@@ -6,6 +6,7 @@ const deps = vi.hoisted(() => ({
   save: vi.fn(),
   remove: vi.fn(),
   exchange: vi.fn(),
+  loadMessages: vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: deps.session } } }));
 vi.mock("@/lib/db/slack", () => ({
@@ -13,14 +14,13 @@ vi.mock("@/lib/db/slack", () => ({
   saveSlackForUser: deps.save,
   deleteSlackForUser: deps.remove,
 }));
-vi.mock("@/lib/connections/slack", () => ({
-  SlackApiError: class SlackApiError extends Error {
-    code = "error";
-  },
+vi.mock("@/lib/connections/slack", async () => ({
+  SlackApiError: (await import("../lib/connections/slack/api")).SlackApiError,
+  slackFailureReason: (await import("../lib/connections/slack/api")).slackFailureReason,
   createSlackApi: () => vi.fn(),
   exchangeSlackCode: deps.exchange,
   buildSlackAuthorizeUrl: () => "https://slack.com/oauth/v2/authorize",
-  loadSlackMessages: vi.fn(),
+  loadSlackMessages: deps.loadMessages,
   getSlackConnection: () => undefined,
   forgetSlackConnection: () => undefined,
 }));
@@ -136,4 +136,24 @@ it("TC-F20 슬랙 동의 화면에서 취소하면 거부로 표시하고 토큰
   expect(result.headers.get("location")).toContain("slack=denied");
   expect(deps.exchange).not.toHaveBeenCalled();
   vi.unstubAllEnvs();
+});
+
+it("TC-F21 슬랙 불러오기 실패는 권한 부족이면 재연결, 네트워크 오류면 다시 시도로 알려 준다", async () => {
+  const { SlackApiError } = await import("../lib/connections/slack/api");
+  deps.session.mockResolvedValue({ user: { id: "user-a" } });
+  deps.load.mockResolvedValue({ teamId: "T_TEST", userId: "U_TEST", token: "fake-token" });
+  const load = () =>
+    messages(
+      new NextRequest("http://localhost/api/connections/slack/messages", { method: "POST" }),
+    );
+
+  deps.loadMessages.mockRejectedValueOnce(new SlackApiError("missing_scope"));
+  const denied = await load();
+  expect(denied.status).toBe(502);
+  expect(await denied.json()).toMatchObject({ code: "missing_scope", reason: "reconnect" });
+
+  deps.loadMessages.mockRejectedValueOnce(new TypeError("fetch failed"));
+  const offline = await load();
+  expect(offline.status).toBe(502);
+  expect(await offline.json()).toMatchObject({ code: "unknown", reason: "retry" });
 });

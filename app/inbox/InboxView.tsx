@@ -154,7 +154,7 @@ export function InboxView({
   const [contactChangeError, setContactChangeError] = useState<string>();
   const [transientLinkNotice, setTransientLinkNotice] = useState<string>();
   const { store, contacts } = data;
-  const slackState = useSlackImport((batch) => {
+  const { state: slackState, retry: retrySlack } = useSlackImport((batch) => {
     setData((current) => {
       const next = mergeImport(current.store, batch);
       return { store: next, contacts: addNewContacts(current.contacts, next) };
@@ -504,6 +504,16 @@ export function InboxView({
         {slackStatus && (
           <p className="sync-status" role="status">
             {slackStatus}
+            {slackState.status === "failed" &&
+              (slackState.reason === "reconnect" ? (
+                <Link className="sync-action" href="/connections">
+                  계정 연동으로 이동
+                </Link>
+              ) : (
+                <button className="sync-action" type="button" onClick={retrySlack}>
+                  다시 시도
+                </button>
+              ))}
           </p>
         )}
         <div className="conversation-list">

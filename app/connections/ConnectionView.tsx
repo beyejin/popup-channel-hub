@@ -255,8 +255,9 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           )}
           {callbackError && (
             <p className="connection-feedback" role="status">
-              {CHANNEL_LABELS[callbackError.channel]} 연결을 완료하지 못했습니다. 다시 시도해
-              주세요.
+              {fromCallback(results.get(callbackError.channel)) === "denied"
+                ? `${CHANNEL_LABELS[callbackError.channel]} 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다.`
+                : `${CHANNEL_LABELS[callbackError.channel]} 연결을 완료하지 못했습니다. 다시 시도해 주세요.`}
             </p>
           )}
           <div className="channel-choices">

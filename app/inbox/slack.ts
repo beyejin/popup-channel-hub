@@ -11,7 +11,28 @@ export type SlackImportState =
   | { status: "loading"; progress?: SlackLoadResult["progress"] }
   | { status: "waiting"; seconds: number; progress: SlackLoadResult["progress"] }
   | { status: "done"; progress: SlackLoadResult["progress"] }
-  | { status: "failed" };
+  | { status: "failed"; reason: SlackFailureReason };
+
+/** reconnect: 토큰 취소·만료·권한 부족이라 다시 연결해야 한다. retry: 네트워크·서버 오류라 다시 시도하면 된다. */
+export type SlackFailureReason = "reconnect" | "retry";
+
+/** 불러오기 실패. 서버가 알려 준 원인을 담는다. */
+class SlackLoadError extends Error {
+  constructor(readonly reason: SlackFailureReason) {
+    super(`슬랙 불러오기 실패: ${reason}`);
+  }
+}
+
+/** 실패 원인을 고른다. 응답을 받지 못한 네트워크 오류는 다시 시도할 수 있다. */
+export function failureReasonOf(error: unknown): SlackFailureReason {
+  return error instanceof SlackLoadError ? error.reason : "retry";
+}
+
+/** 실패 응답 본문에서 원인을 읽는다. 404는 연결이 사라진 경우라 다시 연결해야 한다. */
+export function failureReasonFromResponse(status: number, body: unknown): SlackFailureReason {
+  if (status === 404) return "reconnect";
+  return isRecord(body) && body.reason === "reconnect" ? "reconnect" : "retry";
+}
 
 /** 새로 가져온 신원 중 아직 어느 상대에도 없는 것만 상대로 더한다. 사용자가 합친 상대는 그대로 둔다. */
 export function addNewContacts(contacts: Contact[], store: MessageStore): Contact[] {
@@ -50,20 +71,24 @@ async function loadPage(resume: SlackLoadResult["resume"]): Promise<SlackLoadRes
     body: JSON.stringify(resume ? { resume } : {}),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`슬랙 불러오기 실패: ${String(response.status)}`);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new SlackLoadError(failureReasonFromResponse(response.status, body));
+  }
   const body: unknown = await response.json();
   if (!isLoadResult(body)) throw new Error("슬랙 응답 형식이 올바르지 않습니다");
   return body;
 }
 
-/** 슬랙이 연결되어 있으면 최근 60일을 불러와 배치마다 `onBatch`로 넘긴다. */
+/** 슬랙이 연결되어 있으면 최근 60일을 불러와 배치마다 `onBatch`로 넘긴다. `retry`는 실패 뒤 처음부터 다시 불러온다. */
 export function useSlackImport(
   onBatch: (batch: ImportBatch) => void,
   enabled = true,
-): SlackImportState {
+): { state: SlackImportState; retry: () => void } {
   const [state, setState] = useState<SlackImportState>(
     enabled ? { status: "checking" } : { status: "off" },
   );
+  const [attempt, setAttempt] = useState(0);
   const handleBatch = useEffectEvent(onBatch);
 
   useEffect(() => {
@@ -86,8 +111,8 @@ export function useSlackImport(
       setState({ status: "waiting", seconds, progress: result.progress });
       timer = setTimeout(() => {
         setState({ status: "loading", progress: result.progress });
-        run(next).catch(() => {
-          if (isActive) setState({ status: "failed" });
+        run(next).catch((error: unknown) => {
+          if (isActive) setState({ status: "failed", reason: failureReasonOf(error) });
         });
       }, seconds * 1000);
     }
@@ -102,17 +127,23 @@ export function useSlackImport(
         setState({ status: "loading" });
         await run();
       })
-      .catch(() => {
-        if (isActive) setState({ status: "failed" });
+      .catch((error: unknown) => {
+        if (isActive) setState({ status: "failed", reason: failureReasonOf(error) });
       });
 
     return () => {
       isActive = false;
       clearTimeout(timer);
     };
-  }, [enabled]);
+  }, [enabled, attempt]);
 
-  return state;
+  return {
+    state,
+    retry: () => {
+      setState({ status: "checking" });
+      setAttempt((count) => count + 1);
+    },
+  };
 }
 
 /** 받은편지함 위에 보여 줄 한 줄 상태. 슬랙을 연결하지 않았으면 없다 */
@@ -133,6 +164,8 @@ export function slackStatusText(state: SlackImportState): string | undefined {
     case "done":
       return `슬랙 최근 60일 불러옴${count(state.progress)} · 현재 화면에서만 확인할 수 있습니다`;
     case "failed":
-      return "슬랙 메시지를 불러오지 못했습니다";
+      return state.reason === "reconnect"
+        ? "슬랙 연결이 끊겼거나 권한이 부족해 메시지를 불러오지 못했습니다. 계정 연동에서 다시 연결해 주세요."
+        : "슬랙 메시지를 불러오지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.";
   }
 }

@@ -5,6 +5,7 @@ import {
   SlackRateLimitError,
   buildSlackAuthorizeUrl,
   loadSlackMessages,
+  slackFailureReason,
   verifySlackSignature,
   type SlackApi,
 } from "../lib/connections/slack";
@@ -221,5 +222,14 @@ describe("슬랙 앱 설치 주소", () => {
     expect(
       SLACK_USER_SCOPES.every((scope) => /:(read|history)$|^users:read\.email$/.test(scope)),
     ).toBe(true);
+  });
+});
+
+describe("슬랙 불러오기 실패 원인", () => {
+  it("TC-F21 토큰 취소·만료·권한 부족은 재연결, 그 밖의 오류는 다시 시도로 나눈다", () => {
+    for (const code of ["invalid_auth", "token_revoked", "token_expired", "missing_scope"])
+      expect(slackFailureReason(code)).toBe("reconnect");
+    for (const code of ["ratelimited", "http_500", "unknown", "internal_error"])
+      expect(slackFailureReason(code)).toBe("retry");
   });
 });

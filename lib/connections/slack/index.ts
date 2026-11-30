@@ -1,5 +1,11 @@
 // 슬랙 연결의 공개 진입점. ADR 0005, TSD 슬랙.
-export { SlackApiError, SlackRateLimitError, createSlackApi, type SlackApi } from "./api";
+export {
+  SlackApiError,
+  SlackRateLimitError,
+  createSlackApi,
+  slackFailureReason,
+  type SlackApi,
+} from "./api";
 export {
   SLACK_LOOKBACK_DAYS,
   loadSlackMessages,

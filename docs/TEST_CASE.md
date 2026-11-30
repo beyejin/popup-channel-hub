@@ -616,7 +616,15 @@
 - [ ] **Request:** 슬랙 앱 설정(`SLACK_CLIENT_ID`·`SLACK_CLIENT_SECRET`) 없이 연결을 시작하거나, 동의 화면에서 취소해 `error=access_denied`로 돌아온다.
 
 - [ ] **근거:** [이슈 #9](https://github.com/beyejin/popup-channel-hub/issues/9) 실패·복구 흐름 점검
-- [ ] **Expected response:** 오류 JSON 화면에 멈추지 않고 `/connections`로 돌아간다. 설정이 없으면 `slack=failed`, 취소하면 `slack=denied`로 표시하며 토큰을 교환하지 않는다.
+- [ ] **Expected response:** 오류 JSON 화면에 멈추지 않고 `/connections`로 돌아간다. 설정이 없으면 `slack=failed`, 취소하면 `slack=denied`로 표시하며 토큰을 교환하지 않는다. 취소는 "연결을 취소했습니다", 실패는 "연결을 완료하지 못했습니다"로 문구를 나눈다.
+
+### TC-F21 — 슬랙 불러오기 실패 원인과 복구 안내
+
+- [ ] **Endpoint:** `POST /api/connections/slack/messages`
+- [ ] **Request:** 슬랙이 토큰 취소·만료·권한 부족(`invalid_auth`, `token_revoked`, `missing_scope` 등)을 돌려주거나, 네트워크·서버 오류로 응답을 받지 못한다.
+
+- [ ] **근거:** [이슈 #23](https://github.com/beyejin/popup-channel-hub/issues/23)
+- [ ] **Expected response:** `502`와 함께 `reason`을 돌려준다. 다시 연결해야 하는 오류는 `reconnect`, 그 밖의 오류는 `retry`다. 받은편지함은 `reconnect`(연결이 사라진 `404` 포함)면 계정 연동으로 가는 링크를, `retry`면 처음부터 다시 불러오는 "다시 시도" 버튼을 보여 준다.
 
 ### TC-F16 — 잘못된 페이지 범위
 

@@ -3,6 +3,7 @@ import {
   SlackApiError,
   createSlackApi,
   loadSlackMessages,
+  slackFailureReason,
   type SlackResume,
 } from "@/lib/connections/slack";
 import { auth } from "@/lib/auth";
@@ -57,8 +58,9 @@ export async function POST(request: NextRequest) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const code = error instanceof SlackApiError ? error.code : "unknown";
+    // reason으로 화면이 재연결 안내와 다시 시도 중 무엇을 보여 줄지 정한다(TC-F21).
     return Response.json(
-      { error: "슬랙에서 메시지를 가져오지 못했습니다.", code },
+      { error: "슬랙에서 메시지를 가져오지 못했습니다.", code, reason: slackFailureReason(code) },
       { status: 502 },
     );
   }

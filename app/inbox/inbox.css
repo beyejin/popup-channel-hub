@@ -333,6 +333,17 @@
 .empty-list {
   padding: 0 20px;
 }
+.sync-action {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
 .hub-conversation {
   min-width: 0;
   display: flex;

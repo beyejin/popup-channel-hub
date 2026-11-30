@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { addNewContacts } from "../app/inbox/slack";
+import {
+  addNewContacts,
+  failureReasonFromResponse,
+  failureReasonOf,
+  slackStatusText,
+} from "../app/inbox/slack";
 import { defaultContacts, mergeContacts } from "../lib/conversations";
 import { mergeImport } from "../lib/messages";
 import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
@@ -51,5 +56,19 @@ describe("받은편지함에 슬랙 불러온 결과 더하기", () => {
       [i.slackD.id],
     ]);
     expect(addNewContacts(contacts, after)).toBe(contacts);
+  });
+});
+
+describe("받은편지함 슬랙 불러오기 실패 안내", () => {
+  it("TC-F21 재연결이 필요한 실패와 다시 시도할 실패를 다른 문구로 보여 준다", () => {
+    expect(failureReasonFromResponse(502, { reason: "reconnect" })).toBe("reconnect");
+    expect(failureReasonFromResponse(404, { error: "슬랙이 연결되지 않았습니다." })).toBe(
+      "reconnect",
+    );
+    expect(failureReasonFromResponse(502, { reason: "retry" })).toBe("retry");
+    expect(failureReasonFromResponse(500, undefined)).toBe("retry");
+    expect(failureReasonOf(new TypeError("Failed to fetch"))).toBe("retry");
+    expect(slackStatusText({ status: "failed", reason: "reconnect" })).toContain("다시 연결");
+    expect(slackStatusText({ status: "failed", reason: "retry" })).toContain("다시 시도");
   });
 });

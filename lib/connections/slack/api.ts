@@ -21,6 +21,22 @@ export class SlackApiError extends Error {
   }
 }
 
+/** 사용자가 다시 연결해야 풀리는 슬랙 오류. 토큰이 취소·만료됐거나 권한이 모자란 경우다. */
+const RECONNECT_CODES = new Set([
+  "not_authed",
+  "invalid_auth",
+  "account_inactive",
+  "token_revoked",
+  "token_expired",
+  "missing_scope",
+  "no_permission",
+]);
+
+/** 불러오기 실패를 화면 안내 두 가지로 나눈다. 그 밖의 오류(네트워크·서버)는 다시 시도하면 풀릴 수 있다. */
+export function slackFailureReason(code: string): "reconnect" | "retry" {
+  return RECONNECT_CODES.has(code) ? "reconnect" : "retry";
+}
+
 const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
 /** 사용자 토큰으로 실제 슬랙을 부르는 함수를 만든다. */
