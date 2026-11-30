@@ -39,7 +39,7 @@ npm run dev
 - [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
 - Vercel 배포용 커밋은 연결된 GitHub 계정의 인증된 이메일 또는 그 계정의 GitHub `noreply` 주소를 사용합니다([상세 규칙](AGENTS.md)).
 - [구조와 담당 범위](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 폴더별 담당(예진·태웅)과 기존 데모 구조
-- [설계 결정](docs/adr/): 사용자 AI와 MCP 기반 구조는 이전 제안이며 SaaS 방향에서 재검토 필요
+- [설계 결정](docs/adr/): 현재 제품 범위는 대화 이력 보기·검색이며 AI 기능과 공급자는 정하지 않음. 사용자 AI·MCP는 채택되지 않은 이전 제안([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md))
 
 ## 할 일과 남은 문제
 
@@ -52,8 +52,8 @@ npm run dev
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [x] PRD·TSD·테스트 케이스 정합성 검토 ([#3](https://github.com/beyejin/popup-channel-hub/issues/3)). 구현 상태와 팀 확인이 필요한 결정을 [TSD 검토표](docs/TSD.md#prdtsd테스트-케이스-정합성-검토)에 기록함.
 - [ ] 예진·태웅 확인: Gmail 조회 API와 받은편지함 연결, Gmail 가져오기 상태 표시, 슬랙 비저장 운영과 신원·대화방 메타데이터 보관 범위.
-- [x] ADR 0005(슬랙 60일)·0007(DB 운영)·0010(상대 묶기)·0011(Google 로그인) 결정, `accepted` (2026-11-30 예진 결정). [ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md)는 재검토 중
-- [ ] 네 채널의 연결 방식과 권한, 사용자 인증, 데이터 저장과 AI 처리 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
+- [x] ADR 0005(슬랙 60일)·0007(DB 운영)·0010(상대 묶기)·0011(Google 로그인) 결정, `accepted` (2026-11-30 예진 결정). AI 기능은 현재 범위에서 제외하며 공급자·MCP를 선택하지 않음([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md), [#4](https://github.com/beyejin/popup-channel-hub/issues/4))
+- [ ] 네 채널의 연결 방식과 권한, 사용자 인증, 데이터 저장 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
 - [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
@@ -100,7 +100,7 @@ npm run dev
     - [x] 0005 DB 마이그레이션과 실제 PostgreSQL 통합 흐름 확인
     - [ ] 로그인 세션으로 API 요청 확인, 화면에서 API 연결(태웅 담당)
     - [ ] Slack 신원 메타데이터 저장 여부는 정책 합의 후 처리
-  - [ ] 채널 연결(Gmail·슬랙): 직접 API와 MCP 중 연결 방식 결정과 실제 연결 검증 후
+  - [ ] 채널 연결(Gmail·슬랙): 직접 API 방식으로 실제 계정·워크스페이스 연결 검증
   - [x] 화면 `/inbox`: 가짜 데이터(`lib/fixtures/messages.ts`)로 상대·대화방 목록, 최신순 대화, 이름 옆 채널, 참조인 보기, 같은 사람 합치기, 검색과 결과 이동·강조, `결과 없음`을 브라우저에서 확인. 기존 업로드·요약 데모는 `/demo`로 옮김
   - [x] Beeper 참고 화면 개선: 아바타, 목록 미리보기와 채널 표시, 채널 필터, ⌘K 검색, ⌥↑↓ 대화 이동 (브라우저 확인)
   - [x] 채널 연결 화면 `/connections`(2026-11-30 태웅): Gmail·슬랙 버튼을 실제 `/api/connections/*/start`에 연결. Gmail 상태는 `GET /api/connections`, 슬랙 상태는 `GET /api/connections/slack`으로 보여 주고, 둘 다 한 번 더 확인한 뒤 해제(Gmail은 메일 삭제 안내). 실제 로그인 상태의 브라우저 확인은 남음. 카톡·인스타는 조사 결과 문구로 비활성
@@ -117,7 +117,7 @@ npm run dev
   - [ ] 화면 남은 것: 합친 결과 저장(지금은 새로고침하면 초기화), 실제 휴대폰 기기 확인
 - [ ] 구독 요금, 결제 범위와 실제 사용 검증
 
-현재 코드는 Next.js, TypeScript, Astryx UI와 서버 측 Claude API를 사용합니다. 새 MVP의 기술과 운영 방식은 아키텍처 설계에서 확정합니다.
+현재 코드는 Next.js, TypeScript, Astryx UI와 서버 측 Claude API를 사용합니다. Claude API는 기존 요약 데모 전용이며 새 MVP의 대화 이력을 처리하지 않습니다. 새 MVP의 기술과 운영 방식은 아키텍처 설계에서 확정합니다.
 
 - [ ] 카카오톡 C안 검증: 맥 접근성 API로 실제 메시지 텍스트를 읽을 수 있는지 확인하고 수집 범위·갱신·연동 방식을 설계한다. [ADR 0001](docs/adr/0001-카톡-데이터-입력-방식.md)
 
