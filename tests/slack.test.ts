@@ -15,10 +15,14 @@ const NOW = Date.parse("2026-11-30T00:00:00Z");
 const DAY = 24 * 60 * 60;
 const ts = (daysAgo: number, seq = 0) => (NOW / 1000 - daysAgo * DAY + seq).toFixed(6);
 
-const USERS: Partial<Record<string, { real_name: string; email?: string }>> = {
+const USERS: Partial<Record<string, { real_name: string; email?: string; image_72?: string }>> = {
   U_ME: { real_name: "나", email: "me@example.com" },
-  U_A: { real_name: "상대 A", email: "pm-a@example.com" },
-  U_D: { real_name: "다른 사람 D" },
+  U_A: {
+    real_name: "상대 A",
+    email: "pm-a@example.com",
+    image_72: "https://avatars.example.com/u_a_72.png",
+  },
+  U_D: { real_name: "다른 사람 D", image_72: "http://avatars.example.com/u_d_72.png" },
 };
 
 interface FakeMessage {
@@ -131,6 +135,13 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
     const thread = result.batch.messages.filter((message) => message.sourceThreadId === parent);
     expect(thread).toHaveLength(3);
     expect(result.batch.messages.find((m) => m.bodyText === "좋아요")?.direction).toBe("sent");
+
+    // TC-S63: 프로필 사진은 https 주소만 신원에 담고, http나 없는 경우는 비운다
+    const avatarOf = (userId: string) =>
+      result.batch.identities.find((identity) => identity.externalId === userId)?.avatarUrl;
+    expect(avatarOf("U_A")).toBe("https://avatars.example.com/u_a_72.png");
+    expect(avatarOf("U_D")).toBeUndefined();
+    expect(avatarOf("U_ME")).toBeUndefined();
 
     const dm = result.batch.conversations.find((c) => c.externalId === "D_A");
     expect(dm?.kind).toBe("direct");

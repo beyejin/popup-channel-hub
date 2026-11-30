@@ -112,7 +112,7 @@ class Collector {
   readonly identities = new Map<string, Identity>();
   readonly conversations = new Map<string, Conversation>();
   readonly messages = new Map<string, Message>();
-  private readonly names = new Map<string, string>();
+  private readonly profiles = new Map<string, { name: string; avatarUrl?: string }>();
 
   constructor(
     private readonly api: SlackApi,
@@ -132,8 +132,10 @@ class Collector {
   async addIdentity(userId: string): Promise<string> {
     const id = this.identityId(userId);
     if (this.identities.has(id)) return id;
-    let name = this.names.get(userId);
-    if (name === undefined) {
+    let profileInfo = this.profiles.get(userId);
+    if (profileInfo === undefined) {
+      let name: string | undefined;
+      let avatarUrl: string | undefined;
       try {
         const response = await this.api("users.info", { user: userId });
         const user = isRecord(response) && response.ok === true ? response.user : undefined;
@@ -146,18 +148,22 @@ class Collector {
         name = candidates.find(
           (value): value is string => typeof value === "string" && value !== "",
         );
+        // 프로필 사진은 https 주소만 받는다. 화면에서도 한 번 더 걸러 쓴다.
+        const image = profile.image_72;
+        if (typeof image === "string" && image.startsWith("https://")) avatarUrl = image;
       } catch (error) {
         if (error instanceof SlackRateLimitError) throw error;
       }
-      name ??= userId;
-      this.names.set(userId, name);
+      profileInfo = { name: name ?? userId, ...(avatarUrl !== undefined && { avatarUrl }) };
+      this.profiles.set(userId, profileInfo);
     }
     this.identities.set(id, {
       id,
       channel: "slack",
       connectionId: `slack:${this.teamId}`,
       externalId: userId,
-      displayName: userId === this.meId ? "나" : name,
+      displayName: userId === this.meId ? "나" : profileInfo.name,
+      ...(profileInfo.avatarUrl !== undefined && { avatarUrl: profileInfo.avatarUrl }),
     });
     return id;
   }

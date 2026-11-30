@@ -11,6 +11,8 @@ export interface Identity {
   connectionId?: string;
   externalId: string;
   displayName: string;
+  /** 연동 서비스가 준 프로필 사진 주소(https). 없으면 화면에서 이름 첫 글자를 쓴다 */
+  avatarUrl?: string;
 }
 
 /** 원본 채널의 대화 또는 방 */
