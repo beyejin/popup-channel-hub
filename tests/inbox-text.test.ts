@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PREVIEW_LINES, splitPreview, tidyEmailText, tidyPreview } from "../app/inbox/text";
 
-describe("TC-S60 메일 본문 정리", () => {
+describe("TC-S66 메일 본문 정리", () => {
   it("기호만 있는 구분선 줄을 뺀다", () => {
     expect(tidyEmailText("Vercel\n*********************\n새 로그인\n=======\n끝")).toBe(
       "Vercel\n새 로그인\n끝",

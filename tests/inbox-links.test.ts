@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findLinks, MAX_LINK_CHIPS } from "../app/inbox/links";
 
-describe("TC-S52 메일 링크 칩", () => {
+describe("TC-S64 메일 링크 칩", () => {
   it("본문의 http·https 링크를 도메인과 경로로 나눈다", () => {
     expect(
       findLinks("도면은 https://www.example.com/files/plan?id=7 에 올렸습니다.\nhttp://a.test"),

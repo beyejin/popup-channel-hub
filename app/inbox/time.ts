@@ -1,4 +1,4 @@
-// 받은편지함의 시각 표시. 저장은 UTC, 화면은 한국 시간(PRD 가정 A-12). TC-S46.
+// 받은편지함의 시각 표시. 저장은 UTC, 화면은 한국 시간(PRD 가정 A-12). TC-S65.
 // NOTE: 서버(Node)와 브라우저의 "오전/AM"·요일 표기가 달라 하이드레이션이 깨지므로 숫자만 꺼내 조립한다.
 
 const koreanParts = new Intl.DateTimeFormat("en-US", {

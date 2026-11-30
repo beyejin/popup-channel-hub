@@ -5,7 +5,7 @@ import { dayLabel, groupChatTimeline, listTimeLabel, toChatOrder } from "../app/
 const NOW = Date.parse("2026-11-30T06:00:00Z");
 const kst = (date: string, time = "10:00") => new Date(`${date}T${time}:00+09:00`).toISOString();
 
-describe("TC-S46 날짜 구분선과 시각 묶기", () => {
+describe("TC-S65 날짜 구분선과 시각 묶기", () => {
   it("구분선은 오늘·어제·최근 7일 요일·그 전 날짜로, 해가 다르면 연도를 붙인다", () => {
     expect(dayLabel(kst("2026-11-30"), NOW)).toBe("오늘");
     expect(dayLabel(kst("2026-11-29", "23:59"), NOW)).toBe("어제");
@@ -74,7 +74,7 @@ describe("TC-S46 날짜 구분선과 시각 묶기", () => {
   });
 });
 
-describe("TC-S46 채팅 순서", () => {
+describe("TC-S65 채팅 순서", () => {
   const msg = (id: string, sender: string, sentAt: string) => ({ id, senderLabel: sender, sentAt });
 
   it("오래된 메시지가 위, 날짜 구분선은 그날 메시지 앞에 둔다", () => {
