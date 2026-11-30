@@ -24,6 +24,7 @@ import { mergeImport, type MessageStore, type SourceChannel } from "@/lib/messag
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
+import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { findLinks } from "./links";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
@@ -137,11 +138,13 @@ export function InboxView({
   preview = false,
   initialData,
   initialLoadError,
+  initialGmail,
   persistContactChanges = false,
 }: {
   preview?: boolean;
   initialData?: InboxData;
   initialLoadError?: string;
+  initialGmail?: GmailConnectionState;
   persistContactChanges?: boolean;
 }) {
   const now = useNow();
@@ -161,6 +164,8 @@ export function InboxView({
     });
   }, !preview);
   const slackStatus = slackStatusText(slackState);
+  const gmail = useGmailStatus(initialGmail);
+  const gmailStatus = gmailStatusLine(gmail.state, gmail.finishedWhileOpen);
   const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
   const items = listConversations(store, contacts);
   const [selected, setSelected] = useState<ConversationLocation | undefined>(() => {
@@ -501,6 +506,38 @@ export function InboxView({
           </span>
           <span>{parsed.ok ? results.length : visibleItems.length}</span>
         </div>
+        {gmailStatus && (
+          <p className="sync-status" role="status">
+            {gmailStatus.text}
+            {gmailStatus.action === "reconnect" && (
+              <Link className="sync-action" href="/connections">
+                계정 연동으로 이동
+              </Link>
+            )}
+            {gmailStatus.action === "retry" && (
+              <button
+                className="sync-action"
+                type="button"
+                onClick={() => {
+                  void gmail.retry();
+                }}
+              >
+                다시 시도
+              </button>
+            )}
+            {gmailStatus.action === "reload" && (
+              <button
+                className="sync-action"
+                type="button"
+                onClick={() => {
+                  window.location.reload();
+                }}
+              >
+                목록 새로고침
+              </button>
+            )}
+          </p>
+        )}
         {slackStatus && (
           <p className="sync-status" role="status">
             {slackStatus}

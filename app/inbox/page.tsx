@@ -2,11 +2,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { listConnections } from "@/lib/db/connections";
 import { readContacts } from "@/lib/db/contacts";
 import { readMessageStore } from "@/lib/db/read-messages";
 import type { Contact } from "@/lib/conversations";
 import type { MessageStore } from "@/lib/messages";
 import { InboxView } from "./InboxView";
+import type { GmailConnectionState } from "./gmail";
 
 export default async function InboxPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -17,11 +19,21 @@ export default async function InboxPage() {
     contacts: [],
   };
   let initialLoadError: string | undefined;
+  let gmail: GmailConnectionState | undefined;
   try {
-    const [saved, contacts] = await Promise.all([
+    const [saved, contacts, connections] = await Promise.all([
       readMessageStore(session.user.id, pool),
       readContacts(session.user.id),
+      listConnections(session.user.id),
     ]);
+    // 화면 상태에 필요한 값만 넘긴다. 계정 주소 등은 넘기지 않는다.
+    const found = connections.find((connection) => connection.channel === "gmail");
+    gmail = found && {
+      id: found.id,
+      status: found.status,
+      importFailureKind: found.importFailureKind,
+      lastSyncedAt: found.lastSyncedAt,
+    };
     initialData = {
       contacts,
       store: {
@@ -39,6 +51,7 @@ export default async function InboxPage() {
     <InboxView
       initialData={initialData}
       initialLoadError={initialLoadError}
+      initialGmail={gmail}
       persistContactChanges
     />
   );

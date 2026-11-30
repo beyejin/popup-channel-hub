@@ -526,6 +526,15 @@
 - [ ] **행동:** 연결을 저장한 뒤 상태를 조회한다.
 - [ ] **Expected response:** 워크스페이스 이름은 토큰과 함께 암호화해 저장하고, 상태 응답의 `teamName`으로 돌려준다. 이름이 없던 기존 연결은 다시 연결하면 채워진다.
 
+### TC-S59 — 받은편지함 Gmail 가져오기 상태
+
+- [ ] **Endpoint:** 받은편지함 `/inbox`, `GET /api/connections`
+- [ ] **Request:** Gmail을 연결한 직후 또는 가져오는 중에 받은편지함을 연다.
+
+- [ ] **근거:** [이슈 #12](https://github.com/beyejin/popup-channel-hub/issues/12) 로딩·빈 결과·연결 오류 상태
+- [ ] **행동:** 가져오기가 시작 대기·진행 중인 동안 화면을 열어 둔다.
+- [ ] **Expected response:** "곧 시작"·"가져오는 중"을 보여 주고 10초마다 상태를 다시 확인한다. 화면을 연 동안 끝나면 "모두 가져왔습니다"와 목록 새로고침 버튼을 보여 준다. 연결이 없거나 이미 다 가져온 상태면 아무 줄도 보이지 않는다. 연결 목록 응답의 다른 값(주소 등)은 상태에 쓰지 않는다.
+
 ### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
 
 - [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`, `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`
@@ -645,6 +654,14 @@
 
 - [ ] **근거:** [이슈 #23](https://github.com/beyejin/popup-channel-hub/issues/23)
 - [ ] **Expected response:** `502`와 함께 `reason`을 돌려준다. 다시 연결해야 하는 오류는 `reconnect`, 그 밖의 오류는 `retry`다. 받은편지함은 `reconnect`(연결이 사라진 `404` 포함)면 계정 연동으로 가는 링크를, `retry`면 처음부터 다시 불러오는 "다시 시도" 버튼을 보여 준다.
+
+### TC-F22 — 받은편지함 Gmail 가져오기 실패 안내
+
+- [ ] **Endpoint:** 받은편지함 `/inbox`, `POST /api/connections/gmail`
+- [ ] **Request:** Gmail 연결이 `failed` 상태다.
+
+- [ ] **근거:** [이슈 #12](https://github.com/beyejin/popup-channel-hub/issues/12), TC-F18, TC-S54
+- [ ] **Expected response:** `reauth_required`면 계정 연동 링크, `retry_exhausted`면 "다시 시도" 버튼(다음 크론에 다시 가져오기 예약), `retryable`이면 자동 재시도 안내만 보여 주고 상태를 계속 확인한다.
 
 ### TC-F16 — 잘못된 페이지 범위
 
