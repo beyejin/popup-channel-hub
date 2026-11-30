@@ -802,17 +802,25 @@
   }
 }
 @media (max-width: 768px) {
+  .connect-intro h1 {
+    text-align: center;
+  }
   .channel-choices {
-    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-    gap: 12px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 18px 8px;
+  }
+  .channel-choice {
+    flex: 0 0 clamp(58px, 20%, 72px);
   }
   .channel-choice .connect-channel-icon {
-    width: 60px;
-    height: 60px;
-    border-radius: 14px;
+    width: 54px;
+    height: 54px;
+    border-radius: 13px;
   }
   .channel-choice .choice-check {
-    right: calc(50% - 41px);
+    right: calc(50% - 38px);
   }
   .channel-choice .choice-text strong {
     font-size: 13px;
