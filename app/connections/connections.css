@@ -272,6 +272,32 @@
 }
 .sheet-primary,
 .sheet-secondary,
+.period-setting {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 14px;
+  text-align: left;
+}
+.period-setting label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.period-setting select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.period-setting .sheet-secondary {
+  margin-top: 0;
+}
+.period-setting p {
+  margin: 0;
+}
 .sheet-danger {
   display: flex;
   justify-content: center;

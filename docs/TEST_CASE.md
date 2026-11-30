@@ -483,12 +483,13 @@
 
 ### TC-S52 — Gmail 가져오기 기간 변경과 기존 메일 보존
 
-- [ ] **Endpoint:** `PATCH /api/connections/gmail`, `GET /api/connections`, `GET /api/cron/gmail-sync`
+- [ ] **Endpoint:** `PATCH /api/connections/gmail`, `GET /api/connections`, `GET /api/cron/gmail-sync`, 화면 `/connections`
 - [ ] **Request:** 로그인 사용자가 `{ "connectionId": "<Gmail 연결 ID>", "periodMonths": 6 }`을 보낸다.
 - [ ] **근거:** [PRD Gmail 연결](prd.md#6-1-gmail-연결), [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)
 - [ ] **준비:** 최근 3개월을 가져와 완료했고 4개월 전 메일은 저장되지 않은 연결.
-- [ ] **행동:** 6개월로 늘린 뒤 크론을 실행하고, 이후 1개월로 줄여 다시 실행한다.
+- [ ] **행동:** 6개월로 늘린 뒤 크론을 실행하고, 이후 1개월로 줄여 다시 실행한다. `/connections`에서 Gmail을 열어 기간을 고르고 저장한 뒤 새로고침하고, 가져오는 중인 연결과 재인증이 필요한 연결에서도 저장한다.
 - [ ] **Expected response:** 두 변경 모두 `200`이며 연결 목록에 기간이 남는다. 6개월 가져오기는 4개월 전 메일을 추가한다. 1개월로 줄여도 기존 4개월 전 메일은 삭제되지 않고 계속 조회된다.
+- [ ] **화면:** 연결된 Gmail(가져오기를 마친 `done` 상태 포함)을 열면 현재 기간이 선택돼 있고 1개월~10년 중에서 고른다(처음 3개월). 저장하면 성공 문구가 나오고 새로고침해도 같은 기간이 보인다. 기간을 줄여도 이미 가져온 메일은 남는다는 안내가 있다. 가져오는 중이면 "끝난 뒤에 바꿔 달라"는 안내가, 재인증이 필요하면 다시 연결하라는 안내가 나오고 기간은 바뀌지 않는다. 저장에 실패하면 오류 문구를 보이고 선택값은 유지한다. 자동 테스트는 `tests/connections-gmail-period.test.ts`다.
 
 ### TC-S53 — Gmail 연결별 부분 실패와 자동 재시도
 

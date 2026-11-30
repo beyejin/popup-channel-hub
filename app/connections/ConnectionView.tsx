@@ -7,6 +7,14 @@ import "./connections.css";
 import { authClient } from "@/lib/auth/client";
 import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
+import {
+  findGmailConnection,
+  importNotice,
+  periodChoices,
+  periodLabel,
+  periodSaveResult,
+  type GmailConnection,
+} from "./gmail-connection";
 
 // Gmail·슬랙 버튼은 실제 연결 경로로 보낸다(PRD Gmail 연결, 슬랙 연결).
 type ConnectionState = "unknown" | "disconnected" | "connected" | "denied" | "failed";
@@ -72,6 +80,8 @@ interface ChannelStatus {
   connected: boolean;
   /** 연결한 계정(Gmail 주소, 슬랙 워크스페이스 이름) */
   account?: string;
+  /** Gmail 연결 정보(기간·가져오기 상태) */
+  gmail?: GmailConnection;
 }
 type Lookup = ChannelStatus | "failed" | undefined;
 
@@ -98,14 +108,8 @@ async function fetchSlackStatus(): Promise<ChannelStatus> {
 
 // Gmail은 예진의 연결 목록 API(`GET /api/connections`)에서 읽는다. 토큰은 오지 않는다.
 async function fetchGmailStatus(): Promise<ChannelStatus> {
-  const body = await fetchJson("/api/connections");
-  if (!isRecord(body) || !Array.isArray(body.connections)) throw new Error("연결 목록 형식 오류");
-  const gmail = body.connections
-    .filter(isRecord)
-    .find((item) => item.channel === "gmail" && item.status === "connected");
-  return gmail
-    ? { connected: true, account: typeof gmail.account === "string" ? gmail.account : undefined }
-    : { connected: false };
+  const gmail = findGmailConnection(await fetchJson("/api/connections"));
+  return gmail ? { connected: true, account: gmail.account, gmail } : { connected: false };
 }
 
 const LOOKUPS: Partial<Record<SourceChannel, () => Promise<ChannelStatus>>> = {
@@ -134,6 +138,9 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [disconnectError, setDisconnectError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [periodDraft, setPeriodDraft] = useState<number>();
+  const [savingPeriod, setSavingPeriod] = useState(false);
+  const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -174,7 +181,33 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     triggerRef.current = trigger;
     setConfirming(false);
     setDisconnectError("");
+    setPeriodDraft(undefined);
+    setPeriodResult(undefined);
     setActiveChannel(channel);
+  }
+
+  // 기간을 바꿔도 이미 가져온 메일은 지우지 않는다(TC-S52). 저장 뒤 연결 목록을 다시 읽어 새로고침과 같은 값을 보인다.
+  async function savePeriod(connection: GmailConnection, months: number) {
+    setSavingPeriod(true);
+    setPeriodResult(undefined);
+    try {
+      const response = await fetch("/api/connections/gmail", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionId: connection.id, periodMonths: months }),
+      });
+      const body: unknown = await response.json().catch(() => undefined);
+      setPeriodResult(periodSaveResult(response.status, isRecord(body) ? body.code : undefined));
+      if (response.ok) {
+        const status = await fetchGmailStatus();
+        setLookups((current) => ({ ...current, gmail: status }));
+        setPeriodDraft(undefined);
+      }
+    } catch {
+      setPeriodResult(periodSaveResult(0, undefined));
+    } finally {
+      setSavingPeriod(false);
+    }
   }
 
   async function disconnect(channel: SourceChannel) {
@@ -218,6 +251,10 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const lookup = active ? lookups[active.channel] : undefined;
   const account = typeof lookup === "object" ? lookup.account : undefined;
   const disconnectTarget = active ? DISCONNECT[active.channel] : undefined;
+  const gmail =
+    typeof lookup === "object" && active?.channel === "gmail" ? lookup.gmail : undefined;
+  const selectedPeriod = periodDraft ?? gmail?.periodMonths;
+  const notice = gmail ? importNotice(gmail) : undefined;
   const destination = preview ? "/preview" : "/inbox";
   const callbackError = CHANNELS.find(({ channel }) => {
     const result = fromCallback(results.get(channel));
@@ -355,6 +392,50 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 <p className="sheet-error" role="alert">
                   {disconnectError}
                 </p>
+              )}
+              {gmail && selectedPeriod !== undefined && (
+                <div className="period-setting">
+                  <label htmlFor="gmail-period">가져올 기간</label>
+                  <select
+                    id="gmail-period"
+                    value={selectedPeriod}
+                    disabled={savingPeriod}
+                    onChange={(event) => {
+                      setPeriodDraft(Number(event.target.value));
+                      setPeriodResult(undefined);
+                    }}
+                  >
+                    {periodChoices(gmail.periodMonths).map((months) => (
+                      <option key={months} value={months}>
+                        최근 {periodLabel(months)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="sheet-secondary"
+                    disabled={savingPeriod || selectedPeriod === gmail.periodMonths}
+                    onClick={() => {
+                      void savePeriod(gmail, selectedPeriod);
+                    }}
+                  >
+                    {savingPeriod ? "저장 중…" : "저장"}
+                  </button>
+                  <p className="sheet-note">기간을 줄여도 이미 가져온 메일은 그대로 남습니다.</p>
+                  {notice && (
+                    <p className="sheet-note" role="status">
+                      {notice}
+                    </p>
+                  )}
+                  {periodResult && (
+                    <p
+                      className={periodResult.ok ? "sheet-note" : "sheet-error"}
+                      role={periodResult.ok ? "status" : "alert"}
+                    >
+                      {periodResult.message}
+                    </p>
+                  )}
+                </div>
               )}
               {activeState === "connected" && disconnectTarget ? (
                 confirming ? (
