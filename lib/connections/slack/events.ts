@@ -19,6 +19,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * 신호를 만들지 못한 이유를 로그에 남기려고 이벤트의 종류와 건수만 적는다.
+ * 본문·대화 ID·사용자 ID는 담지 않는다.
+ */
+export function describeEvent(payload: unknown): string {
+  if (!isRecord(payload)) return "형식 오류";
+  const event = isRecord(payload.event) ? payload.event : {};
+  const kind = (value: unknown) => (typeof value === "string" ? value : "-");
+  const auths = Array.isArray(payload.authorizations)
+    ? String(payload.authorizations.length)
+    : "없음";
+  return `type=${kind(payload.type)} event=${kind(event.type)} subtype=${kind(event.subtype)} authorizations=${auths}`;
+}
+
+/**
  * `event_callback`의 메시지 이벤트에서 신호를 뽑는다. 대상 사용자를 알 수 없거나(`authorizations` 없음)
  * 알릴 필요가 없는 이벤트는 undefined다. 대상을 모르면 다른 사용자에게 대화 ID가 갈 수 있어 만들지 않는다.
  */

@@ -1,4 +1,4 @@
-import { signalFromEvent, verifySlackSignature } from "@/lib/connections/slack";
+import { describeEvent, signalFromEvent, verifySlackSignature } from "@/lib/connections/slack";
 import { saveSlackSignals, usersForSlack } from "@/lib/db/slack-signals";
 
 /**
@@ -33,12 +33,17 @@ export async function POST(request: Request) {
     return Response.json({ challenge: payload.challenge });
   }
   const signal = signalFromEvent(payload);
-  if (signal) {
+  // 로그에는 이벤트 종류와 건수만 남긴다(본문·ID 제외). 이벤트가 오는지, 왜 신호가 없는지 확인하는 용도다.
+  if (!signal) {
+    console.info(`슬랙 이벤트 신호 없음: ${describeEvent(payload)}`);
+  } else {
     try {
       const userIds = await usersForSlack(signal.teamId, signal.slackUserIds);
       await saveSlackSignals(userIds, signal.channel, signal.threadTs);
-    } catch {
+      console.info(`슬랙 신호 저장: 대상 ${String(userIds.length)}명`);
+    } catch (error) {
       // 신호가 없어도 다음에 화면을 열 때 다시 불러온다. 재전송을 막으려고 200으로 답한다.
+      console.error(`슬랙 신호 저장 실패: ${error instanceof Error ? error.name : "unknown"}`);
     }
   }
   return new Response(null, { status: 200 });

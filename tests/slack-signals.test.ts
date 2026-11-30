@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  describeEvent,
   SlackApiError,
   SlackRateLimitError,
   loadSlackMessages,
@@ -198,5 +199,19 @@ describe("TC-S69 신호를 받은 대화만 다시 불러오기", () => {
     const { api, calls } = fakeApi();
     await loadSlackMessages({ api, connection, now: NOW });
     expect(calls[0]?.method).toBe("conversations.list");
+  });
+});
+
+describe("TC-S67 신호가 없을 때 남기는 로그", () => {
+  it("이벤트 종류와 건수만 적고 본문·ID는 적지 않는다", () => {
+    const text = describeEvent(event({ subtype: "message_changed" }));
+    expect(text).toBe("type=event_callback event=message subtype=message_changed authorizations=1");
+    expect(text).not.toContain("비밀 본문");
+    expect(text).not.toContain("C99");
+    expect(text).not.toContain("U1");
+    expect(describeEvent(event({}, { authorizations: undefined }))).toContain(
+      "authorizations=없음",
+    );
+    expect(describeEvent(null)).toBe("형식 오류");
   });
 });
