@@ -8,18 +8,18 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 
 ## 1. 기술 스택
 
-| 영역          | 선택                                                                                         | 상태                                                                                                                                                                                    |
-| ------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 앱            | Next.js(App Router) + TypeScript                                                             | 현재 데모에서 사용 중                                                                                                                                                                   |
-| UI            | Astryx 디자인 시스템(`@astryxdesign/core`)                                                   | 현재 데모에서 사용 중                                                                                                                                                                   |
-| AI            | 현재 제품 범위에 공급자 미선정                                                               | Claude API는 기존 요약 데모용이며, MVP 채널에서 읽은 대화 이력과 연결하지 않음                                                                                                          |
-| 배포          | Vercel                                                                                       | 배포 환경 구성 완료                                                                                                                                                                     |
-| 채널 연결     | Gmail API, Slack 사용자 토큰 Web API                                                         | Slack Events API는 서명 검증만 구현. 열린 뷰어로 새 메시지를 보내는 실시간 전달은 미구현([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
-| 로그인        | Google 계정(Better Auth)                                                                     | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)                                                                                                 |
-| 저장소        | Supabase PostgreSQL(서울 리전)                                                               | 예진 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                                                                                                                               |
-| 자동 테스트   | Vitest                                                                                       | 설치·설정 완료, `npm test`([ADR 0008](adr/0008-테스트-도구.md))                                                                                                                         |
-| API 직접 확인 | IntelliJ HTTP Client                                                                         | API 요청·응답 확인                                                                                                                                                                      |
-| 작업 실행     | Next.js `after`로 Gmail 처음 가져오기 시작, Supabase Cron으로 이어서 가져오기 및 신규 동기화 | 구현 및 예약 호출 확인. [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)는 팀 검토 전                                                                                          |
+| 영역          | 선택                                                                                         | 상태                                                                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 앱            | Next.js(App Router) + TypeScript                                                             | 현재 데모에서 사용 중                                                                                                                                                                                                         |
+| UI            | Astryx 디자인 시스템(`@astryxdesign/core`)                                                   | 현재 데모에서 사용 중                                                                                                                                                                                                         |
+| AI            | 현재 제품 범위에 공급자 미선정                                                               | Claude API는 기존 요약 데모용이며, MVP 채널에서 읽은 대화 이력과 연결하지 않음                                                                                                                                                |
+| 배포          | Vercel                                                                                       | 배포 환경 구성 완료                                                                                                                                                                                                           |
+| 채널 연결     | Gmail API, Slack 사용자 토큰 Web API                                                         | Slack Events API는 서명 검증 후 새 메시지를 대화 ID만 담은 신호로 짧게 보관하고, 열린 뷰어가 그 대화만 다시 조회한다(ADR 0018)([ADR 0004](adr/0004-Gmail-데이터-입력-방식.md), [ADR 0005](adr/0005-슬랙-데이터-입력-방식.md)) |
+| 로그인        | Google 계정(Better Auth)                                                                     | [PRD 사용자와 권한](prd.md#4-사용자와-권한), [ADR 0011](adr/0011-Google-계정-로그인.md)                                                                                                                                       |
+| 저장소        | Supabase PostgreSQL(서울 리전)                                                               | 예진 결정([ADR 0007](adr/0007-데이터베이스-저장-방식.md))                                                                                                                                                                     |
+| 자동 테스트   | Vitest                                                                                       | 설치·설정 완료, `npm test`([ADR 0008](adr/0008-테스트-도구.md))                                                                                                                                                               |
+| API 직접 확인 | IntelliJ HTTP Client                                                                         | API 요청·응답 확인                                                                                                                                                                                                            |
+| 작업 실행     | Next.js `after`로 Gmail 처음 가져오기 시작, Supabase Cron으로 이어서 가져오기 및 신규 동기화 | 구현 및 예약 호출 확인. [ADR 0015](adr/0015-Gmail-가져오기-재개와-예약-동기화.md)는 팀 검토 전                                                                                                                                |
 
 ## 2. 개발 환경
 
@@ -110,12 +110,12 @@ lib/search/             검색
 ### 4-2. 슬랙
 
 - 슬랙 앱을 사용자 토큰(OAuth)으로 설치한다. DM, 그룹 DM, 공개·비공개 채널을 읽는 범위만 요청한다.
-- **현재 구현은 메시지 본문을 저장하지 않는다.** 서버에는 토큰과 워크스페이스·사용자 ID만 둔다. 사용자가 연결을 해제하면 토큰 취소를 시도하고 DB 연결 행을 삭제한다. 외부 `tokens_revoked`·`app_uninstalled` 이벤트는 아직 처리하지 않아 자동 삭제되지 않는다. 예진이 사용자 토큰 Web API·Events API 갱신 신호·채팅형 뷰어·메시지 비저장과 내부 테스트 워크스페이스 한정 시연을 결정해 팀원에게 공유했으며 ADR 0005의 제품 방향은 `accepted`다. 타 조직 승인·ID 보관 허용 범위와 권한 철회 감지·삭제는 미확정이다([ADR 0005](adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-승인된-운영-원칙-8-2026-11-30)).
+- **현재 구현은 메시지 본문을 저장하지 않는다.** 서버에는 토큰과 워크스페이스·사용자 ID, 열린 화면에 알릴 새 메시지 신호(대화 ID·스레드 시각, 10분 보관)만 둔다. 사용자가 연결을 해제하면 토큰 취소를 시도하고 DB 연결 행을 삭제한다. 외부 `tokens_revoked`·`app_uninstalled` 이벤트는 아직 처리하지 않아 자동 삭제되지 않는다. 예진이 사용자 토큰 Web API·Events API 갱신 신호·채팅형 뷰어·메시지 비저장과 내부 테스트 워크스페이스 한정 시연을 결정해 팀원에게 공유했으며 ADR 0005의 제품 방향은 `accepted`다. 타 조직 승인·ID 보관 허용 범위와 권한 철회 감지·삭제는 미확정이다([ADR 0005](adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-승인된-운영-원칙-8-2026-11-30)).
 - 화면이 `POST /api/connections/slack/messages`를 부르면 사용자 토큰으로 `conversations.list`·`history`·`replies`를 호출해 최근 60일을 읽고 `ImportBatch`로 응답한다(`lib/connections/slack`의 `loadSlackMessages`). 받은 메시지는 공통 대화 타임라인에 합쳐 날짜, 발신자, 보낸/받은 방향, 채널, 스레드 답글을 구분해 채팅 형식으로 표시한다. 메시지 본문은 DB에 저장하지 않고 화면 메모리에 둔다. 이름은 `users.info`로 그때그때 묻는다.
 - DM → 그룹 DM → 채널 순으로, 한 대화방의 기록 쪽과 스레드 답글을 다 읽은 뒤 다음 대화방으로 간다.
 - 한도(`429`)에 걸리면 받은 데까지와 `resume`(남은 대화방 ID와 슬랙 커서), `Retry-After` 초를 돌려준다. 화면은 기다린 뒤 `resume`을 다시 보내 이어서 불러온다. 서버는 진행 위치를 저장하지 않는다.
 - 마켓플레이스 밖에 배포한 앱은 기록 읽기가 분당 1회·15개로 제한되어 이 방식이 매우 느리다. 팀 워크스페이스 안에서만 쓰는 내부 앱은 한도 대상이 아니므로 1차 시연은 내부 앱으로 하고, 공개 출시 전 마켓플레이스 등록을 검토한다.
-- 이벤트 요청은 `SLACK_SIGNING_SECRET`으로 검증하고 틀리면 `401`로 거절한다. 현재는 URL 확인 외 이벤트 내용을 처리하거나 열린 브라우저로 전달하지 않는다. 실시간 화면 갱신에는 서버에서 브라우저로 메시지를 전달할 임시 통신 경로(SSE·WebSocket 등) 또는 화면이 열린 동안의 Web API 조회가 필요하며, 방식은 미결정이다. 뷰어를 다시 열거나 새로 고치면 Web API에서 최신 기록을 다시 불러온다.
+- 이벤트 요청은 `SLACK_SIGNING_SECRET`으로 검증하고 틀리면 `401`로 거절한다. 메시지 이벤트는 `authorizations`에 든 사용자 중 우리 연결이 있는 사용자에게만 신호(대화 ID, 스레드 답글이면 원글 시각)로 바꿔 `slack_signals`에 10분 보관하며, 본문·발신자·첨부는 읽지 않는다. 대상 사용자를 알 수 없는 이벤트는 신호를 만들지 않고, 저장에 실패해도 슬랙에는 `200`으로 답한다. 열린 받은편지함은 화면이 보이는 동안 15초마다 `GET /api/connections/slack/signals`로 신호를 확인하고, 신호가 있는 대화(최대 10개)만 `POST /api/connections/slack/messages`의 `refresh`로 최근 30분을 다시 조회해 합친다. 8분 넘게 확인하지 못했으면 처음부터 다시 불러온다. 연결을 해제하면 그 사용자의 신호를 지운다. 신호 보관 허용은 2026-12-01 예진 결정이며 사용자 토큰 이벤트 구독 권한은 슬랙 앱 설정에서 확인이 필요하다([ADR 0018](adr/channels/0018-슬랙-열린-받은편지함-갱신-방식.md)).
 - 로그인 사용자별로 암호화한 연결 정보를 DB에 저장한다. OAuth 시작과 콜백의 로그인 사용자가 같아야 한다. 기존 메모리 연결을 쓰던 사용자는 다시 연결해야 한다. 현재 화면은 사용자당 한 워크스페이스를 지원한다([ADR 0014](adr/0014-슬랙-연결-소유권.md)).
 
 ### 4-3. 카카오톡과 인스타그램 DM
@@ -154,29 +154,30 @@ lib/search/             검색
 
 사용자용 API는 로그인한 사용자의 데이터만 다룬다. OAuth 시작·콜백은 브라우저를 리디렉션하고, 연결 해제에 성공하면 `204`를 반환한다. 슬랙 이벤트는 서명, Gmail 크론은 전용 비밀값으로 검증한다.
 
-| 메서드   | 경로                                                       | 동작                                                                                   |
-| -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `GET`    | `/api/connections`                                         | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용                             |
-| `PATCH`  | `/api/connections/gmail`                                   | 본문 `{ connectionId, periodMonths }`로 기간을 바꾸고 다음 크론 실행을 예약. 1~120개월 |
-| `POST`   | `/api/connections/gmail`                                   | 본문 `{ connectionId }`로 실패한 가져오기를 다시 시도하도록 예약                       |
-| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                                          |
-| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                                         |
-| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                                             |
-| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음                                   |
-| `GET`    | `/api/connections/slack`                                   | 로그인 사용자의 슬랙 연결 여부                                                         |
-| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume? }`                      |
-| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증                                                            |
-| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                       |
-| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`         | Gmail은 연결 및 관련 저장 데이터 삭제, 슬랙은 연결 정보 삭제                           |
-| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                                                 |
-| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                                               |
-| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                                                    |
-| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                                                  |
-| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                                         |
-| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)                             |
-| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                              |
-| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                                          |
-| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                                                   |
+| 메서드   | 경로                                                       | 동작                                                                                                                                        |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/connections`                                         | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용                                                                                  |
+| `PATCH`  | `/api/connections/gmail`                                   | 본문 `{ connectionId, periodMonths }`로 기간을 바꾸고 다음 크론 실행을 예약. 1~120개월                                                      |
+| `POST`   | `/api/connections/gmail`                                   | 본문 `{ connectionId }`로 실패한 가져오기를 다시 시도하도록 예약                                                                            |
+| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                                                                                               |
+| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                                                                                              |
+| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                                                                                                  |
+| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음                                                                                        |
+| `GET`    | `/api/connections/slack`                                   | 로그인 사용자의 슬랙 연결 여부                                                                                                              |
+| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume?, refresh? }`(`refresh`는 신호가 있는 대화 최대 10개를 최근 30분만 다시 조회) |
+| `GET`    | `/api/connections/slack/signals`                           | 로그인 사용자의 새 메시지 신호(대화 ID)를 `after` 뒤부터 돌려줌. 본문 없음                                                                  |
+| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증, 메시지 이벤트를 신호로 보관                                                                                    |
+| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                                                                            |
+| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`         | Gmail은 연결 및 관련 저장 데이터 삭제, 슬랙은 연결 정보 삭제                                                                                |
+| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                                                                                                      |
+| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                                                                                                    |
+| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                                                                                                         |
+| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                                                                                                       |
+| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                                                                                              |
+| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)                                                                                  |
+| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                                                                                   |
+| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                                                                                               |
+| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                                                                                                        |
 
 ### 6-1. 입력 규칙과 오류
 

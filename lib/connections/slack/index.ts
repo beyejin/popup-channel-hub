@@ -8,8 +8,10 @@ export {
 } from "./api";
 export {
   SLACK_LOOKBACK_DAYS,
+  SLACK_REFRESH_WINDOW_SECONDS,
   loadSlackMessages,
   type SlackLoadResult,
+  type SlackRefreshTarget,
   type SlackResume,
 } from "./load";
 export {
@@ -18,4 +20,5 @@ export {
   exchangeSlackCode,
   type SlackConnection,
 } from "./oauth";
+export { signalFromEvent, type SlackSignalInput } from "./events";
 export { verifySlackSignature } from "./signature";

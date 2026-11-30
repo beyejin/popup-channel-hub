@@ -111,4 +111,6 @@ export async function deleteSlackForUser(userId: string, expected: SlackConnecti
   } finally {
     client.release();
   }
+  // 연결이 없으면 새 메시지 신호도 필요 없다(ADR 0018). 신호 표가 없거나 지우지 못해도 해제는 성공하며, 신호는 10분 뒤 사라진다.
+  await pool.query(`delete from slack_signals where user_id = $1`, [userId]).catch(() => undefined);
 }

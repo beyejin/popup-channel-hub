@@ -1,8 +1,10 @@
-import { verifySlackSignature } from "@/lib/connections/slack";
+import { signalFromEvent, verifySlackSignature } from "@/lib/connections/slack";
+import { saveSlackSignals, usersForSlack } from "@/lib/db/slack-signals";
 
 /**
  * 슬랙 이벤트 수신. 서명이 맞지 않는 요청은 401로 거절한다(TC-F09).
- * 메시지를 저장하지 않으므로 지금은 받았다는 응답만 한다. 새 메시지는 화면을 열 때 다시 가져온다.
+ * 메시지를 저장하지 않는다. 새 메시지 이벤트는 대화 ID만 담은 신호로 바꿔 짧게 보관하고,
+ * 열린 받은편지함이 그 대화만 다시 조회한다(ADR 0018, TC-S67). 신호를 저장하지 못해도 슬랙에는 200을 돌려준다.
  */
 export async function POST(request: Request) {
   const body = await request.text();
@@ -29,6 +31,15 @@ export async function POST(request: Request) {
     typeof payload.challenge === "string"
   ) {
     return Response.json({ challenge: payload.challenge });
+  }
+  const signal = signalFromEvent(payload);
+  if (signal) {
+    try {
+      const userIds = await usersForSlack(signal.teamId, signal.slackUserIds);
+      await saveSlackSignals(userIds, signal.channel, signal.threadTs);
+    } catch {
+      // 신호가 없어도 다음에 화면을 열 때 다시 불러온다. 재전송을 막으려고 200으로 답한다.
+    }
   }
   return new Response(null, { status: 200 });
 }

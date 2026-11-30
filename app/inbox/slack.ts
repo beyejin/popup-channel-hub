@@ -1,7 +1,7 @@
 // 받은편지함을 열 때 슬랙 메시지를 불러온다. 슬랙 메시지는 서버에 저장하지 않으므로(ADR 0005)
 // 화면이 열려 있는 동안만 브라우저 메모리에 둔다. 한도에 걸리면 기다렸다가 이어서 불러온다(TC-S31).
 import { useEffect, useEffectEvent, useState } from "react";
-import type { SlackLoadResult } from "../../lib/connections/slack";
+import type { SlackLoadResult, SlackRefreshTarget } from "../../lib/connections/slack";
 import { defaultContacts, type Contact } from "../../lib/conversations";
 import type { ImportBatch, MessageStore } from "../../lib/messages";
 
@@ -64,11 +64,14 @@ async function isSlackConnected(): Promise<boolean> {
   return isRecord(body) && body.connected === true;
 }
 
-async function loadPage(resume: SlackLoadResult["resume"]): Promise<SlackLoadResult> {
+async function loadPage(
+  resume: SlackLoadResult["resume"],
+  refresh?: SlackRefreshTarget[],
+): Promise<SlackLoadResult> {
   const response = await fetch("/api/connections/slack/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(resume ? { resume } : {}),
+    body: JSON.stringify({ ...(resume ? { resume } : {}), ...(refresh ? { refresh } : {}) }),
     cache: "no-store",
   });
   if (!response.ok) {
@@ -78,6 +81,39 @@ async function loadPage(resume: SlackLoadResult["resume"]): Promise<SlackLoadRes
   const body: unknown = await response.json();
   if (!isLoadResult(body)) throw new Error("슬랙 응답 형식이 올바르지 않습니다");
   return body;
+}
+
+/** 새 메시지 신호를 확인하는 간격. 화면이 보이는 동안만 확인한다(ADR 0018) */
+export const SIGNAL_POLL_MS = 15_000;
+/** 이 시간 넘게 확인하지 못했으면 신호가 지워졌을 수 있어 처음부터 다시 불러온다 */
+export const SIGNAL_STALE_MS = 8 * 60 * 1000;
+
+/** 신호 조회 응답을 읽는다. 형식이 다르면 오류다. */
+export function parseSignals(body: unknown): { last: number; targets: SlackRefreshTarget[] } {
+  if (!isRecord(body) || typeof body.last !== "number" || !Array.isArray(body.targets)) {
+    throw new Error("슬랙 신호 응답 형식이 올바르지 않습니다");
+  }
+  const targets = body.targets.filter(isRecord).flatMap((item): SlackRefreshTarget[] =>
+    typeof item.channel === "string"
+      ? [
+          {
+            channel: item.channel,
+            ...(typeof item.threadTs === "string" ? { threadTs: item.threadTs } : {}),
+          },
+        ]
+      : [],
+  );
+  return { last: body.last, targets };
+}
+
+async function fetchSignals(after?: number) {
+  const query = after === undefined ? "" : `?after=${String(after)}`;
+  const response = await fetch(`/api/connections/slack/signals${query}`, { cache: "no-store" });
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new SlackLoadError(failureReasonFromResponse(response.status, body));
+  }
+  return parseSignals(await response.json());
 }
 
 /** 슬랙이 연결되어 있으면 최근 60일을 불러와 배치마다 `onBatch`로 넘긴다. `retry`는 실패 뒤 처음부터 다시 불러온다. */
@@ -95,6 +131,71 @@ export function useSlackImport(
     if (!enabled) return;
     let isActive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setTimeout> | undefined;
+    let after: number | undefined;
+    let lastChecked = Date.now();
+    let polling = false;
+    // 정리 함수가 바꾸는 값이라 await 뒤에도 최신 값을 읽도록 함수로 확인한다.
+    const stopped = () => !isActive;
+
+    // 새 메시지가 온 대화만 다시 불러온다. 한도에 걸리면 기다렸다가 이어서 받는다(TC-S69).
+    async function refresh(targets: SlackRefreshTarget[]): Promise<void> {
+      let result = await loadPage(undefined, targets);
+      for (;;) {
+        if (!isActive) return;
+        if (result.batch.messages.length > 0 || result.batch.identities.length > 0) {
+          handleBatch(result.batch);
+        }
+        if (result.resume === undefined) return;
+        await new Promise((resolve) => {
+          pollTimer = setTimeout(resolve, (result.rateLimited?.retryAfterSeconds ?? 1) * 1000);
+        });
+        if (stopped()) return;
+        result = await loadPage(result.resume);
+      }
+    }
+
+    function scheduleCheck(delay = SIGNAL_POLL_MS) {
+      clearTimeout(pollTimer);
+      pollTimer = setTimeout(() => {
+        void check();
+      }, delay);
+    }
+
+    // 화면이 보일 때만 신호를 확인한다. 오래 숨어 있었으면 신호가 지워졌을 수 있어 처음부터 다시 불러온다.
+    async function check(): Promise<void> {
+      if (!isActive || polling) return;
+      if (document.hidden) {
+        scheduleCheck();
+        return;
+      }
+      if (Date.now() - lastChecked > SIGNAL_STALE_MS) {
+        setState({ status: "checking" });
+        setAttempt((count) => count + 1);
+        return;
+      }
+      polling = true;
+      try {
+        const signals = await fetchSignals(after);
+        if (signals.targets.length > 0) await refresh(signals.targets);
+        after = signals.last;
+        lastChecked = Date.now();
+      } catch (error) {
+        // 일시 오류는 다음 확인 때 다시 시도한다. 연결이 끊겼으면 안내하고 멈춘다.
+        if (!stopped() && failureReasonOf(error) === "reconnect") {
+          setState({ status: "failed", reason: "reconnect" });
+          polling = false;
+          return;
+        }
+      }
+      polling = false;
+      if (!stopped()) scheduleCheck();
+    }
+
+    function onVisible() {
+      if (!document.hidden && isActive) scheduleCheck(0);
+    }
+    document.addEventListener("visibilitychange", onVisible);
 
     async function run(resume?: SlackLoadResult["resume"]): Promise<void> {
       const result = await loadPage(resume);
@@ -105,6 +206,8 @@ export function useSlackImport(
       const next = result.resume;
       if (next === undefined) {
         setState({ status: "done", progress: result.progress });
+        lastChecked = Date.now();
+        scheduleCheck();
         return;
       }
       const seconds = result.rateLimited?.retryAfterSeconds ?? 1;
@@ -125,6 +228,11 @@ export function useSlackImport(
           return;
         }
         setState({ status: "loading" });
+        // 처음 불러오는 동안 온 메시지도 놓치지 않도록, 불러오기 전에 신호의 현재 위치를 기억한다.
+        after = await fetchSignals().then(
+          (signals) => signals.last,
+          () => undefined,
+        );
         await run();
       })
       .catch((error: unknown) => {
@@ -134,6 +242,8 @@ export function useSlackImport(
     return () => {
       isActive = false;
       clearTimeout(timer);
+      clearTimeout(pollTimer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [enabled, attempt]);
 

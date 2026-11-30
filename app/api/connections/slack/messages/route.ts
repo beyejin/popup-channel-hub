@@ -4,15 +4,16 @@ import {
   createSlackApi,
   loadSlackMessages,
   slackFailureReason,
+  type SlackRefreshTarget,
   type SlackResume,
 } from "@/lib/connections/slack";
 import { auth } from "@/lib/auth";
 import { getSlackForUser } from "@/lib/db/slack";
 
 function isResume(value: unknown): value is SlackResume {
+  if (value === null || typeof value !== "object") return false;
   return (
-    value !== null &&
-    typeof value === "object" &&
+    (!("lookbackSeconds" in value) || typeof value.lookbackSeconds === "number") &&
     "tasks" in value &&
     Array.isArray(value.tasks) &&
     "doneConversations" in value &&
@@ -22,9 +23,30 @@ function isResume(value: unknown): value is SlackResume {
   );
 }
 
+const MAX_REFRESH_TARGETS = 10;
+
+function isRefresh(value: unknown): value is SlackRefreshTarget[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.length <= MAX_REFRESH_TARGETS &&
+    value.every(
+      (item: unknown) =>
+        item !== null &&
+        typeof item === "object" &&
+        "channel" in item &&
+        typeof item.channel === "string" &&
+        /^[A-Z0-9]{2,32}$/.test(item.channel) &&
+        (!("threadTs" in item) ||
+          (typeof item.threadTs === "string" && /^\d{1,12}\.\d{1,8}$/.test(item.threadTs))),
+    )
+  );
+}
+
 /**
  * 화면을 열 때 슬랙에서 최근 60일을 가져와 응답으로만 돌려준다. 서버에 저장하지 않는다(ADR 0005).
  * 본문에 이전 응답의 `resume`을 넣으면 한도에 걸린 위치부터 이어서 가져온다(TC-S31).
+ * 본문에 `refresh`(대화 목록)를 넣으면 그 대화만 최근 30분을 다시 가져온다(TC-S69).
  */
 export async function POST(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -33,6 +55,7 @@ export async function POST(request: NextRequest) {
   if (!connection) return Response.json({ error: "슬랙이 연결되지 않았습니다." }, { status: 404 });
 
   let resume: SlackResume | undefined;
+  let refresh: SlackRefreshTarget[] | undefined;
   const text = await request.text();
   if (text !== "") {
     let body: unknown;
@@ -47,6 +70,12 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "이어서 가져올 위치가 올바르지 않습니다." }, { status: 400 });
     }
     resume = value;
+    const targets =
+      body !== null && typeof body === "object" && "refresh" in body ? body.refresh : undefined;
+    if (targets !== undefined && !isRefresh(targets)) {
+      return Response.json({ error: "다시 가져올 대화가 올바르지 않습니다." }, { status: 400 });
+    }
+    refresh = targets;
   }
 
   try {
@@ -54,6 +83,7 @@ export async function POST(request: NextRequest) {
       api: createSlackApi(connection.token),
       connection,
       resume,
+      refresh,
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {

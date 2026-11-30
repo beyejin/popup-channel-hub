@@ -8,6 +8,8 @@ import type { SlackConnection } from "./oauth";
 /** 처음 보여 줄 기간(PRD 슬랙 연결) */
 export const SLACK_LOOKBACK_DAYS = 60;
 const PAGE_LIMIT = "200";
+/** 신호를 받은 대화만 다시 조회할 때 되짚는 시간(초). 신호 보관 시간보다 길게 잡는다(ADR 0018) */
+export const SLACK_REFRESH_WINDOW_SECONDS = 30 * 60;
 
 // 화면에 보여 줄 메시지만 남긴다. 입장·퇴장·수정·삭제 알림 같은 시스템 메시지는 뺀다.
 const SHOWN_SUBTYPES = new Set([undefined, "thread_broadcast", "file_share", "me_message"]);
@@ -25,10 +27,19 @@ interface RoomInfo {
 /** 남은 일. 이어서 가져올 때 그대로 돌려받는다. 슬랙 커서와 대화방 ID만 담는다 */
 type Task =
   | { type: "list"; types: string; cursor?: string }
+  | { type: "info"; channel: string; threadTs?: string }
   | { type: "history"; room: RoomInfo; cursor?: string }
   | { type: "replies"; room: RoomInfo; threadTs: string; cursor?: string };
 
+/** 신호를 받은 대화. 스레드 답글이면 원글의 시각이 있다 */
+export interface SlackRefreshTarget {
+  channel: string;
+  threadTs?: string;
+}
+
 export interface SlackResume {
+  /** 대화를 지정해 조회할 때 되짚는 시간(초). 이어받을 때도 같은 범위를 쓴다 */
+  lookbackSeconds?: number;
   tasks: Task[];
   doneConversations: number;
   totalConversations: number;
@@ -47,6 +58,8 @@ export interface LoadOptions {
   connection: Pick<SlackConnection, "teamId" | "userId">;
   now?: number;
   resume?: SlackResume;
+  /** 있으면 전체 목록 대신 이 대화들만 최근 `SLACK_REFRESH_WINDOW_SECONDS` 동안 다시 조회한다 */
+  refresh?: SlackRefreshTarget[];
 }
 
 // DM → 그룹 DM → 채널 순으로 가져온다(ADR 0005 중요한 것부터)
@@ -229,18 +242,31 @@ class Collector {
  */
 export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoadResult> {
   const { api, connection, now = Date.now() } = options;
-  const oldest = String(Math.floor(now / 1000) - SLACK_LOOKBACK_DAYS * 24 * 60 * 60);
+  const lookbackSeconds =
+    options.resume?.lookbackSeconds ?? (options.refresh ? SLACK_REFRESH_WINDOW_SECONDS : undefined);
+  const oldest = String(
+    Math.floor(now / 1000) - (lookbackSeconds ?? SLACK_LOOKBACK_DAYS * 24 * 60 * 60),
+  );
   const tasks: Task[] = options.resume
     ? [...options.resume.tasks]
-    : LIST_ORDER.map((types) => ({ type: "list", types }));
+    : options.refresh
+      ? options.refresh.map((target): Task => ({ type: "info", ...target }))
+      : LIST_ORDER.map((types) => ({ type: "list", types }));
   let done = options.resume?.doneConversations ?? 0;
-  let total = options.resume?.totalConversations ?? 0;
+  let total = options.resume?.totalConversations ?? options.refresh?.length ?? 0;
   const collector = new Collector(api, connection.teamId, connection.userId);
 
   const result = (rateLimited?: SlackRateLimitError): SlackLoadResult => ({
     batch: collector.batch(),
     ...(tasks.length > 0
-      ? { resume: { tasks, doneConversations: done, totalConversations: total } }
+      ? {
+          resume: {
+            ...(lookbackSeconds !== undefined ? { lookbackSeconds } : {}),
+            tasks,
+            doneConversations: done,
+            totalConversations: total,
+          },
+        }
       : {}),
     ...(rateLimited ? { rateLimited: { retryAfterSeconds: rateLimited.retryAfterSeconds } } : {}),
     progress: { doneConversations: done, totalConversations: total },
@@ -260,8 +286,8 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
       }
       // 다음 쪽과 스레드 답글을 앞에 넣어 한 대화방을 끝낸 뒤 다음 대화방으로 간다.
       tasks.unshift(...follow.next);
-      const channel = task.room.channel;
-      if (!tasks.some((next) => next.type !== "list" && next.room.channel === channel)) done += 1;
+      const channel = channelOf(task);
+      if (!tasks.some((next) => next.type !== "list" && channelOf(next) === channel)) done += 1;
     } catch (error) {
       if (error instanceof SlackRateLimitError) return result(error);
       throw error;
@@ -269,6 +295,13 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
   }
   return result();
 }
+
+function channelOf(task: Exclude<Task, { type: "list" }>): string {
+  return task.type === "info" ? task.channel : task.room.channel;
+}
+
+// 이 사용자가 볼 수 없는 대화(나간 채널 등)는 건너뛴다. 그 밖의 오류(권한·토큰)는 그대로 알린다.
+const SKIPPED_ERRORS = new Set(["channel_not_found", "not_in_channel"]);
 
 async function runTask(
   api: SlackApi,
@@ -291,6 +324,23 @@ async function runTask(
       .map(toRoom)
       .filter((room) => room !== undefined);
     return { rooms, cursor: nextCursor(response), next: [] };
+  }
+
+  if (task.type === "info") {
+    try {
+      const response = ensureOk(await api("conversations.info", { channel: task.channel }));
+      const room = isRecord(response.channel) ? toRoom(response.channel) : undefined;
+      if (!room) return { rooms: [], next: [] };
+      const next: Task[] = task.threadTs
+        ? [{ type: "replies", room, threadTs: task.threadTs }]
+        : [{ type: "history", room }];
+      return { rooms: [], next };
+    } catch (error) {
+      if (error instanceof SlackApiError && SKIPPED_ERRORS.has(error.code)) {
+        return { rooms: [], next: [] };
+      }
+      throw error;
+    }
   }
 
   if (task.type === "history") {
