@@ -298,6 +298,16 @@
 - [ ] **행동:** 상대 A의 대화를 연다.
 - [ ] **Expected response:** 내가 보낸 메시지가 상대 A의 대화에 나온다.
 
+### TC-S57 — 나와의 슬랙 DM
+
+- [ ] **Endpoint:** 받은편지함 `/inbox` (로직은 `lib/conversations`의 `defaultContacts`, `listConversations`)
+- [ ] **Request:** 없음
+
+- [ ] **근거:** [이슈 #21](https://github.com/beyejin/popup-channel-hub/issues/21)
+- [ ] **준비:** 구성원이 나뿐인 슬랙 DM(나와의 DM)에 내가 보낸 메시지 하나.
+- [ ] **행동:** 받은편지함 목록과 그 대화를 연다.
+- [ ] **Expected response:** 목록에 "나" 항목이 나오고, 열면 내가 보낸 메시지가 보인다.
+
 ### TC-S36 — 숨은 참조만 있는 보낸 메일
 
 - [ ] **Endpoint:** `GET /api/contacts/{id}/messages` (로직은 `lib/conversations`)

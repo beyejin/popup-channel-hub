@@ -231,6 +231,35 @@ describe("상대별 대화", () => {
     ]);
   });
 
+  it("TC-S57 나와의 슬랙 DM은 나를 상대로 목록과 대화에 나온다", () => {
+    const data = store(
+      [
+        slack({
+          id: "dm-self",
+          conversationId: "dm-me",
+          direction: "sent",
+          sentAt: "2026-11-30T00:00:00Z",
+          bodyText: "메모",
+          participants: [sender(i.slackMe.id)],
+        }),
+      ],
+      [
+        {
+          ...conversation("dm-me", "direct", "slack"),
+          // 슬랙은 나와의 DM 상대도 나로 알려 주므로 같은 신원이 두 번 들어온다.
+          memberIdentityIds: [i.slackMe.id, i.slackMe.id],
+        },
+      ],
+    );
+    const contacts = defaultContacts(data);
+
+    expect(contacts.map((contact) => contact.id)).toEqual([contactOf(i.slackMe.id)]);
+    expect(listConversations(data, contacts).map((item) => item.title)).toEqual(["나"]);
+    expect(contactMessages(data, contacts, contactOf(i.slackMe.id)).map((m) => m.id)).toEqual([
+      "dm-self",
+    ]);
+  });
+
   it("TC-S36 받는 사람(To) 없이 숨은 참조만 있는 보낸 메일은 숨은 참조 상대의 대화에 넣는다", () => {
     const data = store([
       email({

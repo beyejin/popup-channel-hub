@@ -54,6 +54,7 @@ function idsWithRole(message: Message, role: Participant["role"]): string[] {
 
 // 받은 메시지는 보낸 사람이 상대다. 내가 보낸 메시지는 직접 받는 사람(To)이 상대이고, 참조인(CC)은 넣지 않는다.
 // 받는 사람이 없는 DM(슬랙 등)은 대화방 구성원 중 나를 뺀 사람, To 없이 숨은 참조만 있는 메일은 숨은 참조가 상대다.
+// 나만 있는 DM(슬랙의 나와의 DM)은 나 자신이 상대다. 나에게 보낸 메일이 내 상대로 보이는 것과 같다.
 function counterpartIds(store: MessageStore, message: Message): string[] {
   if (message.direction !== "sent") return idsWithRole(message, "sender");
   const to = idsWithRole(message, "to");
@@ -61,7 +62,8 @@ function counterpartIds(store: MessageStore, message: Message): string[] {
   const conversation = store.conversations.find((item) => item.id === message.conversationId);
   if (conversation?.kind === "direct" && conversation.memberIdentityIds) {
     const mine = new Set(idsWithRole(message, "sender"));
-    return conversation.memberIdentityIds.filter((id) => !mine.has(id));
+    const others = conversation.memberIdentityIds.filter((id) => !mine.has(id));
+    return others.length > 0 ? others : [...mine];
   }
   return idsWithRole(message, "bcc");
 }
