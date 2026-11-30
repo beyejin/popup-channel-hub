@@ -1,0 +1,7 @@
+if ! git diff --quiet HEAD --; then
+  echo "추적 파일 변경이 남아 있어 푸시할 커밋과 빌드 대상이 다를 수 있습니다." >&2
+  echo "변경을 커밋하거나 보관한 뒤 다시 푸시해 주세요." >&2
+  exit 1
+fi
+
+npm run build

@@ -16,11 +16,11 @@
 - [기술 설계(TSD)](docs/TSD.md): 구조, 채널 연결, API, 보안, 검증 계획
 - [DB 설계 초안](docs/DATABASE.md): 데이터와 저장 방식 제안
 - [테스트 케이스](docs/TEST_CASE.md): PRD 동작을 확인할 성공·실패 케이스
-- [공식 MCP 연결 확인 기록](docs/연결-확인-기록.md)
+- [서비스 연결 확인 기록](docs/연결-확인-기록.md)
 
 ## 현재 코드 상태
 
-실제 `/inbox`는 로그인 사용자의 DB에 저장된 Gmail 메시지를 보여 주고, Slack이 연결되어 있으면 최근 60일 메시지를 화면을 연 동안 불러옵니다. Slack 메시지는 서버에 저장하지 않으며, 미리보기 경로(`/preview`)는 샘플 데이터를 사용합니다. Gmail 로컬 OAuth와 실제 받은편지함 표시를 확인했고, Slack은 테스트 워크스페이스에서 로컬·배포본 연결과 읽기를 확인했습니다. Gmail과 Slack을 같은 로그인 계정에서 함께 보는 시험은 남아 있습니다([확인 기록](docs/연결-확인-기록.md)).
+실제 `/inbox`는 로그인 사용자의 DB에 저장된 Gmail 메시지를 보여 주고, Slack이 연결되어 있으면 최근 60일 메시지를 화면을 연 동안 불러와 날짜·발신자·방향·채널·스레드 답글이 구분되는 채팅 타임라인으로 표시합니다. Slack 메시지는 서버에 저장하지 않으며, Events API로 열린 화면을 갱신하는 실시간 전달은 아직 구현되지 않았습니다. 미리보기 경로(`/preview`)는 샘플 데이터를 사용합니다. Gmail 로컬 OAuth와 실제 받은편지함 표시를 확인했고, Slack은 테스트 워크스페이스에서 로컬·배포본 연결과 읽기를 확인했습니다. Gmail과 Slack을 같은 로그인 계정에서 함께 보는 시험은 남아 있습니다([확인 기록](docs/연결-확인-기록.md)).
 
 ## 기존 데모 실행
 
@@ -36,7 +36,7 @@ npm run dev
 
 - [공통 작업 규칙](AGENTS.md): Codex가 읽는 기준이며, [Claude 지침](CLAUDE.md)과 [Gemini 지침](GEMINI.md)도 같은 기준을 참조합니다.
 - [작업 검증 루프](docs/작업-검증-루프.md): 작업 단위, 실패 처리와 인수인계 방법
-- [자동 검증](.github/workflows/verify.yml): main 푸시와 PR에서 린트, 서식, 타입 검사, Vitest와 빌드를 실행합니다. `npm install` 후 커밋 전 훅도 빌드를 제외한 같은 검사를 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다.
+- [자동 검증](.github/workflows/verify.yml): 커밋 전 훅은 `npm run verify`, 푸시 전 훅은 추적 파일의 미커밋 변경을 막고 `npm run build`를 실행하며 CI도 두 명령을 실행합니다([결정 기록](docs/adr/0009-코드-품질-검사.md)). 서식 검사는 Git이 추적하는 파일을 대상으로 합니다. 2026-12-01 확인 기준 GitHub `main`은 보호되지 않고 필수 상태 검사가 없어 CI가 푸시를 원격에서 막지는 않습니다.
 - Vercel 배포용 커밋은 연결된 GitHub 계정의 인증된 이메일 또는 그 계정의 GitHub `noreply` 주소를 사용합니다([상세 규칙](AGENTS.md)).
 - [구조와 담당 범위](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 폴더별 담당(예진·태웅)과 기존 데모 구조
 - [설계 결정](docs/adr/): 현재 제품 범위는 대화 이력 보기·검색이며 AI 기능과 공급자는 정하지 않음. 사용자 AI·MCP는 채택되지 않은 이전 제안([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md))
@@ -53,6 +53,7 @@ npm run dev
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [x] PRD·TSD·테스트 케이스 정합성 검토 ([#3](https://github.com/beyejin/popup-channel-hub/issues/3)). 구현 상태와 팀 확인이 필요한 결정을 [TSD 검토표](docs/TSD.md#prdtsd테스트-케이스-정합성-검토)에 기록함.
 - [ ] Slack 정책 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 공식 문서상 기본은 멤버 앱 설치이며 워크스페이스 오너가 앱 승인을 요구할 수 있다. Gachon Cocone School에서는 현재 계정에 관리자 메뉴가 보이지 않아 실제 승인 설정과 앱 범위를 확인하지 못했다. API Terms상 앱 운영 조직 밖에서 쓸 때 설치 조직의 API 데이터 사용·처리·저장 승인이 필요하며, OAuth 범위 동의만으로 조직 승인을 충족한다고 단정하지 않는다. 태웅은 내부 설치 승인과 앱 범위를, 예진은 외부 조직 승인 권한과 최소 ID 보관 허용 범위를 확인해야 한다. 운영안은 `proposed`다. Gmail 가져오기 기간 설정 화면은 별도 미완료 항목이다.
+- [ ] Slack 열린 뷰어 실시간 갱신: Events API 이벤트를 화면에 전달할 임시 통신 경로 또는 열린 화면의 Web API 재조회 방식을 결정한다. 현재 화면은 진입·새로 고침 때만 최신 메시지를 불러온다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md)).
 - [x] ADR 0005의 슬랙 60일 조회 범위, ADR 0007(DB 운영), 0010(상대 묶기), 0011(Google 로그인) 결정. ADR 0005의 비저장·메타데이터 운영안은 별도 제안 상태다. AI 기능은 현재 범위에서 제외하며 공급자·MCP를 선택하지 않음([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md), [#4](https://github.com/beyejin/popup-channel-hub/issues/4))
 - [ ] 카카오톡·인스타그램의 지원 범위와 연결·저장 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
