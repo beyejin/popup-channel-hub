@@ -429,6 +429,40 @@
 - [ ] **행동:** 어느 메시지에도 없는 단어로 검색한다.
 - [ ] **Expected response:** API는 `200`, `items: []`를 반환한다. 화면에서는 샘플 대화에 없는 검색어로 `결과 없음` 표시를 별도 확인한다.
 
+### TC-S46 — 가져온 신원에 기본 상대 연결을 저장
+
+- [ ] **Endpoint:** Gmail 가져오기 저장 경로
+- [ ] **준비:** 아직 없는 Gmail 발신자·수신자와 기존에 가져온 메일을 준비한다.
+- [ ] **행동:** 처음 가져온 뒤 같은 메일을 다시 가져오고 상대 목록을 조회한다.
+- [ ] **Expected response:** 신원마다 기본 상대 연결이 한 번만 생긴다. 같은 원문 메시지는 중복되지 않고 각 상대의 메시지 연결도 유지된다.
+
+### TC-S47 — 상대 합치기를 재조회 후에도 유지
+
+- [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `GET /api/contacts`
+- [ ] **준비:** 서로 다른 채널 연결에서 온 두 상대와 각 상대의 메시지
+- [ ] **행동:** 두 상대를 합친 뒤 상대 목록과 대화를 다시 조회한다.
+- [ ] **Expected response:** 대상 상대 하나만 나오고 두 신원과 메시지가 모두 연결돼 있다. 다시 조회해도 합치기가 유지된다.
+
+### TC-S48 — 상대에서 신원 하나를 나눠 원래 대화를 복원
+
+- [ ] **Endpoint:** `POST /api/contacts/{id}/split`, `GET /api/contacts`
+- [ ] **준비:** 두 신원을 합친 상대와 각각의 메시지
+- [ ] **행동:** 신원 하나를 나눈 뒤 상대 목록과 두 대화를 다시 조회한다.
+- [ ] **Expected response:** 두 상대가 다시 나오며 각 대화에는 해당 신원의 메시지만 보인다. 원래 남은 상대의 ID와 이름은 유지된다.
+
+### TC-S49 — 거절한 합치기 후보를 다시 보여 주지 않음
+
+- [ ] **Endpoint:** `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`, `GET /api/contacts/{id}/merge-candidates`
+- [ ] **준비:** 메일 주소나 표시 이름이 같은 다른 채널 신원을 가진 후보
+- [ ] **행동:** 후보를 거절한 뒤 후보 목록을 다시 조회한다.
+- [ ] **Expected response:** 거절한 상대는 후보에서 빠지고 별도 상대 상태로 남는다.
+
+### TC-F17 — 다른 사용자 상대 변경과 잘못된 합치기 거부
+
+- [ ] **Endpoint:** `POST /api/contacts/{id}/merge`, `POST /api/contacts/{id}/split`
+- [ ] **행동:** 다른 사용자의 상대 ID, 자기 자신, 속하지 않은 신원, 신원이 하나뿐인 상대를 변경한다.
+- [ ] **Expected response:** 다른 사용자 데이터는 `404 NOT_FOUND`, 현재 상태와 맞지 않는 합치기·나누기는 `409 CONFLICT`다. 저장 상태는 바뀌지 않는다.
+
 ### TC-F03 — 로그인하지 않은 요청
 
 - [ ] **Endpoint:** `GET /api/contacts`

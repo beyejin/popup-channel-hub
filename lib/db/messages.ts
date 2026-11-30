@@ -66,16 +66,56 @@ export function createImportStore(userId: string, connectionId: string): ImportS
 
         for (const identity of batch.identities) {
           // 이름 없이 주소만 온 경우에는 이미 알던 이름을 지우지 않는다.
-          await upsert(
-            identity.id,
-            `insert into "identities" ("user_id", "connection_id", "external_id", "display_name")
-             values ($1, $2, $3, $4)
-             on conflict ("connection_id", "external_id") do update set
-               "display_name" = case when excluded."display_name" <> excluded."external_id"
-                 then excluded."display_name" else "identities"."display_name" end,
-               "updated_at" = now()
-             returning "id"`,
-            [userId, connectionId, identity.externalId, identity.displayName],
+          const existing = await client.query<{ id: string }>(
+            `select "id" from "identities"
+             where "user_id" = $1 and "connection_id" = $2 and "external_id" = $3 for update`,
+            [userId, connectionId, identity.externalId],
+          );
+          let identityId = existing.rows.at(0)?.id;
+          if (identityId) {
+            await client.query(
+              `update "identities" set "display_name" = case
+                 when $2 <> "external_id" then $2 else "display_name" end,
+                 "updated_at" = now() where "id" = $1`,
+              [identityId, identity.displayName],
+            );
+          } else {
+            const contact = await client.query<{ id: string }>(
+              `insert into "contacts" ("user_id", "display_name") values ($1, $2) returning "id"`,
+              [userId, identity.displayName],
+            );
+            const contactId = contact.rows.at(0)?.id;
+            if (!contactId) throw new Error("기본 상대를 저장하지 못했습니다");
+            const inserted = await client.query<{ id: string; contact_id: string }>(
+              `insert into "identities" ("user_id", "connection_id", "contact_id", "external_id", "display_name")
+               values ($1, $2, $3, $4, $5)
+               on conflict ("connection_id", "external_id") do update set
+                 "display_name" = case when excluded."display_name" <> excluded."external_id"
+                   then excluded."display_name" else "identities"."display_name" end,
+                 "updated_at" = now()
+               returning "id", "contact_id"`,
+              [userId, connectionId, contactId, identity.externalId, identity.displayName],
+            );
+            const row = inserted.rows.at(0);
+            if (!row) throw new Error("신원을 저장하지 못했습니다");
+            identityId = row.id;
+            if (row.contact_id !== contactId) {
+              await client.query(
+                `delete from "contacts" c where c."user_id" = $1 and c."id" = $2
+                 and not exists (select 1 from "identities" i where i."user_id" = $1 and i."contact_id" = c."id")`,
+                [userId, contactId],
+              );
+            }
+          }
+          ids.set(identity.id, identityId);
+          await client.query(
+            `update "contacts" c set "display_name" = i."display_name", "updated_at" = now()
+             from "identities" i
+             where i."id" = $1 and i."user_id" = $2 and i."contact_id" = c."id"
+               and c."user_id" = $2
+               and (select count(*) from "identities" other
+                    where other."user_id" = $2 and other."contact_id" = c."id") = 1`,
+            [identityId, userId],
           );
         }
 
@@ -124,6 +164,9 @@ export function createImportStore(userId: string, connectionId: string): ImportS
               message.sentAt,
             ],
           );
+          await client.query(`delete from "message_participants" where "message_id" = $1`, [
+            messageId,
+          ]);
           for (const participant of message.participants) {
             await client.query(
               `insert into "message_participants" ("message_id", "identity_id", "role")
@@ -131,6 +174,26 @@ export function createImportStore(userId: string, connectionId: string): ImportS
               [messageId, idOf(participant.identityId), participant.role],
             );
           }
+          await client.query(
+            `delete from "message_contacts" where "user_id" = $1 and "message_id" = $2`,
+            [userId, messageId],
+          );
+          await client.query(
+            `insert into "message_contacts" ("user_id", "message_id", "contact_id")
+             select m."user_id", m."id", i."contact_id"
+             from "messages" m join "message_participants" p on p."message_id" = m."id"
+             join "identities" i on i."id" = p."identity_id" and i."user_id" = m."user_id"
+             where m."user_id" = $1 and m."id" = $2 and i."contact_id" is not null and (
+               (m."direction" <> 'sent' and p."role" = 'sender')
+               or (m."direction" = 'sent' and p."role" = 'to')
+               or (m."direction" = 'sent' and p."role" = 'bcc' and not exists (
+                 select 1 from "message_participants" to_participant
+                 where to_participant."message_id" = m."id" and to_participant."role" = 'to'
+               ))
+             )
+             on conflict do nothing`,
+            [userId, messageId],
+          );
         }
         await client.query("commit");
       } catch (error) {

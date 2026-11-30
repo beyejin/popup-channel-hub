@@ -1,7 +1,8 @@
 import { auth } from "@/lib/auth";
 import { pool } from "@/lib/db";
 import { readMessageStore } from "@/lib/db/read-messages";
-import { defaultContacts, listConversations } from "@/lib/conversations";
+import { readContacts } from "@/lib/db/contacts";
+import { listConversations } from "@/lib/conversations";
 import { replyStatuses } from "@/lib/inquiries";
 
 export async function GET(request: Request): Promise<Response> {
@@ -31,12 +32,12 @@ export async function GET(request: Request): Promise<Response> {
   }
   try {
     const saved = await readMessageStore(session.user.id, pool);
+    const contacts = await readContacts(session.user.id);
     const store = {
       identities: saved.identities.filter((item) => item.channel === "gmail"),
       conversations: saved.conversations.filter((item) => item.channel === "gmail"),
       messages: saved.messages.filter((item) => item.channel === "gmail"),
     };
-    const contacts = defaultContacts(store);
     const statuses = replyStatuses(store, contacts);
     const items = listConversations(store, contacts).map((item) => ({
       ...item,

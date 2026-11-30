@@ -58,6 +58,11 @@ export async function deleteConnections(userId: string, channel: ConnectionChann
     userId,
     channel,
   ]);
+  await pool.query(
+    `delete from "contacts" c where c."user_id" = $1
+     and not exists (select 1 from "identities" i where i."user_id" = c."user_id" and i."contact_id" = c."id")`,
+    [userId],
+  );
 }
 
 export interface SyncTarget {

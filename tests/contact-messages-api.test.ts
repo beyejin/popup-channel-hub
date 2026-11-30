@@ -1,9 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { conversation, email, identities, store } from "./fixtures/mvp";
-const deps = vi.hoisted(() => ({ session: vi.fn(), read: vi.fn() }));
+const deps = vi.hoisted(() => ({ session: vi.fn(), read: vi.fn(), contacts: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: deps.session } } }));
 vi.mock("@/lib/db", () => ({ pool: {} }));
 vi.mock("@/lib/db/read-messages", () => ({ readMessageStore: deps.read }));
+vi.mock("@/lib/db/contacts", () => ({ readContacts: deps.contacts }));
 vi.mock("@/lib/conversations", () => import("../lib/conversations"));
 vi.mock("@/lib/messages", () => import("../lib/messages"));
 import { GET } from "../app/api/contacts/[id]/messages/route";
@@ -11,6 +12,19 @@ const context = (id: string) => ({ params: Promise.resolve({ id }) });
 beforeEach(() => {
   deps.session.mockReset();
   deps.read.mockReset();
+  deps.contacts.mockReset();
+  deps.contacts.mockResolvedValue([
+    {
+      id: `contact:${identities.gmailA.id}`,
+      displayName: "가나 스튜디오",
+      identityIds: [identities.gmailA.id],
+    },
+    {
+      id: `contact:${identities.gmailB.id}`,
+      displayName: "상대 B",
+      identityIds: [identities.gmailB.id],
+    },
+  ]);
 });
 it("TC-F03 인증하지 않으면 대화를 반환하지 않는다", async () => {
   deps.session.mockResolvedValue(null);
@@ -18,6 +32,7 @@ it("TC-F03 인증하지 않으면 대화를 반환하지 않는다", async () =>
     (await GET(new Request("http://localhost/api/contacts/a/messages"), context("a"))).status,
   ).toBe(401);
   expect(deps.read).not.toHaveBeenCalled();
+  expect(deps.contacts).not.toHaveBeenCalled();
 });
 it("TC-F04 다른 사용자의 상대는 404다", async () => {
   deps.session.mockResolvedValue({ user: { id: "user-a" } });
@@ -100,4 +115,5 @@ it("TC-F16 올바르지 않은 페이지 범위는 거절한다", async () => {
   );
   expect(response.status).toBe(400);
   expect(deps.read).not.toHaveBeenCalled();
+  expect(deps.contacts).not.toHaveBeenCalled();
 });
