@@ -8,7 +8,7 @@
 
 대화는 사람별로 묶고 최신순으로 보여 주며, 메시지에 채널을 표시하고 본문 원문을 우선합니다. 요약과 주제 분류는 1차 MVP에서 제외합니다([PRD 범위](docs/prd.md#3-범위)).
 
-슬랙은 메시지를 저장하지 않고 내부 테스트 워크스페이스에서 화면을 열 때 불러오는 방향에 예진이 동의했습니다. 설치 승인과 신원 ID의 최소 보관 조건을 태웅·예진이 확인하기 전까지 외부 조직·유료·공개 배포는 보류합니다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-팀-검토안-8-2026-11-30)).
+슬랙은 사용자 토큰 Web API로 조회하고 Events API를 갱신 신호로 사용하며, 메시지 본문을 저장하지 않는 채팅형 뷰어로 운영하기로 예진이 결정해 팀원에게 공유했습니다. 설치 조직 승인과 ID 보관 허용 범위를 확인하기 전까지 외부 조직·유료·공개 배포는 보류합니다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-승인된-운영-원칙-8-2026-11-30)).
 
 제품 전체 방향에는 서비스에서 답장 보내기도 포함합니다. 1차 MVP는 대화를 모아 보는 데 집중하며, 답장 기능은 1차에서 제외하는 것으로 가정합니다([PRD 범위](docs/prd.md#3-범위), 팀 검토 전).
 
@@ -52,14 +52,14 @@ npm run dev
 - [ ] 기능별 미정 사항 결정 및 팀 합의
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [x] PRD·TSD·테스트 케이스 정합성 검토 ([#3](https://github.com/beyejin/popup-channel-hub/issues/3)). 구현 상태와 팀 확인이 필요한 결정을 [TSD 검토표](docs/TSD.md#prdtsd테스트-케이스-정합성-검토)에 기록함.
-- [ ] Slack 정책 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 공식 문서상 기본은 멤버 앱 설치이며 워크스페이스 오너가 앱 승인을 요구할 수 있다. Gachon Cocone School에서는 현재 계정에 관리자 메뉴가 보이지 않아 실제 승인 설정과 앱 범위를 확인하지 못했다. API Terms상 앱 운영 조직 밖에서 쓸 때 설치 조직의 API 데이터 사용·처리·저장 승인이 필요하며, OAuth 범위 동의만으로 조직 승인을 충족한다고 단정하지 않는다. 태웅은 내부 설치 승인과 앱 범위를, 예진은 외부 조직 승인 권한과 최소 ID 보관 허용 범위를 확인해야 한다. 운영안은 `proposed`다. Gmail 가져오기 기간 설정 화면은 별도 미완료 항목이다.
+- [ ] Slack 외부 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 사용자 토큰 Web API·Events API 갱신 신호·채팅형 비저장 뷰어와 최소 보관 원칙은 예진 결정으로 `accepted` 처리했다. Gachon Cocone School의 실제 앱 승인 설정·요청 범위와 외부 조직 데이터 사용·처리 승인은 아직 확인되지 않았다. 태웅은 테스트 워크스페이스의 설치 주체·승인 절차·앱 범위를, 예진은 외부 조직 승인 권한과 최소 ID 보관 허용 범위를 확인한다. 확인 전 외부 워크스페이스 시연과 공개 배포는 보류한다. Gmail 가져오기 기간 설정 화면은 별도 미완료 항목이다.
 - [ ] Slack 열린 뷰어 실시간 갱신: Events API 이벤트를 화면에 전달할 임시 통신 경로 또는 열린 화면의 Web API 재조회 방식을 결정한다. 현재 화면은 진입·새로 고침 때만 최신 메시지를 불러온다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md)).
-- [x] ADR 0005의 슬랙 60일 조회 범위, ADR 0007(DB 운영), 0010(상대 묶기), 0011(Google 로그인) 결정. ADR 0005의 비저장·메타데이터 운영안은 별도 제안 상태다. AI 기능은 현재 범위에서 제외하며 공급자·MCP를 선택하지 않음([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md), [#4](https://github.com/beyejin/popup-channel-hub/issues/4))
-- [ ] 카카오톡·인스타그램의 지원 범위와 연결·저장 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
+- [x] ADR 0005의 최근 60일 조회·사용자 토큰 Web API·Events API 갱신 신호·메시지 본문 비저장 방향, ADR 0007(DB 운영), 0010(상대 묶기), 0011(Google 로그인), ADR 0002(AI 제외) 결정. Slack의 외부 조직 승인·ID 보관 허용 범위와 이벤트 전달 경로는 별도 미정입니다.
+- [ ] 카카오톡 C안과 인스타그램 D안은 입력 경로 선택만 `accepted`이며, 정책 허용·지원 계정·갱신·저장 범위는 결정이 필요합니다 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
-- [x] PostgreSQL과 Vitest 선택(예진 결정, 팀 검토 전)
+- [x] PostgreSQL과 Vitest 선택(예진 결정, 팀원 공유 및 `accepted`)
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
-- [x] 슬랙 API 약관 적용 범위 재확인: 장기 저장 금지는 Data Access·Real-Time Search API 조항이며 현재 코드는 Web API를 사용한다. 외부 조직 API Data(메타데이터 포함)는 조직 승인과 최소 보관이 필요하다. 연결 표에는 워크스페이스·사용자 ID가 저장돼 있어 보관 허용 여부와 삭제 시점의 팀 확인이 남았다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-팀-검토안-8-2026-11-30))
+- [x] 슬랙 API 약관 적용 범위 재확인: 장기 저장 금지는 Data Access·Real-Time Search API 조항이며 현재 코드는 Web API를 사용한다. 외부 조직 API Data(메타데이터 포함)는 조직 승인과 최소 보관이 필요하다. 연결 표에는 워크스페이스·사용자 ID가 저장돼 있어 보관 허용 여부와 삭제 시점의 확인이 남았다([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#정책-확인과-승인된-운영-원칙-8-2026-11-30))
 - [x] 배포 환경 설정: Vercel에 GitHub 저장소 연결·Production 배포, Supabase Cron 5분 호출 설정 및 실제 실행 확인
 - [x] Vercel 커밋 이메일: 이 checkout에 GitHub ID 기반 `noreply`를 설정하고 `.local` 주소 금지 규칙을 [AGENTS.md](AGENTS.md)에 기록
 - [x] Vercel 배포 사례 기록: 소유자 작성 `5c7eb63` Production 완료, 협업자 작성 `8f5949a` 배포 차단
@@ -68,7 +68,7 @@ npm run dev
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
-- [x] 로컬 훅과 CI의 공통 검증 명령 및 작업 루프 정리 (팀 검토 전)
+- [x] 로컬 훅과 CI의 공통 검증 명령 및 작업 루프 정리 (`accepted`, 팀원 공유)
 - [x] ESLint 10 설치 경고 확인 ([#6](https://github.com/beyejin/popup-channel-hub/issues/6)). Next.js 16.4.6의 `eslint-plugin-import` 2.32.0·`eslint-plugin-jsx-a11y` 6.10.2는 ESLint 9까지, `eslint-plugin-react` 7.37.5는 9.7.0 이상 10 미만까지 peer 범위를 선언한다. Node 24.20.0·npm 11.19.0의 격리 환경에서 `npm ci`가 세 peer 경고와 함께 성공했고 `npm run lint`와 세 플러그인의 대표 규칙 실행을 확인했다. ESLint 9는 지원이 종료됐고 Next.js 16.4는 10을 지원하므로 ESLint 10.16.0을 유지한다. [Next.js 지원 안내](https://nextjs.org/docs/app/guides/upgrading/version-16#installation-fails-after-upgrading-eslint) · [ESLint 지원 일정](https://eslint.org/version-support/)
 - [x] Gmail API 학교 계정 읽기 확인 (받은·보낸 메일 목록과 기본 정보, [확인 결과](docs/연결-확인-기록.md))
 - [x] Gmail API 본문 데이터·스레드 소속·변경 이력 조회 확인 ([결과](docs/연결-확인-기록.md))
@@ -89,7 +89,7 @@ npm run dev
 - [x] 문의 답변 상태 기능 제거: `lib/inquiries`, `/api/contacts`, `/inbox`와 관련 테스트 정리
 - [ ] 슬랙·Gmail 연결 구현 시 `mergeImport`와 DM `memberIdentityIds` 채우기, 받는 사람 없는 메시지의 `direction` 확인
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
-- [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
+- [x] 팀 협업 컨벤션 결정 ([CONVENTIONS](docs/CONVENTIONS.md), `accepted`)
 - [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
 - [ ] 1차 MVP 구현과 기능별 검증
   - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
@@ -117,7 +117,7 @@ npm run dev
   - [x] 로컬 Google OAuth 재확인: 올바른 로컬 웹 OAuth 자격 증명으로 Google 기본 프로필·이메일 동의 후 `/connections`까지 로그인 확인.
   - [x] 긴 메일 인용문 접기(A-13, TC-S28), 합친 사람 나누기(TC-S29, TC-F12), 휴대폰 폭(390px) 확인: 받은편지함은 768px 이하에서 목록과 대화를 한 화면씩 보여 줌
   - [x] 슬랙 연결(2026-11-30 태웅): 메시지를 저장하지 않고 화면을 열 때 최근 60일을 불러오는 `loadSlackMessages`와 `/api/connections/slack/`(start·callback·messages·events·해제). 가짜 응답으로 TC-S03, S31, F09 확인. 토큰은 로그인 사용자별 암호화 저장함. 테스트 워크스페이스의 로컬·배포본 연결과 읽기는 확인했으며, 이번 추가 시험의 대상 워크스페이스 선택과 Gmail 병행 시험은 남음. 기존 메모리 연결은 다시 연결해야 함([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md), [ADR 0014](docs/adr/0014-슬랙-연결-소유권.md))
-  - [x] 카톡·인스타 연결 조사(2026-11-30 태웅, `proposed`): 카톡은 개인 대화를 읽는 공식 API가 없어 1차 접근으로 macOS 접근성 읽기(C안)를 선택했으나 지원 범위·정책 허용은 미확인([ADR 0001](docs/adr/0001-카톡-데이터-입력-방식.md)). 인스타는 프로페셔널 계정만 공식 API로 가능, 대화마다 최근 20개 제한, 고급 권한 앱 심사 필요([ADR 0006](docs/adr/0006-인스타-DM-데이터-입력-방식.md#공식-api-재확인-2026-11-30)).
+  - [x] 카톡·인스타 연결 조사: 카톡 C안과 인스타 D안의 입력 경로 선택은 `accepted`이며, 지원 범위와 정책 허용은 미확인([ADR 0001](docs/adr/0001-카톡-데이터-입력-방식.md), [ADR 0006](docs/adr/0006-인스타-DM-데이터-입력-방식.md)). Meta 공식 API의 계정 자격, 권한과 과거 메시지 범위도 제한되어 출시 경로는 별도 결정이 필요합니다.
   - [x] Outlook·네이버 메일 인용 접기 검증 ([#20](https://github.com/beyejin/popup-channel-hub/issues/20), TC-S28): 공개 머리글 형식으로 합성한 답장·전달 사례를 추가했다. 답장은 새 글 아래의 인용을 접고, 전달은 중첩된 답장 이력까지 펼친다. 직접 송수신은 미검증이며 목록 미리보기에는 현재 제목이 전달되지 않는다.
   - [x] 날짜 구분선과 시각 묶기(2026-11-30 태웅, TC-S46): 오늘·어제·요일·날짜 구분선, 같은 사람 10분 안 연속 메시지는 최근 말풍선에만 시각, 목록 시각 상대 표기. 가짜 데이터로 브라우저 확인(로그인 보호 때문에 localhost에서 가짜 세션 쿠키로 확인)
   - [x] `/inbox` 슬랙 불러오기(2026-11-30 태웅): 슬랙이 연결되어 있으면 열 때 최근 60일을 불러오며(`mergeImport`), 한도에 걸리면 기다렸다 이어서 불러오고 진행 상태를 보여 줌. 저장된 상대 합치기와 Slack 임시 연결의 범위는 [TC-S22](docs/TEST_CASE.md#tc-s22-같은-사람의-채널별-신원-연결)에 구분함. 테스트 워크스페이스의 실제 표시 확인은 완료했고, 이번 시험 대상 워크스페이스와 Gmail 병행 확인은 남음.
