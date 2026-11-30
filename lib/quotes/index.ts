@@ -30,6 +30,16 @@ const HEADER_LINE =
 const FORWARD_SUBJECT = /^\s*(\[(FW|FWD|전달)\]|(FW|FWD|전달)\s*:)/i;
 const HEADER_BLOCK_MAX_LINES = 6;
 
+// Gmail 영어 머리줄. 78자 줄바꿈으로 "wrote:"만 다음 줄에 남은 경우는 앞줄(On …)부터 머리줄이다.
+function quoteHeaderStart(lines: string[]): number {
+  const index = lines.findIndex((line, at) => {
+    const text = line.trim();
+    if (QUOTE_HEADER.some((pattern) => pattern.test(text))) return true;
+    return /^wrote:\s*$/.test(text) && (lines.at(at - 1) ?? "").trim().startsWith("On ");
+  });
+  return index > 0 && /^wrote:\s*$/.test((lines.at(index) ?? "").trim()) ? index - 1 : index;
+}
+
 function isQuoteLine(line: string): boolean {
   return line.trimStart().startsWith(">");
 }
@@ -81,7 +91,7 @@ export function splitQuotedText(bodyText: string, options: SplitOptions = {}): S
 
   const lines = text.split("\n");
   const starts = [
-    lines.findIndex((line) => QUOTE_HEADER.some((pattern) => pattern.test(line.trim()))),
+    quoteHeaderStart(lines),
     headerBlockStart(lines),
     trailingQuoteStart(lines),
   ].filter((index) => index !== -1);
