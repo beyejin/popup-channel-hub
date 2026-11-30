@@ -1,17 +1,9 @@
-import { NextResponse, type NextRequest } from "next/server";
+import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { decryptToken } from "@/lib/db/tokens";
 import { saveSlackForUser } from "@/lib/db/slack";
 import { createSlackApi, exchangeSlackCode } from "@/lib/connections/slack";
-import { STATE_COOKIE, redirectUri, slackClient } from "../_shared";
-
-function backToConnections(request: NextRequest, result: "connected" | "failed") {
-  const url = new URL("/connections", request.url);
-  url.searchParams.set("slack", result);
-  const response = NextResponse.redirect(url);
-  response.cookies.delete(STATE_COOKIE);
-  return response;
-}
+import { STATE_COOKIE, backToConnections, redirectUri, slackClient } from "../_shared";
 
 /**
  * 설치 결과를 받아 사용자 토큰만 서버에 둔다. 메시지는 여기서 가져오지 않는다.
@@ -20,6 +12,10 @@ function backToConnections(request: NextRequest, result: "connected" | "failed")
 export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return Response.json({ error: "로그인이 필요합니다" }, { status: 401 });
+  // 동의 화면에서 취소하면 code 대신 error=access_denied가 온다.
+  if (request.nextUrl.searchParams.get("error") === "access_denied") {
+    return backToConnections(request, "denied");
+  }
   const client = slackClient();
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");

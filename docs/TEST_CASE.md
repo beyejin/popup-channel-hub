@@ -592,6 +592,14 @@
 - [ ] **행동:** 한도 초과가 아닌 403과, 계속 한도 초과인 응답으로 Gmail API를 부른다.
 - [ ] **Expected response:** 권한 오류는 바로 실패한다. 한도 초과는 1, 2, 4, 8, 16, 32, 64초를 기다린 뒤에도 계속되면 실패한다.
 
+### TC-F18 — 슬랙 연결 시작·동의 실패 복구
+
+- [ ] **Endpoint:** `GET /api/connections/slack/start`, `GET /api/connections/slack/callback`
+- [ ] **Request:** 슬랙 앱 설정(`SLACK_CLIENT_ID`·`SLACK_CLIENT_SECRET`) 없이 연결을 시작하거나, 동의 화면에서 취소해 `error=access_denied`로 돌아온다.
+
+- [ ] **근거:** [이슈 #9](https://github.com/beyejin/popup-channel-hub/issues/9) 실패·복구 흐름 점검
+- [ ] **Expected response:** 오류 JSON 화면에 멈추지 않고 `/connections`로 돌아간다. 설정이 없으면 `slack=failed`, 취소하면 `slack=denied`로 표시하며 토큰을 교환하지 않는다.
+
 ### TC-F16 — 잘못된 페이지 범위
 
 - [ ] **Endpoint:** `GET /api/contacts?limit=51`

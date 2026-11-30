@@ -108,3 +108,32 @@ it("TC-S19 같은 사용자로 승인한 슬랙 연결을 저장한다", async (
   expect(deps.save).toHaveBeenCalledWith("user-a", connection);
   vi.unstubAllEnvs();
 });
+
+it("TC-F18 슬랙 앱 설정이 없으면 연결 화면으로 돌아가 실패를 표시한다", async () => {
+  vi.stubEnv("SLACK_CLIENT_ID", "");
+  vi.stubEnv("SLACK_CLIENT_SECRET", "");
+  deps.session.mockResolvedValue({ user: { id: "user-a" } });
+  const result = await start(new NextRequest("http://localhost/api/connections/slack/start"));
+  expect(result.status).toBe(307);
+  expect(result.headers.get("location")).toBe("http://localhost/connections?slack=failed");
+  vi.unstubAllEnvs();
+});
+
+it("TC-F18 슬랙 동의 화면에서 취소하면 거부로 표시하고 토큰을 교환하지 않는다", async () => {
+  vi.stubEnv("TOKEN_ENCRYPTION_KEY", Buffer.alloc(32, 1).toString("base64"));
+  vi.stubEnv("SLACK_CLIENT_ID", "test-client");
+  vi.stubEnv("SLACK_CLIENT_SECRET", "test-secret");
+  const { encryptToken } = await import("../lib/db/tokens");
+  const { GET: callback } = await import("../app/api/connections/slack/callback/route");
+  deps.session.mockResolvedValue({ user: { id: "user-a" } });
+  const stateCookie = encryptToken(JSON.stringify({ state: "test-state", userId: "user-a" }));
+  const result = await callback(
+    new NextRequest(
+      "http://localhost/api/connections/slack/callback?error=access_denied&state=test-state",
+      { headers: { cookie: `slack_oauth_state=${stateCookie}` } },
+    ),
+  );
+  expect(result.headers.get("location")).toContain("slack=denied");
+  expect(deps.exchange).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
+});
