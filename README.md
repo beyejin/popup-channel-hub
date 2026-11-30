@@ -57,7 +57,7 @@ npm run dev
 - [x] PostgreSQL 호스팅과 운영 방식 결정: Supabase 서울 리전, 연결된 동안 보관, 토큰만 앱 암호화 ([ADR 0007](docs/adr/0007-데이터베이스-저장-방식.md))
 - [x] 슬랙 API 약관의 저장 조항 확인(2026-11-30 태웅): 외부 배포 앱은 다른 조직 메시지의 장기 저장·색인이 금지되고 허용 기간은 정의되지 않음. 저장하지 않고 조회할 때 불러오는 방식으로 제안, 예진 확인 필요([ADR 0005](docs/adr/0005-슬랙-데이터-입력-방식.md#저장하지-않고-불러오기-2026-11-30))
 - [x] 배포 환경 설정: Vercel에 GitHub 저장소 연결·Production 배포, Supabase Cron 5분 호출 설정 및 실제 실행 확인
-- [ ] Supabase 프로젝트의 자동 일시 중지 조건 확인
+- [x] Supabase Free 플랜의 일시 중지 조건 확인: 7일 동안 DB 활동이 낮으면 자동 중지될 수 있음. 5분 Gmail 크론이 DB를 주기적으로 조회·갱신하지만 중지 제외를 보장하진 않으므로 소유자 경고 메일 확인 필요 ([공식 안내](https://supabase.com/docs/guides/platform/free-project-pausing))
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
