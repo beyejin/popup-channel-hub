@@ -610,3 +610,59 @@
 .hub-shell [hidden] {
   display: none;
 }
+
+.channel-upcoming {
+  margin-left: auto;
+  color: #667b72;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.mobile-upcoming {
+  color: #667b72;
+  font-size: 10px;
+}
+.channel-placeholder {
+  padding: 38px 18px;
+  text-align: center;
+  color: #586d64;
+}
+.channel-placeholder-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  margin: 0 auto 15px;
+  font-size: 19px;
+  font-weight: 700;
+}
+.channel-placeholder strong {
+  display: block;
+  color: #334c42;
+  font-size: 14px;
+}
+.channel-placeholder p {
+  margin: 9px auto 0;
+  max-width: 230px;
+  line-height: 1.6;
+  font-size: 12px;
+  word-break: keep-all;
+}
+.channel-placeholder a {
+  display: inline-block;
+  margin-top: 14px;
+  color: #416e69;
+  font-size: 12px;
+  font-weight: 600;
+}
+.upcoming-conversation {
+  justify-content: center;
+}
+.channel-placeholder-large strong {
+  font-size: 17px;
+}
+@media (max-width: 768px) {
+  .upcoming-conversation {
+    display: none;
+  }
+}

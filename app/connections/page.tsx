@@ -244,7 +244,8 @@ export default function ConnectionsPage() {
                       </HStack>
                     </VStack>
                   </HStack>
-                  <Text type="supporting">{blockedReason ?? scope}</Text>
+                  <Text type="supporting">{scope}</Text>
+                  {blockedReason && <Text type="supporting">{blockedReason}</Text>}
                   {disconnectTarget && state === "connected" && confirming === channel ? (
                     <VStack gap={2}>
                       <Text type="supporting" role="alert">
@@ -279,7 +280,13 @@ export default function ConnectionsPage() {
                     />
                   ) : (
                     <Button
-                      label={state === "connected" ? `${label} 다시 연결` : `${label} 연결`}
+                      label={
+                        blockedReason
+                          ? "연결 준비 중"
+                          : state === "connected"
+                            ? `${label} 다시 연결`
+                            : `${label} 연결`
+                      }
                       variant={state === "connected" ? "secondary" : "primary"}
                       isDisabled={startPath === undefined}
                       href={startPath}

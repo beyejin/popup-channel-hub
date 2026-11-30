@@ -54,6 +54,8 @@ function MessageBody({ bodyText, subject }: { bodyText?: string; subject?: strin
 const ALL_CHANNELS = "all";
 const ALL_STATUSES = "all";
 const AWAITING_ONLY = "awaitingReply";
+const DISPLAY_CHANNELS: SourceChannel[] = ["gmail", "slack", "kakao", "instagram"];
+const UPCOMING_CHANNELS: SourceChannel[] = ["kakao", "instagram"];
 
 export function InboxView({ preview = false }: { preview?: boolean }) {
   const now = useNow();
@@ -90,6 +92,9 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
     )
     .filter((item) => statusFilter === ALL_STATUSES || statuses.get(item.id) === AWAITING_ONLY);
 
+  const upcomingChannel = UPCOMING_CHANNELS.find(
+    (channel) => channel === channelFilter && !storeChannels.includes(channel),
+  );
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
   const current = items.find((item) => item.kind === selected?.kind && item.id === selected.id);
@@ -121,6 +126,22 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           ?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
+  }
+
+  function selectChannel(channel: string) {
+    setChannelFilter(channel);
+    setQuery("");
+    setIsListShown(true);
+    const matches = items.filter(
+      (item) =>
+        (channel === ALL_CHANNELS || item.channels.includes(channel as SourceChannel)) &&
+        (statusFilter === ALL_STATUSES || statuses.get(item.id) === AWAITING_ONLY),
+    );
+    const next =
+      matches.find((item) => item.kind === selected?.kind && item.id === selected.id) ??
+      matches.at(0);
+    setSelected(next ? { kind: next.kind, id: next.id } : undefined);
+    setHighlightId(undefined);
   }
 
   // 목록에서 위아래 대화로 이동한다. 지금 대화가 목록에 없으면 첫 대화를 연다.
@@ -213,20 +234,17 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           <button
             className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
             onClick={() => {
-              setChannelFilter(ALL_CHANNELS);
-              setQuery("");
+              selectChannel(ALL_CHANNELS);
             }}
           >
             <span className="all-channel">✳</span> 전체 채널
           </button>
-          {storeChannels.map((channel) => (
+          {DISPLAY_CHANNELS.map((channel) => (
             <button
               key={channel}
               className={`nav-item ${channelFilter === channel ? "channel-selected" : ""}`}
               onClick={() => {
-                setChannelFilter(channel);
-                setQuery("");
-                setIsListShown(true);
+                selectChannel(channel);
               }}
             >
               <span className={`channel-icon ${channel}`}>
@@ -239,6 +257,9 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
                       : "◎"}
               </span>
               {CHANNEL_LABELS[channel]}
+              {UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel) && (
+                <span className="channel-upcoming">준비 중</span>
+              )}
             </button>
           ))}
         </div>
@@ -276,22 +297,23 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           <button
             className={channelFilter === ALL_CHANNELS ? "active" : ""}
             onClick={() => {
-              setChannelFilter(ALL_CHANNELS);
-              setQuery("");
+              selectChannel(ALL_CHANNELS);
             }}
           >
             전체 채널
           </button>
-          {storeChannels.map((channel) => (
+          {DISPLAY_CHANNELS.map((channel) => (
             <button
               key={channel}
               className={channelFilter === channel ? "active" : ""}
               onClick={() => {
-                setChannelFilter(channel);
-                setQuery("");
+                selectChannel(channel);
               }}
             >
               {CHANNEL_LABELS[channel]}
+              {UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel) && (
+                <span className="mobile-upcoming"> 준비 중</span>
+              )}
             </button>
           ))}
         </div>
@@ -350,6 +372,15 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
             ) : (
               <p className="empty-list">검색 결과가 없습니다.</p>
             )
+          ) : upcomingChannel ? (
+            <div className="channel-placeholder" role="status">
+              <span className={`channel-placeholder-icon ${upcomingChannel}`} aria-hidden="true">
+                {upcomingChannel === "kakao" ? "K" : "◎"}
+              </span>
+              <strong>{CHANNEL_LABELS[upcomingChannel]} 연결 준비 중</strong>
+              <p>연결 기능을 준비하고 있어요. 준비가 끝나면 이곳에서 대화를 볼 수 있어요.</p>
+              {!preview && <Link href="/connections">채널 연결 관리</Link>}
+            </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (
               <button
@@ -387,119 +418,134 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           )}
         </div>
       </section>
-      <section
-        className={`hub-conversation ${isListShown ? "mobile-hidden" : ""}`}
-        aria-label="대화 내용"
-      >
-        <header className="conversation-head">
-          <button
-            className="back-button"
-            onClick={() => {
-              setIsListShown(true);
-            }}
-            aria-label="대화 목록으로"
-          >
-            ‹
-          </button>
-          <span className="person-avatar header-avatar">
-            {current?.title.replace(/^#/, "").slice(0, 1) ?? "·"}
-          </span>
-          <div className="conversation-title">
-            <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
-            <p>
-              {current
-                ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
-                : ""}
-            </p>
+      {!parsed.ok && upcomingChannel ? (
+        <section
+          className="hub-conversation upcoming-conversation"
+          aria-label={`${CHANNEL_LABELS[upcomingChannel]} 안내`}
+        >
+          <div className="channel-placeholder channel-placeholder-large">
+            <span className={`channel-placeholder-icon ${upcomingChannel}`} aria-hidden="true">
+              {upcomingChannel === "kakao" ? "K" : "◎"}
+            </span>
+            <strong>{CHANNEL_LABELS[upcomingChannel]} 대화를 한곳에서</strong>
+            <p>연결 기능을 준비하고 있어요.</p>
           </div>
-          <div className="conversation-actions">
-            {selected?.kind === "contact" && mergeOptions.length > 0 && (
-              <select
-                aria-label="같은 사람으로 합치기"
-                value=""
-                onChange={(event) => {
-                  merge(event.target.value);
-                }}
-              >
-                <option value="">사람 합치기</option>
-                {mergeOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            )}
-            {splitOptions.length > 0 && (
-              <select
-                aria-label="합친 사람 나누기"
-                value=""
-                onChange={(event) => {
-                  split(event.target.value);
-                }}
-              >
-                <option value="">사람 나누기</option>
-                {splitOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        </header>
-        <div className="conversation-scroll">
-          {messages.length === 0 ? (
-            <div className="empty-conversation">
-              <strong>대화를 선택해 주세요</strong>
-              <p>여러 채널의 메시지를 한곳에서 확인할 수 있어요.</p>
+        </section>
+      ) : (
+        <section
+          className={`hub-conversation ${isListShown ? "mobile-hidden" : ""}`}
+          aria-label="대화 내용"
+        >
+          <header className="conversation-head">
+            <button
+              className="back-button"
+              onClick={() => {
+                setIsListShown(true);
+              }}
+              aria-label="대화 목록으로"
+            >
+              ‹
+            </button>
+            <span className="person-avatar header-avatar">
+              {current?.title.replace(/^#/, "").slice(0, 1) ?? "·"}
+            </span>
+            <div className="conversation-title">
+              <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
+              <p>
+                {current
+                  ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
+                  : ""}
+              </p>
             </div>
-          ) : (
-            <div className="timeline">
-              {groupChatTimeline(messages, now).map((message) =>
-                message.type === "day" ? (
-                  <div className="date-divider" key={message.key}>
-                    <span>{message.label}</span>
-                  </div>
-                ) : (
-                  <article
-                    className={`timeline-message ${message.isMine ? "mine" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
-                    key={message.id}
-                    id={`message-${message.id}`}
-                  >
-                    <div className="message-meta">
-                      <strong>{message.senderLabel}</strong>
-                      <span className={`source-tag ${message.channel}`}>
-                        {CHANNEL_LABELS[message.channel]}
-                      </span>
-                      <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
-                    </div>
-                    <div className="message-card">
-                      {message.subject && (
-                        <strong className="message-subject">{message.subject}</strong>
-                      )}
-                      <MessageBody bodyText={message.bodyText} subject={message.subject} />
-                      {message.attachmentNames.length > 0 && (
-                        <div className="attachments" aria-label="첨부 파일">
-                          {message.attachmentNames.map((name, index) => (
-                            <span key={`${String(index)}-${name}`}>⌁ {name}</span>
-                          ))}
-                        </div>
-                      )}
-                      {message.ccNames.length > 0 && (
-                        <details className="quoted">
-                          <summary>참조된 사람 보기</summary>
-                          <p>{message.ccNames.join(", ")}</p>
-                        </details>
-                      )}
-                    </div>
-                  </article>
-                ),
+            <div className="conversation-actions">
+              {selected?.kind === "contact" && mergeOptions.length > 0 && (
+                <select
+                  aria-label="같은 사람으로 합치기"
+                  value=""
+                  onChange={(event) => {
+                    merge(event.target.value);
+                  }}
+                >
+                  <option value="">사람 합치기</option>
+                  {mergeOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {splitOptions.length > 0 && (
+                <select
+                  aria-label="합친 사람 나누기"
+                  value=""
+                  onChange={(event) => {
+                    split(event.target.value);
+                  }}
+                >
+                  <option value="">사람 나누기</option>
+                  {splitOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
-          )}
-        </div>
-        <footer className="conversation-footer">대화는 각 채널에서 이어갈 수 있어요.</footer>
-      </section>
+          </header>
+          <div className="conversation-scroll">
+            {messages.length === 0 ? (
+              <div className="empty-conversation">
+                <strong>대화를 선택해 주세요</strong>
+                <p>여러 채널의 메시지를 한곳에서 확인할 수 있어요.</p>
+              </div>
+            ) : (
+              <div className="timeline">
+                {groupChatTimeline(messages, now).map((message) =>
+                  message.type === "day" ? (
+                    <div className="date-divider" key={message.key}>
+                      <span>{message.label}</span>
+                    </div>
+                  ) : (
+                    <article
+                      className={`timeline-message ${message.isMine ? "mine" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
+                      key={message.id}
+                      id={`message-${message.id}`}
+                    >
+                      <div className="message-meta">
+                        <strong>{message.senderLabel}</strong>
+                        <span className={`source-tag ${message.channel}`}>
+                          {CHANNEL_LABELS[message.channel]}
+                        </span>
+                        <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
+                      </div>
+                      <div className="message-card">
+                        {message.subject && (
+                          <strong className="message-subject">{message.subject}</strong>
+                        )}
+                        <MessageBody bodyText={message.bodyText} subject={message.subject} />
+                        {message.attachmentNames.length > 0 && (
+                          <div className="attachments" aria-label="첨부 파일">
+                            {message.attachmentNames.map((name, index) => (
+                              <span key={`${String(index)}-${name}`}>⌁ {name}</span>
+                            ))}
+                          </div>
+                        )}
+                        {message.ccNames.length > 0 && (
+                          <details className="quoted">
+                            <summary>참조된 사람 보기</summary>
+                            <p>{message.ccNames.join(", ")}</p>
+                          </details>
+                        )}
+                      </div>
+                    </article>
+                  ),
+                )}
+              </div>
+            )}
+          </div>
+          <footer className="conversation-footer">대화는 각 채널에서 이어갈 수 있어요.</footer>
+        </section>
+      )}
     </main>
   );
 }
