@@ -688,7 +688,7 @@ export function InboxView({
                     </div>
                   ) : (
                     <article
-                      className={`timeline-message ${message.isMine ? "mine" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
+                      className={`timeline-message ${message.isMine ? "mine" : ""} ${message.isThreadReply ? "thread-reply" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
                       key={message.id}
                       id={`message-${message.id}`}
                     >
@@ -697,6 +697,7 @@ export function InboxView({
                         <span className={`source-tag ${message.channel}`}>
                           {CHANNEL_LABELS[message.channel]}
                         </span>
+                        {message.isThreadReply && <span className="thread-tag">↳ 스레드 답글</span>}
                         <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
                       </div>
                       <div className="message-card">

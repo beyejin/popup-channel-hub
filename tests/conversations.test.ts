@@ -405,4 +405,41 @@ describe("대화방", () => {
     ]);
     expect(roomMessages(data, "dm-a")).toEqual([]);
   });
+
+  it("TC-S58 슬랙 스레드 답글만 답글로 표시하고 원글과 일반 메시지는 그대로 둔다", () => {
+    const data = store(
+      [
+        slack({
+          id: "root",
+          externalId: "100.000001",
+          sourceThreadId: "100.000001",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T00:00:00Z",
+          participants: [sender(i.slackA.id)],
+        }),
+        slack({
+          id: "reply",
+          externalId: "101.000001",
+          sourceThreadId: "100.000001",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T00:01:00Z",
+          participants: [sender(i.slackA.id)],
+        }),
+        slack({
+          id: "plain",
+          externalId: "102.000001",
+          conversationId: "ch-popup",
+          sentAt: "2026-11-30T00:02:00Z",
+          participants: [sender(i.slackA.id)],
+        }),
+      ],
+      [conversation("ch-popup", "channel", "slack")],
+    );
+
+    expect(roomMessages(data, "ch-popup").map((m) => [m.id, m.isThreadReply])).toEqual([
+      ["plain", false],
+      ["reply", true],
+      ["root", false],
+    ]);
+  });
 });

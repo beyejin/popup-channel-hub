@@ -308,6 +308,16 @@
 - [ ] **행동:** 받은편지함 목록과 그 대화를 연다.
 - [ ] **Expected response:** 목록에 "나" 항목이 나오고, 열면 내가 보낸 메시지가 보인다.
 
+### TC-S58 — 슬랙 스레드 답글 구분
+
+- [ ] **Endpoint:** 받은편지함 `/inbox` (로직은 `lib/conversations`의 `roomMessages`)
+- [ ] **Request:** 없음
+
+- [ ] **근거:** [이슈 #22](https://github.com/beyejin/popup-channel-hub/issues/22)
+- [ ] **준비:** 같은 채널에 스레드 원글, 그 답글, 스레드가 없는 메시지를 하나씩 둔다. 슬랙은 원글에도 자기 `ts`를 `thread_ts`로 붙인다.
+- [ ] **행동:** 채널 대화를 연다.
+- [ ] **Expected response:** 답글만 "↳ 스레드 답글" 표시와 들여쓰기로 구분되고, 원글과 일반 메시지는 그대로 보인다.
+
 ### TC-S36 — 숨은 참조만 있는 보낸 메일
 
 - [ ] **Endpoint:** `GET /api/contacts/{id}/messages` (로직은 `lib/conversations`)

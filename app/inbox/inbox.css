@@ -423,6 +423,24 @@
 .timeline-message.mine {
   margin-left: auto;
 }
+/* 슬랙 스레드 답글은 들여 써서 원글과 구분한다(TC-S58). */
+.timeline-message.thread-reply {
+  margin-left: 28px;
+  padding-left: 12px;
+  border-left: 2px solid #d5dfdb;
+}
+.timeline-message.thread-reply.mine {
+  margin-left: auto;
+  margin-right: 28px;
+  padding-left: 0;
+  padding-right: 12px;
+  border-left: 0;
+  border-right: 2px solid #d5dfdb;
+}
+.thread-tag {
+  color: #6f7f7a;
+  font-weight: 600;
+}
 .message-meta {
   display: flex;
   align-items: center;

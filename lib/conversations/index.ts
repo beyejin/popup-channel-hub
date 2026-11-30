@@ -34,6 +34,8 @@ export interface ChatMessage {
   ccNames: string[];
   /** 첨부 파일 이름. 내용은 읽지 않는다(PRD 가정 A-11) */
   attachmentNames: string[];
+  /** 슬랙 스레드의 답글이면 true. 스레드 원글은 false다 */
+  isThreadReply: boolean;
 }
 
 export const CHANNEL_LABELS: Record<SourceChannel, string> = {
@@ -190,6 +192,11 @@ function toChatMessage(store: MessageStore, message: Message): ChatMessage {
       .filter((p) => p.role === "cc")
       .map((p) => identityName(store, p.identityId)),
     attachmentNames: (message.attachments ?? []).map((attachment) => attachment.name),
+    // 슬랙은 원글에도 thread_ts(=자기 ts)를 붙이므로 다른 메시지를 가리킬 때만 답글이다.
+    isThreadReply:
+      message.channel === "slack" &&
+      message.sourceThreadId !== undefined &&
+      message.sourceThreadId !== message.externalId,
   };
 }
 
