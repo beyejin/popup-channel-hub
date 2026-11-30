@@ -383,3 +383,304 @@
     border-radius: 18px;
   }
 }
+
+/* 채널을 시각적으로 빠르게 구분하고 손가락으로 선택할 수 있는 모바일 우선 배치 */
+.channel-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.channel-choice {
+  position: relative;
+  min-height: 160px;
+  padding: 18px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  border-radius: 18px;
+  background: #f5f7f5;
+  border: 2px solid transparent;
+}
+.channel-choice.is-selected {
+  background: #edf5f0;
+  border-color: #3b755e;
+}
+.channel-choice .connect-channel-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 19px;
+  font-size: 23px;
+}
+.channel-choice .connect-channel-icon.gmail {
+  background: #f6dbd7;
+  color: #a53d32;
+}
+.channel-choice .connect-channel-icon.slack {
+  background: #e8ddf3;
+  color: #68438b;
+}
+.channel-choice .connect-channel-icon.kakao {
+  background: #f9e266;
+  color: #41350f;
+}
+.channel-choice .connect-channel-icon.instagram {
+  background: #f4d7e5;
+  color: #9b3265;
+}
+.channel-choice .choice-text {
+  flex: none;
+}
+.channel-choice .choice-text strong {
+  font-size: 15px;
+  color: #25342d;
+}
+.channel-choice .choice-text small {
+  display: none;
+}
+.channel-choice .choice-check {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #fff;
+}
+.channel-choice.is-selected .choice-check {
+  background: #3b755e;
+}
+.channel-choice .choice-upcoming {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  background: #fff;
+  color: #65756c;
+}
+.choose-footer {
+  margin-top: 24px;
+}
+.choose-footer .connect-primary {
+  margin-top: 0;
+}
+@media (max-width: 768px) {
+  .connect-page {
+    background: #fff;
+  }
+  .connect-top {
+    padding: max(18px, env(safe-area-inset-top)) 22px 14px;
+  }
+  .connect-layout {
+    padding: 22px 20px max(26px, env(safe-area-inset-bottom));
+  }
+  .connect-intro {
+    padding: 0 2px 22px;
+  }
+  .connect-intro h1 {
+    font-size: 28px;
+    line-height: 1.24;
+    margin: 10px 0;
+  }
+  .connect-intro > p {
+    color: #586a60;
+    font-size: 14px;
+    margin: 0;
+    line-height: 1.5;
+  }
+  .connect-content {
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .connect-preview {
+    margin-bottom: 16px;
+  }
+  .connect-heading {
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .connect-heading h2 {
+    font-size: 16px;
+  }
+  .connect-heading p {
+    display: none;
+  }
+  .connect-heading > span {
+    color: #506d5e;
+  }
+  .channel-choice {
+    min-height: 142px;
+  }
+  .choose-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 14px 0 max(12px, env(safe-area-inset-bottom));
+    margin-top: 16px;
+    background: #fff;
+  }
+  .connect-footnote {
+    color: #607168;
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .channel-choice {
+    min-height: 128px;
+  }
+  .channel-choice .connect-channel-icon {
+    width: 52px;
+    height: 52px;
+  }
+  .connect-intro h1 {
+    font-size: 25px;
+  }
+}
+
+.connect-channel-icon {
+  overflow: hidden;
+  padding: 0;
+}
+.connect-channel-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 768px) {
+  .connect-page {
+    background: #121a20;
+    color: #f5f7fa;
+  }
+  .connect-top {
+    padding: max(20px, env(safe-area-inset-top)) 22px 14px;
+  }
+  .connect-brand {
+    color: #f5f7fa;
+  }
+  .connect-brand > span {
+    background: #294c61;
+  }
+  .connect-skip {
+    color: #b8cbd6;
+  }
+  .connect-layout {
+    padding: 22px 20px max(24px, env(safe-area-inset-bottom));
+  }
+  .connect-eyebrow {
+    color: #9db5c3;
+  }
+  .connect-intro h1 {
+    color: #fff;
+    font-size: 27px;
+    line-height: 1.28;
+    letter-spacing: -0.045em;
+  }
+  .connect-intro > p {
+    color: #b7c3cb;
+  }
+  .connect-preview {
+    background: #25343c;
+    color: #d6e6ef;
+  }
+  .connect-heading h2 {
+    color: #f5f7fa;
+  }
+  .connect-heading > span {
+    color: #b6cad6;
+  }
+  .channel-choices {
+    gap: 10px;
+  }
+  .channel-choice {
+    background: #202c34;
+    border-color: transparent;
+    min-height: 136px;
+    border-radius: 16px;
+  }
+  .channel-choice:hover {
+    background: #283740;
+  }
+  .channel-choice.is-selected {
+    background: #263d4c;
+    border-color: #89bbd6;
+  }
+  .channel-choice .connect-channel-icon {
+    width: 62px;
+    height: 62px;
+    border-radius: 15px;
+  }
+  .channel-choice .choice-text strong {
+    color: #f5f7fa;
+    font-size: 14px;
+  }
+  .channel-choice .choice-check {
+    border-color: #91a5b1;
+    background: #202c34;
+    color: #142733;
+  }
+  .channel-choice.is-selected .choice-check {
+    background: #a7d3eb;
+    border-color: #a7d3eb;
+  }
+  .channel-choice .choice-upcoming {
+    background: #33444d;
+    color: #dae5eb;
+  }
+  .choose-footer {
+    background: #121a20;
+  }
+  .connect-primary {
+    background: #d5eaf6;
+    color: #193345;
+  }
+  .connect-primary:disabled {
+    background: #34424a;
+    color: #c1cdd3;
+  }
+  .connect-footnote {
+    color: #bdcad1;
+  }
+  .edit-choices {
+    color: #a9d5ef;
+  }
+  .connect-row {
+    background: #202c34;
+    border-color: #34434b;
+  }
+  .connect-row-title strong {
+    color: #f4f7f9;
+  }
+  .connection-state,
+  .connect-row-main > p,
+  .connect-row-main > p.connect-muted {
+    color: #becbd2;
+  }
+  .connection-state.is-connected {
+    color: #a9d5ef;
+  }
+  .connect-action {
+    background: #d5eaf6;
+    color: #193345;
+  }
+  .connect-action:disabled {
+    background: #33434c;
+    color: #c5d0d5;
+  }
+  .connect-action.secondary {
+    background: #33434c;
+    color: #e5edf1;
+  }
+  .disconnect-confirm p,
+  .disconnect-confirm button {
+    color: #f2c4b9;
+  }
+}
+@media (max-width: 768px) {
+  .channel-choice .choice-upcoming {
+    position: static;
+    margin-top: -4px;
+    font-size: 10px;
+    padding: 3px 7px;
+  }
+}

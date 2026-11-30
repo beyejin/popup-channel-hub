@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import "./connections.css";
 import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
@@ -276,7 +277,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           </h1>
           <p>
             {currentStep === "choose"
-              ? "자주 쓰는 채널을 골라 주세요. 여러 개를 선택할 수 있어요."
+              ? "메시지를 모아 볼 채널을 선택해 주세요."
               : "각 채널을 하나씩 연결하면 대화를 한곳에서 확인할 수 있어요."}
           </p>
           <div className="connect-intro-note">
@@ -300,7 +301,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               <div className="connect-heading">
                 <div>
                   <h2>사용하는 채널</h2>
-                  <p>한 번에 여러 채널을 선택해 주세요.</p>
+                  <p>여러 개를 선택할 수 있어요.</p>
                 </div>
                 {connectedCount > 0 ? (
                   <button
@@ -329,13 +330,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       }}
                     >
                       <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                        {channel === "gmail"
-                          ? "M"
-                          : channel === "slack"
-                            ? "✳"
-                            : channel === "kakao"
-                              ? "K"
-                              : "◎"}
+                        <Image
+                          src={`/channel-icons/${channel}.jpg`}
+                          alt=""
+                          width={64}
+                          height={64}
+                        />
                       </span>
                       <span className="choice-text">
                         <strong>{CHANNEL_LABELS[channel]}</strong>
@@ -355,14 +355,16 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   );
                 })}
               </div>
-              <button
-                className="connect-primary"
-                disabled={selected.length === 0}
-                onClick={continueToConnections}
-              >
-                선택한 채널 계속하기{selected.length > 0 && ` · ${String(selected.length)}개`}
-              </button>
-              <p className="connect-footnote">선택한 것만으로 계정이 연결되지는 않아요.</p>
+              <div className="choose-footer">
+                <button
+                  className="connect-primary"
+                  disabled={selected.length === 0}
+                  onClick={continueToConnections}
+                >
+                  계속하기{selected.length > 0 && ` · ${String(selected.length)}개 선택`}
+                </button>
+                <p className="connect-footnote">선택 후 채널별로 연결할 수 있어요.</p>
+              </div>
             </>
           ) : (
             <>
@@ -389,13 +391,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   return (
                     <article className="connect-row" key={channel}>
                       <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                        {channel === "gmail"
-                          ? "M"
-                          : channel === "slack"
-                            ? "✳"
-                            : channel === "kakao"
-                              ? "K"
-                              : "◎"}
+                        <Image
+                          src={`/channel-icons/${channel}.jpg`}
+                          alt=""
+                          width={64}
+                          height={64}
+                        />
                       </span>
                       <div className="connect-row-main">
                         <div className="connect-row-title">
