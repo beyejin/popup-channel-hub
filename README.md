@@ -74,7 +74,9 @@ npm run dev
 - [x] Gmail 자동 크론 실행 확인(2026-11-30 10:20·10:25 KST): Supabase Cron 두 차례 연속 성공, API 200(`done: 1`, `failed: 0`), `last_synced_at` 갱신
 - [x] 새 Gmail 메일의 자동 DB 저장 확인(2026-11-30 10:25 KST): 본인 계정 테스트 메일 1건이 수동 동기화 없이 저장됨(298→299)
 - [x] Gmail 실제 답장 스레드 검증(2026-11-30): DB에서 보냄·받음 메시지가 함께 있는 스레드 34개, 메시지 3개 이상인 스레드 6개 확인
-- [ ] Slack 앱 실제 읽기 검증([#9](https://github.com/beyejin/popup-channel-hub/issues/9)). 2026-11-30 배포본 확인: 로그인 후 `GET /api/connections/slack`은 `connected: false`, 연결 시작은 Vercel에 `SLACK_CLIENT_ID`·`SLACK_CLIENT_SECRET`이 없어 실패한다. 앱 설정이 없을 때와 동의 취소 시 오류 JSON에 멈추던 문제는 `/connections`로 돌아가 실패·거부를 보여 주도록 고쳤다(TC-F18). 남은 일: 테스트 워크스페이스에 슬랙 앱을 만들고 `https://popup-channel-hub.vercel.app/api/connections/slack/callback`을 리디렉션 URL로 등록한 뒤 Vercel에 세 값(서명 비밀 포함)을 넣고 연결·읽기·해제, 권한 부족·빈 결과·네트워크 오류를 확인. 받은편지함의 불러오기 실패 문구는 토큰 취소·권한 부족을 구분하지 않고 다시 시도·재연결 안내가 없다
+- [x] Slack 앱 실제 읽기 검증([#9](https://github.com/beyejin/popup-channel-hub/issues/9), 2026-11-30 태웅): 테스트 워크스페이스에서 로컬 https로 동의 취소·연결·빈 결과·채널·스레드·DM 읽기·해제를 확인했다([기록](docs/연결-확인-기록.md#테스트-워크스페이스-slack-연결읽기해제-확인-2026-11-30)). 앱 설정이 없을 때와 동의 취소 시 연결 화면으로 돌아가게 고쳤다(TC-F18).
+  - [ ] 배포본 Slack 연결: Vercel에 `SLACK_CLIENT_ID`·`SLACK_CLIENT_SECRET`·`SLACK_SIGNING_SECRET`이 없어 시작이 실패한다(예진 설정 필요). 테스트용 Slack 앱에 배포 콜백 주소는 등록돼 있다
+  - [ ] 후속: 자기 DM 목록 미표시, 스레드 답글 구분 없음, 거부·실패 같은 문구, `teamName` 비어 있음, 불러오기 실패 시 원인 구분·재시도·재연결 안내 없음. 권한 부족·네트워크 오류는 실제 재현 안 함
 - [ ] 이전 기록에서 노출된 데스크톱 OAuth 클라이언트 비밀번호 상태 재확인 및 폐기·교체. [연결 확인 기록](docs/연결-확인-기록.md)에는 노출된 새 비밀번호가 사용 설정 상태라고 적혀 있어 현재 콘솔 확인이 필요함
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
 - [x] MVP 구조와 담당 범위 정리: [ARCHITECTURE](ARCHITECTURE.md)에 MVP 폴더별 담당 표, 공통 메시지 형식은 `lib/messages`로 확정. 빈 `lib/summaries`·`lib/preferences` 삭제, 온보딩은 MVP 제외
