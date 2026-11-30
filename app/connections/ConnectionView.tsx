@@ -248,10 +248,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   return (
     <main className="connect-page">
       <header className="connect-top">
-        <Link className="connect-brand" href={destination}>
-          <span>모</span>
-          <strong>모아</strong>
-          <small>팝업 채널 허브</small>
+        <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
+          ‹
         </Link>
         <Link className="connect-skip" href={destination}>
           {preview ? "미리보기로" : "나중에 하기"}
@@ -259,51 +257,17 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
       </header>
       <div className="connect-layout">
         <section className="connect-intro">
-          <span className="connect-eyebrow">내 대화 모으기</span>
-          <h1>
-            {currentStep === "choose" ? (
-              <>
-                어떤 채널을
-                <br />
-                사용하고 계세요?
-              </>
-            ) : (
-              <>
-                선택한 채널을
-                <br />
-                연결해 주세요.
-              </>
-            )}
-          </h1>
-          <p>
-            {currentStep === "choose"
-              ? "메시지를 모아 볼 채널을 선택해 주세요."
-              : "각 채널을 하나씩 연결하면 대화를 한곳에서 확인할 수 있어요."}
-          </p>
-          <div className="connect-intro-note">
-            <span>✳</span>
-            <p>
-              채널은 언제든 다시 선택하고
-              <br />
-              연결할 수 있어요.
-            </p>
-          </div>
+          <h1>{currentStep === "choose" ? "채널 선택" : "채널 연결"}</h1>
         </section>
         <section
           className="connect-content"
           aria-label={currentStep === "choose" ? "사용 중인 채널 선택" : "선택한 채널 연결"}
         >
-          {preview && (
-            <p className="connect-preview">화면 미리보기 · 실제 계정은 연결되지 않습니다.</p>
-          )}
+          {preview && <p className="connect-preview">미리보기 · 실제 연결 불가</p>}
           {currentStep === "choose" ? (
             <>
-              <div className="connect-heading">
-                <div>
-                  <h2>사용하는 채널</h2>
-                  <p>여러 개를 선택할 수 있어요.</p>
-                </div>
-                {connectedCount > 0 ? (
+              {connectedCount > 0 && (
+                <div className="connect-heading">
                   <button
                     className="edit-choices"
                     onClick={() => {
@@ -312,12 +276,10 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   >
                     연결 관리
                   </button>
-                ) : (
-                  <span>{selected.length}개 선택</span>
-                )}
-              </div>
+                </div>
+              )}
               <div className="channel-choices">
-                {CHANNELS.map(({ channel, scope, blockedReason }) => {
+                {CHANNELS.map(({ channel, blockedReason }) => {
                   const checked = selected.includes(channel);
                   return (
                     <button
@@ -339,18 +301,13 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       </span>
                       <span className="choice-text">
                         <strong>{CHANNEL_LABELS[channel]}</strong>
-                        <small>
-                          {channel === "gmail"
-                            ? "이메일"
-                            : channel === "slack"
-                              ? "업무 대화"
-                              : scope}
-                        </small>
                       </span>
                       {blockedReason && <span className="choice-upcoming">준비 중</span>}
-                      <span className="choice-check" aria-hidden="true">
-                        {checked ? "✓" : ""}
-                      </span>
+                      {checked && (
+                        <span className="choice-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -363,16 +320,11 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 >
                   계속하기{selected.length > 0 && ` · ${String(selected.length)}개 선택`}
                 </button>
-                <p className="connect-footnote">선택 후 채널별로 연결할 수 있어요.</p>
               </div>
             </>
           ) : (
             <>
               <div className="connect-heading">
-                <div>
-                  <h2>채널 연결</h2>
-                  <p>연결할 계정을 각각 확인해 주세요.</p>
-                </div>
                 <button
                   className="edit-choices"
                   onClick={() => {

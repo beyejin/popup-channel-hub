@@ -195,11 +195,7 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
     <main className="hub-shell">
       <aside className="hub-nav" aria-label="주 메뉴">
         <div className="hub-brand">
-          <span className="hub-mark">모</span>
-          <span>
-            <strong>모아</strong>
-            <small>팝업 채널 허브</small>
-          </span>
+          <strong>팝업 채널 허브</strong>
         </div>
         <div className="nav-section">
           <span className="nav-label">내 공간</span>

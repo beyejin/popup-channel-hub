@@ -33,9 +33,7 @@ export default function LoginPage() {
     <main className="login-page">
       <header className="login-top">
         <div className="login-brand">
-          <span>모</span>
-          <strong>모아</strong>
-          <small>팝업 채널 허브</small>
+          <strong>팝업 채널 허브</strong>
         </div>
         <Link href="/preview">
           미리 둘러보기 <span aria-hidden="true">↗</span>
