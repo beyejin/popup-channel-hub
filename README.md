@@ -79,11 +79,11 @@ npm run dev
 - [x] 기존 데모의 화면 컴포넌트와 공유 타입을 책임별로 분리 (기존 타입 경로 유지)
 - [x] MVP 구조와 담당 범위 정리: [ARCHITECTURE](ARCHITECTURE.md)에 MVP 폴더별 담당 표, 공통 메시지 형식은 `lib/messages`로 확정. 빈 `lib/summaries`·`lib/preferences` 삭제, 온보딩은 MVP 제외
 - [x] 공통 메시지 형식 보강: `mergeImport`(다시 가져와도 신원·대화방 하나), `connectionId`, 슬랙 DM 대화방 구성원, 숨은 참조, 첨부 이름, 원문 링크 (TC-S34~S36). 예진 확인 필요
-- [ ] 기존 답변 상태 로직·API 응답·받은편지함 필터와 관련 테스트 제거 (다른 담당 기능 폴더 정리 필요)
+- [x] 문의 답변 상태 기능 제거: `lib/inquiries`, `/api/contacts`, `/inbox`와 관련 테스트 정리
 - [ ] 슬랙·Gmail 연결 구현 시 `mergeImport`와 DM `memberIdentityIds` 채우기, 받는 사람 없는 메시지의 `direction` 확인
 - [x] Claude·Codex·Gemini 공통 규칙과 타입 검사·빌드 CI 연결
 - [ ] 팀 협업 컨벤션 결정 (초안: [CONVENTIONS](docs/CONVENTIONS.md), 팀 검토 전)
-- [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면과 기존 답변 상태 기능 정리, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
+- [x] 1차 MVP 담당 분담: 예진(로그인·DB, Gmail, API·저장소), 태웅(슬랙, 화면, 카톡·인스타 조사) ([브리프](docs/BRIEFS.md))
 - [ ] 1차 MVP 구현과 기능별 검증
   - [x] 메시지·상대별 대화·검색의 순수 로직 (`lib/messages`, `lib/conversations`, `lib/search`). 가짜 데이터로 TC-S02(로직), S04~S09, S12, S13(이동 위치), S21, S22, F01, F02를 Vitest로 확인. 새 공통 메시지 형식은 `lib/messages/index.ts`에 있으며 팀 검토 전
   - [x] Google 로그인(Better Auth 1.7, ADR 0011): Supabase 서울 프로젝트에 로그인 표 생성([0001_auth.sql](lib/db/migrations/0001_auth.sql)), `/login` 버튼 연결, 로컬에서 학교 계정 로그인과 세션 저장 확인. 같은 Google 프로젝트에서 전에 허용한 `gmail.readonly`가 로그인 토큰에 섞여 와서 로그인 토큰은 저장하지 않음. DB 연결은 Supabase CA 인증서(`lib/db/supabase-ca.ts`, 2031-04 만료)로 검증

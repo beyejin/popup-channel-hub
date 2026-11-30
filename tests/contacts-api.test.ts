@@ -8,7 +8,6 @@ vi.mock("@/lib/db/read-messages", () => ({ readMessageStore: dependencies.read }
 vi.mock("@/lib/db/contacts", () => ({ readContacts: dependencies.contacts }));
 
 vi.mock("@/lib/conversations", () => import("../lib/conversations"));
-vi.mock("@/lib/inquiries", () => import("../lib/inquiries"));
 
 import { GET } from "../app/api/contacts/route";
 
@@ -50,13 +49,15 @@ it("TC-S04 상대 목록을 마지막 메시지 시각 내림차순으로 제공
   ]);
   const response = await GET(new Request("http://localhost/api/contacts?limit=1"));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({
-    items: [{ id: "contact-b", replyStatus: "awaitingReply" }],
+  const body: unknown = await response.json();
+  expect(body).toMatchObject({
+    items: [{ id: "contact-b" }],
     limit: 1,
     offset: 0,
     hasMore: true,
     coverage: ["gmail"],
   });
+  expect(body).not.toHaveProperty("items.0.replyStatus");
   expect(dependencies.read).toHaveBeenCalledWith("user-a", expect.anything());
   expect(dependencies.contacts).toHaveBeenCalledWith("user-a");
 });

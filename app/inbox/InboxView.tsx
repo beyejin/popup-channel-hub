@@ -16,7 +16,6 @@ import {
   splitContact,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
-import { REPLY_STATUS_LABELS, replyStatuses } from "@/lib/inquiries";
 import { mergeImport, type SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
@@ -52,8 +51,6 @@ function MessageBody({ bodyText, subject }: { bodyText?: string; subject?: strin
 }
 
 const ALL_CHANNELS = "all";
-const ALL_STATUSES = "all";
-const AWAITING_ONLY = "awaitingReply";
 const DISPLAY_CHANNELS: SourceChannel[] = ["gmail", "slack", "kakao", "instagram"];
 const UPCOMING_CHANNELS: SourceChannel[] = ["kakao", "instagram"];
 
@@ -81,16 +78,12 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
   const [query, setQuery] = useState("");
   const [highlightId, setHighlightId] = useState<string>();
   const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
-  const [statusFilter, setStatusFilter] = useState<string>(ALL_STATUSES);
-  const statuses = replyStatuses(store, contacts);
   // 반응형 약속: 768px 이하에서는 목록과 대화를 한 화면씩 보여 준다. 더 넓으면 나란히 둔다.
   const [isListShown, setIsListShown] = useState(true);
-  const visibleItems = items
-    .filter(
-      (item) =>
-        channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
-    )
-    .filter((item) => statusFilter === ALL_STATUSES || statuses.get(item.id) === AWAITING_ONLY);
+  const visibleItems = items.filter(
+    (item) =>
+      channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
+  );
 
   const upcomingChannel = UPCOMING_CHANNELS.find(
     (channel) => channel === channelFilter && !storeChannels.includes(channel),
@@ -133,9 +126,7 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
     setQuery("");
     setIsListShown(true);
     const matches = items.filter(
-      (item) =>
-        (channel === ALL_CHANNELS || item.channels.includes(channel as SourceChannel)) &&
-        (statusFilter === ALL_STATUSES || statuses.get(item.id) === AWAITING_ONLY),
+      (item) => channel === ALL_CHANNELS || item.channels.includes(channel as SourceChannel),
     );
     const next =
       matches.find((item) => item.kind === selected?.kind && item.id === selected.id) ??
@@ -200,29 +191,15 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
         <div className="nav-section">
           <span className="nav-label">내 공간</span>
           <button
-            className={`nav-item ${statusFilter === ALL_STATUSES ? "selected" : ""}`}
+            className={`nav-item ${channelFilter === ALL_CHANNELS ? "selected" : ""}`}
             onClick={() => {
               setChannelFilter(ALL_CHANNELS);
-              setStatusFilter(ALL_STATUSES);
               setQuery("");
               setIsListShown(true);
             }}
           >
             <span className="nav-icon">▤</span> 모든 대화{" "}
             <span className="nav-count">{items.length}</span>
-          </button>
-          <button
-            className={`nav-item ${statusFilter === AWAITING_ONLY ? "selected" : ""}`}
-            onClick={() => {
-              setStatusFilter(AWAITING_ONLY);
-              setQuery("");
-              setIsListShown(true);
-            }}
-          >
-            <span className="nav-icon">◷</span> 답변 대기{" "}
-            <span className="nav-count">
-              {items.filter((item) => statuses.get(item.id) === AWAITING_ONLY).length}
-            </span>
           </button>
         </div>
         <div className="nav-section">
@@ -318,24 +295,6 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           ))}
         </div>
         <div className="mobile-sample-note">샘플 데이터 포함</div>
-        <div className="list-filters" hidden={parsed.ok}>
-          <button
-            className={statusFilter === ALL_STATUSES ? "active" : ""}
-            onClick={() => {
-              setStatusFilter(ALL_STATUSES);
-            }}
-          >
-            전체
-          </button>
-          <button
-            className={statusFilter === AWAITING_ONLY ? "active" : ""}
-            onClick={() => {
-              setStatusFilter(AWAITING_ONLY);
-            }}
-          >
-            답변 대기
-          </button>
-        </div>
         <div className="list-meta">
           <span>
             {parsed.ok
@@ -404,11 +363,6 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
                       {item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
                       {item.kind === "room" ? " 대화방" : ""}
                     </span>
-                    {statuses.get(item.id) && statuses.get(item.id) !== "replied" && (
-                      <span className="status-pill">
-                        {REPLY_STATUS_LABELS[statuses.get(item.id) ?? "replied"]}
-                      </span>
-                    )}
                   </span>
                 </span>
               </button>

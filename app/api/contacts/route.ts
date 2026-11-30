@@ -3,7 +3,6 @@ import { pool } from "@/lib/db";
 import { readMessageStore } from "@/lib/db/read-messages";
 import { readContacts } from "@/lib/db/contacts";
 import { listConversations } from "@/lib/conversations";
-import { replyStatuses } from "@/lib/inquiries";
 
 export async function GET(request: Request): Promise<Response> {
   const response = (data: unknown, status = 200) =>
@@ -38,11 +37,7 @@ export async function GET(request: Request): Promise<Response> {
       conversations: saved.conversations.filter((item) => item.channel === "gmail"),
       messages: saved.messages.filter((item) => item.channel === "gmail"),
     };
-    const statuses = replyStatuses(store, contacts);
-    const items = listConversations(store, contacts).map((item) => ({
-      ...item,
-      replyStatus: statuses.get(item.id) ?? null,
-    }));
+    const items = listConversations(store, contacts);
     return response({
       items: items.slice(offset, offset + limit),
       limit,

@@ -215,24 +215,6 @@
   color: #a0a9aa;
   font-family: inherit;
 }
-.list-filters {
-  display: flex;
-  gap: 6px;
-  margin: 20px 20px 0;
-}
-.list-filters button {
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  padding: 8px 12px;
-  color: #7a898e;
-  font-size: 13px;
-}
-.list-filters button.active {
-  background: #e6efec;
-  color: #416d64;
-  font-weight: 700;
-}
 .list-meta {
   display: flex;
   justify-content: space-between;
@@ -321,13 +303,6 @@
   margin-top: 9px;
   color: #9aa5a8;
   font-size: 11px;
-}
-.status-pill {
-  background: #f8edda;
-  color: #9a6a27;
-  border-radius: 5px;
-  padding: 3px 5px;
-  white-space: nowrap;
 }
 .result-row {
   width: 100%;
@@ -601,9 +576,6 @@
     color: #74837c;
     font-size: 11px;
     margin: 13px 22px 0;
-  }
-  .list-filters {
-    margin-top: 10px;
   }
 }
 

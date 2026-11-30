@@ -2,10 +2,10 @@
 
 1차 MVP 기준 담당 브리프입니다. 각자 자기 브리프를 Claude Code 세션 첫 메시지로 붙여 넣습니다. 담당은 2026-11-30에 정했습니다. 기존 데모 기준 브리프(2026-11-28)는 Git 기록에 남아 있습니다.
 
-| 담당 (GitHub)      | 맡는 일                                                                          |
-| ------------------ | -------------------------------------------------------------------------------- |
-| 예진 (`han-yejin`) | A. 로그인과 DB 기반 · B. Gmail 연결 · D. API와 저장소                            |
-| 태웅 (`W0ongDang`) | C. 슬랙 연결 · E. 화면 마무리 · 기존 답변 상태 기능 정리 · 카톡·인스타 연결 조사 |
+| 담당 (GitHub)      | 맡는 일                                               |
+| ------------------ | ----------------------------------------------------- |
+| 예진 (`han-yejin`) | A. 로그인과 DB 기반 · B. Gmail 연결 · D. API와 저장소 |
+| 태웅 (`W0ongDang`) | C. 슬랙 연결 · E. 화면 마무리 · 카톡·인스타 연결 조사 |
 
 ## 순서와 의존 관계
 
@@ -49,7 +49,7 @@ D. API와 저장소 (TSD 6장)
 완료 기준: TC-S01, S02, S18, S19, S23, F03, F04, F05를 확인합니다. Gmail 호출은 테스트에서 가짜 응답을 씁니다. npm run typecheck와 npm run build가 통과합니다.
 ```
 
-## 태웅: C. 슬랙 연결 · E. 화면 마무리 · 기존 답변 상태 기능 정리 · 카톡·인스타 연결 조사
+## 태웅: C. 슬랙 연결 · E. 화면 마무리 · 카톡·인스타 연결 조사
 
 ```text
 popup-channel-hub 저장소에서 슬랙 연결, 화면 마무리, 카톡·인스타 연결 조사를 맡았습니다. AGENTS.md, docs/prd.md, docs/TSD.md, docs/TEST_CASE.md를 먼저 읽어 주세요. UI는 @astryxdesign/core 컴포넌트로 만듭니다.
@@ -70,14 +70,10 @@ E. 화면 마무리
    - Message에 링크·첨부 필드가 필요하면 공통 형식 변경이므로 멈추고 예진에게 확인합니다.
    - 답장 입력창("Message ... on Slack")은 1차에서 답장을 빼므로 넣지 않습니다.
 
-기존 답변 상태 기능 정리 (이슈 #1)
-- 2026-11-30 결정으로 문의별 답변 상태와 후속 작업은 제품 범위에서 제외합니다.
-- 기존 `lib/inquiries` 로직과 `/inbox` 상태 표시·필터, 관련 API 응답 및 테스트는 별도 코드 정리 대상으로 남아 있습니다.
-
 카톡·인스타 연결 조사 (ADR 0006, TSD 4-3)
 - 카카오톡과 인스타그램 DM을 가져올 수 있는 공식 방법, 필요한 승인, 제약을 조사해 ADR에 proposed로 정리합니다. 코드는 쓰지 않습니다.
 
-범위: lib/connections/slack/, app/api/connections/slack/, lib/inquiries/, lib/quotes/, app/inbox/, app/connections/, docs/adr/0005·0006. Message 형식(lib/messages/index.ts)을 바꿔야 하면 멈추고 예진에게 확인합니다.
+범위: lib/connections/slack/, app/api/connections/slack/, lib/quotes/, app/inbox/, app/connections/, docs/adr/0005·0006. Message 형식(lib/messages/index.ts)을 바꿔야 하면 멈추고 예진에게 확인합니다.
 
 완료 기준: TC-S03, S09, S31, F09, S28을 확인합니다. 날짜 구분선·시각 묶기는 가짜 데이터로 브라우저에서 확인합니다. 슬랙 호출은 테스트에서 가짜 응답을 씁니다. npm run typecheck와 npm run build가 통과합니다.
 ```
