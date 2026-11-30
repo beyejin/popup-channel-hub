@@ -244,7 +244,7 @@
 - [ ] **범위:** `lib/quotes` 표시용 본문 분리와 받은편지함 대화 화면.
 - [ ] **근거:** [PRD 상대별 대화](prd.md#6-3-상대별-대화)
 - [ ] **준비:** 합성 Outlook 답장에는 밑줄 구분선과 빈 줄, 영문 `From:/Sent:/To:/Cc:/Subject:` 또는 한국어 머리글을 넣는다. 합성 네이버 답장에는 `-----Original Message-----`와 한·영 머리글을 넣고 CRLF 줄바꿈, 날짜 구분 콜론 바로 뒤에 값이 붙는 사례도 확인한다.
-- [ ] **회귀 사례:** 본문 중간의 `>`·`From:` 한 줄, 본문 없는 인용, Gmail 답장 머리줄과 끝의 `>` 인용, Gmail 전달 구분선. Outlook·네이버 전달 메일에는 제목 접두어와 함께 이전 답장 이력인 `On … wrote:` 또는 `>` 인용을 넣는다. 네이버 답장의 이전 메일에 Gmail 전달 구분선이 들어간 사례도 준비한다.
+- [ ] **회귀 사례:** 본문 중간의 `>`·`From:` 한 줄, 본문 없는 인용, Gmail 답장 머리줄과 끝의 `>` 인용, Gmail 전달 구분선. Outlook·네이버 전달 메일에는 제목 접두어와 함께 이전 답장 이력인 `On … wrote:` 또는 `>` 인용을 넣는다. 네이버 답장의 이전 메일에 Gmail 전달 구분선이 들어간 사례도 준비한다. Outlook 머리 블록에 `Importance:` 줄이 이어지는 사례, 필드 순서가 다른 한국어 CRLF 머리 블록, 구분선과 콜론 앞에 공백이 있는 네이버 머리 블록, `Fw:`·`[FWD]`·앞 공백이 있는 전달 제목, `RE: FW:` 답장, `wrote:`만 다음 줄로 넘어간 Gmail 머리줄도 준비한다.
 - [ ] **기대 결과:** 답장의 새 본문은 펼쳐지고 이전 메일은 구분선부터 접힌다. 답장 안의 Gmail 전달 이력은 바깥 인용과 함께 접힌다. `FW:`·`Fwd:`·`전달:` 또는 대괄호형 전달 제목과 Gmail의 바깥쪽 전달 구분선은 이전 답장 이력까지 펼친다. 단독 머리줄, 본문 중간의 `>`·`From:` 줄과 인용만 있는 메일은 전체가 보인다. 저장된 원문은 유지된다.
 - [ ] **검증 자료:** 공개 사례의 머리글 구조를 참고해 입력을 합성했다. 직접 송수신은 미검증이다. [Microsoft Outlook 도움말](https://support.microsoft.com/en-us/outlook/create-reply-to-or-forward-email-messages-in-outlook-on-the-web) · [Outlook 머리글 공개 사례](https://learn.microsoft.com/en-us/answers/questions/4731546/new-outlook-from-sent-to-subject-header-in-replies) · [네이버 머리글 공개 사례](https://github.com/commerce-api-naver/commerce-api/discussions/2216)
 

@@ -182,4 +182,92 @@ describe("TC-S28 답장 메일의 인용문 접기", () => {
 
     expect(splitQuotedText(text)).toEqual({ body: text });
   });
+
+  // TC-S28 Outlook·네이버 전달 경계 대조. 형식만 참고하고 모든 값은 합성했다.
+  it("Outlook 영어 머리 블록에 Importance 줄이 이어져도 구분선부터 접는다", () => {
+    const quoted = [
+      "________________________________",
+      "From: Test Sender",
+      "Sent: Monday, November 30, 2026 9:00 AM",
+      "To: Test Receiver",
+      "Subject: 전시 일정",
+      "Importance: High",
+      "",
+      "설치는 오후에 시작합니다.",
+    ].join("\n");
+
+    expect(splitQuotedText(`확인했습니다.\n\n${quoted}`, { subject: "RE: 전시 일정" })).toEqual({
+      body: "확인했습니다.",
+      quoted,
+    });
+  });
+
+  it("Outlook 한국어 머리 블록이 CRLF이고 필드 순서가 달라도 구분선부터 접는다", () => {
+    const quoted = [
+      "________________________________",
+      "보낸 사람: 테스트 발신자",
+      "받는 사람: 테스트 수신자",
+      "참조: 테스트 참조인",
+      "보낸 날짜: 2026년 11월 30일 월요일 오전 9:00",
+      "제목: 전시 일정",
+      "",
+      "설치는 오후에 시작합니다.",
+    ].join("\r\n");
+
+    expect(splitQuotedText(`확인했습니다.\r\n\r\n${quoted}`)).toEqual({
+      body: "확인했습니다.",
+      quoted,
+    });
+  });
+
+  it("네이버 머리 블록의 구분선 공백과 콜론 앞 공백, 날짜 앞 NBSP도 접는다", () => {
+    const quoted = [
+      "------- Original Message -------",
+      "보낸사람 : 테스트 발신자",
+      "받는사람 : 테스트 수신자",
+      "날짜:\u00a02026.11.30 오전 9:00:00 (GMT+09:00)",
+      "제목 : 전시 일정",
+      "",
+      "설치는 오후에 시작합니다.",
+    ].join("\n");
+
+    expect(splitQuotedText(`확인했습니다.\n\n${quoted}`, { subject: "RE: 전시 일정" })).toEqual({
+      body: "확인했습니다.",
+      quoted,
+    });
+  });
+
+  it("네이버 전달 메일은 제목이 Fw:·전달:이어도 머리 블록 전체를 펼친다", () => {
+    const text = `참고 부탁드립니다.\n\n${naverQuote}`;
+
+    for (const subject of [
+      "Fw: 전시 일정",
+      "전달: 전시 일정",
+      "[FWD] 전시 일정",
+      " FW: 전시 일정",
+    ]) {
+      expect(splitQuotedText(text, { subject })).toEqual({ body: text });
+    }
+  });
+
+  it("Outlook 전달 메일에 답장하면(RE: FW:) 새 본문만 펼치고 전달 머리글부터 접는다", () => {
+    const body = "확인했습니다.";
+
+    expect(splitQuotedText(`${body}\n\n${outlookQuote}`, { subject: "RE: FW: 전시 일정" })).toEqual(
+      {
+        body,
+        quoted: outlookQuote,
+      },
+    );
+  });
+
+  it("줄바꿈으로 wrote:만 다음 줄에 남은 Gmail 머리줄도 On 줄부터 접는다", () => {
+    const quoted =
+      "On Mon, Nov 30, 2026 at 9:00 AM Test Sender <sender@example.com>\nwrote:\n> 오전은 어렵습니다.";
+
+    expect(splitQuotedText(`확인했습니다.\n\n${quoted}`)).toEqual({
+      body: "확인했습니다.",
+      quoted,
+    });
+  });
 });
