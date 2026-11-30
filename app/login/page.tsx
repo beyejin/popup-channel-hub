@@ -2,15 +2,23 @@
 
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
+import type { SourceChannel } from "@/lib/messages";
+import { ChannelLogo } from "../inbox/ChannelLogo";
 import "./login.css";
 
-const examples = [
+const examples: {
+  channel: string;
+  name: string;
+  text: string;
+  time: string;
+  style: SourceChannel;
+}[] = [
   {
     channel: "Gmail",
     name: "가나 스튜디오",
     text: "가벽 견적서 전달드립니다.",
     time: "오전 10:30",
-    style: "mail",
+    style: "gmail",
   },
   {
     channel: "슬랙",
@@ -72,9 +80,7 @@ export default function LoginPage() {
               <article className="visual-card" key={item.channel}>
                 <span className="visual-avatar" aria-hidden="true">
                   {item.name.slice(0, 1)}
-                  <i className={`visual-badge ${item.style}`}>
-                    {item.channel === "Gmail" ? "M" : item.channel === "슬랙" ? "✳" : "K"}
-                  </i>
+                  <ChannelLogo channel={item.style} size={18} className="visual-badge" />
                 </span>
                 <div className="visual-bubble">
                   <strong>{item.name}</strong>

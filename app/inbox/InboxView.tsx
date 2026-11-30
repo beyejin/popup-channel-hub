@@ -21,12 +21,15 @@ import {
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
 import { mergeImport, type MessageStore, type SourceChannel } from "@/lib/messages";
-import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
-import { findLinks } from "./links";
-import { splitPreview, tidyEmailText, tidyPreview } from "./text";
+import { Avatar } from "./Avatar";
+import { ChannelLogo } from "./ChannelLogo";
+import { MailThread } from "./MailThread";
+import { MessageBody } from "./MessageBody";
+import { groupMailThreads } from "./mail-thread";
+import { tidyPreview } from "./text";
 import {
   fullTimeLabel,
   groupChatTimeline,
@@ -47,68 +50,8 @@ function useNow(): number | null {
   );
 }
 
-// 링크 칩은 누를 때만 새 탭에서 연다. 미리 접속하지 않고, 상대 서버에 우리 화면 주소를 넘기지 않는다.
-function LinkChips({ text }: { text: string }) {
-  const links = findLinks(text);
-  if (links.length === 0) return null;
-  return (
-    <div className="link-chips" aria-label="본문 링크">
-      {links.map((link) => (
-        <a
-          key={link.href}
-          href={link.href}
-          title={link.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          referrerPolicy="no-referrer"
-        >
-          <strong>{link.host}</strong>
-          {link.path && <span>{link.path}</span>}
-        </a>
-      ))}
-    </div>
-  );
-}
-
-function MessageBody({
-  bodyText,
-  subject,
-  showLinks,
-}: {
-  bodyText?: string;
-  subject?: string;
-  showLinks: boolean;
-}) {
-  if (bodyText === undefined) return <p>(본문 없음)</p>;
-  const { body, quoted } = splitQuotedText(bodyText, { subject });
-  // 메일은 구분선과 긴 주소를 정리하고, 긴 본문은 앞부분만 먼저 보여 준다.
-  const { head, rest } = showLinks ? splitPreview(tidyEmailText(body)) : { head: body };
-  return (
-    <>
-      <p className="message-text">{head}</p>
-      {rest !== undefined && (
-        <details className="quoted">
-          <summary>이어서 보기</summary>
-          <p className="message-text">{rest}</p>
-        </details>
-      )}
-      {showLinks && <LinkChips text={body} />}
-      {quoted !== undefined && (
-        <details className="quoted">
-          <summary>이전 메일 보기</summary>
-          <p className="message-text">{quoted}</p>
-        </details>
-      )}
-    </>
-  );
-}
-
 function withoutBulk(store: MessageStore): MessageStore {
   return { ...store, messages: store.messages.filter((message) => message.isBulk !== true) };
-}
-
-function channelGlyph(channel: SourceChannel): string {
-  return channel === "gmail" ? "M" : channel === "slack" ? "✳" : channel === "kakao" ? "K" : "◎";
 }
 
 const ALL_CHANNELS = "all";
@@ -231,6 +174,24 @@ export function InboxView({
       : selected
         ? roomMessages(store, selected.id)
         : [];
+  const identityById = new Map(store.identities.map((identity) => [identity.id, identity]));
+  const messageById = new Map(store.messages.map((message) => [message.id, message]));
+  const avatarOfMessage = (chat: ChatMessageData) => {
+    const senderId = messageById.get(chat.id)?.participants.find((p) => p.role === "sender");
+    return senderId && identityById.get(senderId.identityId)?.avatarUrl;
+  };
+  const avatarOfItem = (item: { kind: string; id: string }) =>
+    item.kind === "contact"
+      ? contacts
+          .find((contact) => contact.id === item.id)
+          ?.identityIds.map((identityId) => identityById.get(identityId)?.avatarUrl)
+          .find((url) => url !== undefined)
+      : undefined;
+  // Gmail 메일은 스레드 카드로 묶고, 슬랙 등은 말풍선으로 보여 준다.
+  const timelineSource = groupMailThreads(
+    messages,
+    (message) => messageById.get(message.id)?.conversationId,
+  );
   // 채팅은 아래가 최신이다. 대화를 열면 맨 아래로 가고, 검색 결과로 열 때는 그 메시지로 간다.
   useEffect(() => {
     const scroller = scrollRef.current;
@@ -441,7 +402,22 @@ export function InboxView({
             selectChannel(ALL_CHANNELS);
           }}
         >
-          <span className="all-channel">▤</span>
+          <span className="all-channel">
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
+              <path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9" />
+            </svg>
+          </span>
         </button>
         {DISPLAY_CHANNELS.map((channel) => {
           const upcoming = UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel);
@@ -455,15 +431,11 @@ export function InboxView({
                 selectChannel(channel);
               }}
             >
-              <span className={`channel-icon ${channel} ${upcoming ? "upcoming" : ""}`}>
-                {channel === "gmail"
-                  ? "M"
-                  : channel === "slack"
-                    ? "✳"
-                    : channel === "kakao"
-                      ? "K"
-                      : "◎"}
-              </span>
+              <ChannelLogo
+                channel={channel}
+                size={40}
+                className={`rail-logo ${upcoming ? "upcoming" : ""}`}
+              />
             </button>
           );
         })}
@@ -620,18 +592,18 @@ export function InboxView({
             )
           ) : upcomingChannel ? (
             <div className="channel-placeholder" role="status">
-              <span className={`channel-placeholder-icon ${upcomingChannel}`} aria-hidden="true">
-                {upcomingChannel === "kakao" ? "K" : "◎"}
-              </span>
+              <ChannelLogo
+                channel={upcomingChannel}
+                size={46}
+                className="channel-placeholder-icon"
+              />
               <strong>{CHANNEL_LABELS[upcomingChannel]} 연결 준비 중</strong>
               <p>연결 기능을 준비하고 있어요. 준비가 끝나면 이곳에서 대화를 볼 수 있어요.</p>
               <Link href={preview ? "/preview/channels" : "/connections"}>채널 연결 관리</Link>
             </div>
           ) : slackNotConnected ? (
             <div className="channel-placeholder" role="status">
-              <span className="channel-placeholder-icon slack" aria-hidden="true">
-                ✳
-              </span>
+              <ChannelLogo channel="slack" size={46} className="channel-placeholder-icon" />
               <strong>Slack 연결이 필요해요</strong>
               <p>Slack을 연결하면 최근 60일 대화를 이곳에서 확인할 수 있어요.</p>
               <Link href="/connections">Slack 연결 관리</Link>
@@ -646,16 +618,13 @@ export function InboxView({
                 }}
               >
                 <span className="avatar-wrap">
-                  <span className={`person-avatar avatar-${String(index % 4)}`}>
-                    {item.title.replace(/^#/, "").slice(0, 1)}
-                  </span>
+                  <Avatar
+                    className={`person-avatar avatar-${String(index % 4)}`}
+                    name={item.title}
+                    url={avatarOfItem(item)}
+                  />
                   {item.channels.at(0) && (
-                    <span
-                      className={`avatar-badge ${item.channels[0]}`}
-                      title={item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
-                    >
-                      {channelGlyph(item.channels[0])}
-                    </span>
+                    <ChannelLogo channel={item.channels[0]} size={22} className="avatar-badge" />
                   )}
                 </span>
                 <span className="row-content">
@@ -678,9 +647,7 @@ export function InboxView({
           aria-label={`${CHANNEL_LABELS[upcomingChannel]} 안내`}
         >
           <div className="channel-placeholder channel-placeholder-large">
-            <span className={`channel-placeholder-icon ${upcomingChannel}`} aria-hidden="true">
-              {upcomingChannel === "kakao" ? "K" : "◎"}
-            </span>
+            <ChannelLogo channel={upcomingChannel} size={46} className="channel-placeholder-icon" />
             <strong>{CHANNEL_LABELS[upcomingChannel]} 대화를 한곳에서</strong>
             <p>연결 기능을 준비하고 있어요.</p>
           </div>
@@ -701,9 +668,11 @@ export function InboxView({
               ‹
             </button>
             <div className="conversation-card">
-              <span className="person-avatar header-avatar">
-                {current?.title.replace(/^#/, "").slice(0, 1) ?? "·"}
-              </span>
+              <Avatar
+                className="person-avatar header-avatar"
+                name={current?.title ?? "·"}
+                url={current && avatarOfItem(current)}
+              />
               <div className="conversation-title">
                 <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
                 <p>
@@ -768,11 +737,19 @@ export function InboxView({
               </div>
             ) : (
               <div className="timeline">
-                {toChatOrder(groupChatTimeline(messages, now)).map((message) =>
+                {toChatOrder(groupChatTimeline(timelineSource, now)).map((message) =>
                   message.type === "day" ? (
                     <div className="date-divider" key={message.key}>
                       <span>{message.label}</span>
                     </div>
+                  ) : "thread" in message ? (
+                    <MailThread
+                      key={message.id}
+                      subject={message.thread.subject}
+                      mails={message.thread.mails}
+                      highlightId={highlightId}
+                      avatarOf={avatarOfMessage}
+                    />
                   ) : (
                     <article
                       className={`timeline-message ${message.isMine ? "mine" : ""} ${message.showName ? "group-start" : ""} ${message.isThreadReply ? "thread-reply" : ""} ${message.id === highlightId ? "highlighted" : ""}`}
@@ -780,15 +757,17 @@ export function InboxView({
                       id={`message-${message.id}`}
                     >
                       {!message.isMine && (
-                        <span
+                        <Avatar
                           className={`msg-avatar ${message.showTime ? "" : "ghost"}`}
-                          aria-hidden="true"
+                          name={message.senderLabel}
+                          url={avatarOfMessage(message)}
                         >
-                          {message.senderLabel.slice(0, 1)}
-                          <i className={`avatar-badge ${message.channel}`}>
-                            {channelGlyph(message.channel)}
-                          </i>
-                        </span>
+                          <ChannelLogo
+                            channel={message.channel}
+                            size={16}
+                            className="avatar-badge"
+                          />
+                        </Avatar>
                       )}
                       <div className="msg-col">
                         <div className="message-card">

@@ -174,25 +174,9 @@
   bottom: -3px;
   width: 18px;
   height: 18px;
-  display: grid;
-  place-items: center;
   border: 2px solid #fff;
   border-radius: 50%;
-  font-size: 9px;
-  font-style: normal;
-  font-weight: 700;
-}
-.visual-badge.mail {
-  background: #fbe9e7;
-  color: #b3433b;
-}
-.visual-badge.slack {
-  background: #ece7f4;
-  color: #5b4a7d;
-}
-.visual-badge.kakao {
-  background: #fbe9a8;
-  color: #5c4a10;
+  object-fit: cover;
 }
 .visual-bubble {
   min-width: 0;

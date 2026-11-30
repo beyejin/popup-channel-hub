@@ -73,17 +73,22 @@
 .nav-item.channel-selected {
   background: var(--select);
 }
-.channel-icon,
 .all-channel {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 11px;
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 18px;
 }
-.channel-icon.upcoming {
+.rail-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  object-fit: cover;
+}
+.rail-logo.upcoming {
   opacity: 0.45;
 }
 .hub-shell .gmail {
@@ -246,6 +251,12 @@
   font-weight: 700;
   font-size: 19px;
 }
+.person-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .avatar-1 {
   background: #f3e1d0;
   color: #8f5f3c;
@@ -264,12 +275,10 @@
   bottom: -3px;
   width: 22px;
   height: 22px;
-  display: grid;
-  place-items: center;
   border: 2px solid var(--base);
   border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
+  object-fit: cover;
+  background: #fff;
 }
 .conversation-row.current .avatar-badge {
   border-color: var(--select);
@@ -503,8 +512,6 @@
   width: 16px;
   height: 16px;
   border-color: #fff;
-  font-size: 9px;
-  font-style: normal;
 }
 /* 슬랙 스레드 답글은 들여 써서 원글과 구분한다(TC-S58). */
 .timeline-message.thread-reply {
@@ -579,7 +586,7 @@
   margin-top: 8px;
   font-size: 12px;
 }
-.mine .quoted {
+.timeline-message.mine .quoted {
   color: #dbe6fb;
 }
 .quoted summary {
@@ -800,14 +807,12 @@
   color: var(--sub);
 }
 .channel-placeholder-icon {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 46px;
   height: 46px;
-  border-radius: 15px;
+  border-radius: 12px;
   margin: 0 auto 15px;
-  font-size: 19px;
-  font-weight: 700;
+  object-fit: cover;
 }
 .channel-placeholder strong {
   display: block;
@@ -838,4 +843,106 @@
   .upcoming-conversation {
     display: none;
   }
+}
+
+/* 메일 스레드 카드 */
+.mail-thread {
+  margin: 12px 0;
+  border-radius: 14px;
+  background: #f6f7f9;
+  overflow: hidden;
+}
+.mail-thread-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.mail-thread-logo {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.mail-thread-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--head-font);
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-thread-head span {
+  flex: none;
+  color: var(--sub);
+  font-size: 12px;
+}
+.mail {
+  border-top: 1px solid var(--line);
+}
+.mail summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.mail summary::-webkit-details-marker {
+  display: none;
+}
+.mail summary:hover {
+  background: #eef0f3;
+}
+.mail-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+.mail-from {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.mail-from strong {
+  font-size: 14px;
+}
+.mail.mine .mail-from strong {
+  color: var(--brand);
+}
+.mail-snippet {
+  overflow: hidden;
+  color: var(--sub);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail[open] .mail-snippet {
+  display: none;
+}
+.mail summary time {
+  flex: none;
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mail-body {
+  padding: 0 16px 14px 62px;
+  font-size: 15px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.mail-cc {
+  margin: 0 0 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.mail.highlighted {
+  outline: 2px solid #e0a82e;
+  outline-offset: -2px;
 }
