@@ -62,7 +62,7 @@ npm run dev
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
 - [x] 기존 린트 및 서식 오류 정리와 CI에 린트, 서식, 테스트 검사 추가
 - [x] 로컬 훅과 CI의 공통 검증 명령 및 작업 루프 정리 (팀 검토 전)
-- [ ] ESLint 10에 대한 Next.js 하위 플러그인들의 공식 지원과 설치 경고 재확인 (2026-11-30 확인: `eslint-plugin-import` 2.32.0, `eslint-plugin-jsx-a11y` 6.10.2, `eslint-plugin-react` 7.37.5가 최신이지만 여전히 ESLint 9까지만 명시. 린트 동작은 정상)
+- [x] ESLint 10 설치 경고 확인 ([#6](https://github.com/beyejin/popup-channel-hub/issues/6)). Next.js 16.4.6의 `eslint-plugin-import` 2.32.0·`eslint-plugin-jsx-a11y` 6.10.2는 ESLint 9까지, `eslint-plugin-react` 7.37.5는 9.7.0 이상 10 미만까지 peer 범위를 선언한다. Node 24.20.0·npm 11.19.0의 격리 환경에서 `npm ci`가 세 peer 경고와 함께 성공했고 `npm run lint`와 세 플러그인의 대표 규칙 실행을 확인했다. ESLint 9는 지원이 종료됐고 Next.js 16.4는 10을 지원하므로 ESLint 10.16.0을 유지한다. [Next.js 지원 안내](https://nextjs.org/docs/app/guides/upgrading/version-16#installation-fails-after-upgrading-eslint) · [ESLint 지원 일정](https://eslint.org/version-support/)
 - [x] Gmail API 학교 계정 읽기 확인 (받은·보낸 메일 목록과 기본 정보, [확인 결과](docs/연결-확인-기록.md))
 - [x] Gmail API 본문 데이터·스레드 소속·변경 이력 조회 확인 ([결과](docs/연결-확인-기록.md))
 - [x] 다른 계정에서 보낸 시험 메일의 학교 Gmail 수신과 변경 이력 감지 확인 ([결과](docs/연결-확인-기록.md))
