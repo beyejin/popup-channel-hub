@@ -57,7 +57,9 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 
 ```text
 Gmail API → Supabase PostgreSQL → 상대·대화·검색 조회 API
-Slack Web API → 슬랙 메시지 응답 → /inbox의 메모리에서 샘플 데이터와 합침
+Slack Web API → /inbox의 메모리
+KakaoTalk 접근성 트리 → Mac 로컬 보조 프로그램 → 로컬 브라우저 메모리
+Instagram Login API → 서버 프록시 → /inbox의 메모리
 /preview → 샘플 데이터로 상대·대화·검색 표시
 ```
 
@@ -67,8 +69,9 @@ Slack Web API → 슬랙 메시지 응답 → /inbox의 메모리에서 샘플 �
 app/                    화면과 API 라우트
 lib/connections/gmail/  Gmail 연결, 가져오기, 공통 메시지 변환
 lib/connections/slack/  슬랙 연결, 가져오기, 이벤트 수신, 공통 메시지 변환
-lib/connections/kakao/  카카오톡 연결과 가져오기 (데스크톱 모듈 연동 설계 미정)
-lib/connections/instagram/ 인스타그램 DM 연결과 가져오기 (화면 읽기 연동 설계 미정)
+lib/connections/instagram/ Instagram Login OAuth와 읽기 API
+macOS 로컬 보조 프로그램  KakaoTalk 접근성 트리 읽기 (구현 폴더와 브라우저 연결 방식은 PoC 뒤 결정)
+lib/parsers/kakao.ts    기존 데모의 카카오톡 TXT 파서 (MVP Mac 읽기 경로에는 사용하지 않음)
 lib/messages/           메시지 저장·조회, 원본 ID로 중복 방지
 lib/conversations/      상대 목록과 상대별 대화
 lib/quotes/             메일 인용문 나누기(화면 표시용)
@@ -94,7 +97,7 @@ lib/search/             검색
 
 ## 4. 채널 연결
 
-- `/connections`는 연결된 Gmail 계정과 Slack 워크스페이스를 목록으로 보여 준다. 채널 추가를 누르면 Gmail·슬랙·카카오톡·인스타그램 선택 창이 열리고, 서비스를 선택하면 개별 연동 창으로 이어진다. Gmail·슬랙은 기존 OAuth를 시작하고 콜백 후 목록에 확인된 연결 상태를 표시한다. 연결된 행을 선택하면 계정 관리 창에서 연결을 해제하거나 Gmail 가져오기 기간을 바꿀 수 있다. 카카오톡·인스타그램은 준비 중 안내와 비활성화된 계속 버튼을 보여 준다. 받은편지함 이동 메뉴는 `/inbox`로 이동한다. `/preview/channels`는 실제 연결 없이 창의 흐름을 확인하는 미리보기다. 연동 창의 브라우저 로그인 링크는 각 서비스의 로그인 페이지를 새 탭에서 열며, 서비스 로그인만으로 연결 상태를 변경하지 않는다.
+- `/connections`는 연결된 Gmail 계정, Slack 워크스페이스, Instagram 프로페셔널 계정을 목록으로 보여 준다. 채널 추가에서 카카오톡은 Mac 로컬 보조 프로그램 연결로, Instagram은 프로페셔널 계정 OAuth로 이어진다. Gmail·Slack·Instagram은 권한 동의 뒤 연결 상태를 표시한다. KakaoTalk 메시지 본문은 현재 탭의 메모리에서만 사용한다. 정책·권한 게이트가 해결되지 않은 연결은 이유를 표시하고 비활성화한다. 받은편지함 이동 메뉴는 `/inbox`로 이동한다. `/preview/channels`는 실제 연결 없이 창의 흐름을 확인하는 미리보기다.
 
 ### 4-1. Gmail
 
@@ -121,10 +124,10 @@ lib/search/             검색
 
 ### 4-3. 카카오톡과 인스타그램 DM
 
-- 두 채널 모두 1차 MVP 범위다. 카카오톡은 맥의 접근성 API로 화면을 직접 읽는 C안을 선택했다. 2026-11-30 관찰은 승인된 시험이 아니었으나, 2026-12-01 예진이 예진·태웅 기존 그룹 대화 한 곳을 TC-S55의 제한된 시험 자료로 쓰는 것을 허용했다. 이는 시험 자료 범위만 정하며, 정책 허용이나 지원 범위 확정은 아니다. 보낸/받은 방향, 1:1 대화, 첨부, 스크롤 범위와 정책 허용 여부는 미확인이다. 읽기 앱에는 macOS 접근성 권한이 필요하며 권한 범위와 로컬 처리 방식을 설명해야 한다([TC-S55](TEST_CASE.md#tc-s55-macos-접근성에서-카카오톡-텍스트-접근-가능성-수동), [ADR 0001](adr/channels/0001-카톡-데이터-입력-방식.md)).
-- 인스타그램 DM은 화면 접근성 정보를 읽는 D안을 선택했다. 비로그인 웹에서 로그인으로 이동하는 것을 확인했다. 시험 계정으로 메시지 필드의 노출과 읽음 상태 변경을 확인하고, 자동 수집에 대한 Meta의 허가 범위를 검토해야 한다. 갱신·실패·연결 해제 흐름과 계정 유형별 검증 범위는 제안 상태다. [ADR 0006](adr/channels/0006-인스타-DM-데이터-입력-방식.md#d안-1차-검증-2026-11-30)
-- 두 채널은 받은편지함에서 선택할 수 있으며 현재 메시지가 없을 때 준비 상태를 표시한다. 연결 화면의 버튼은 비활성 상태다. `/preview`는 샘플 데이터로 화면만 보여 준다.
-- 실제 연결 경로가 결정되기 전에는 API 경로, 동기화 방식과 원본 ID의 안정성을 확정하지 않는다.
+- 두 채널의 연결 경계는 [ADR 0019](adr/channels/0019-카카오톡-인스타-연결-경로.md)를 따른다. 아래 경로는 제안이며 구현·실제 계정 검증 전에는 연결 화면을 활성화하지 않는다.
+- **카카오톡:** Mac에서 KakaoTalk을 실행하고 사용자가 직접 대상 대화방을 연다. 손쉬운 사용 권한을 받은 로컬 보조 프로그램이 접근성 트리에 노출된 텍스트와 메타데이터를 읽어 브라우저 메모리로 전달한다. 본문은 서버로 전송하거나 저장하지 않는다. 보조 프로그램은 KakaoTalk을 클릭·스크롤하거나 메시지를 보내지 않는다. 노출 필드, 접근 가능한 과거 범위, 보조 프로그램과 브라우저 사이의 전송 방법은 PoC에서 정한다. 허용된 기존 그룹 대화 한 곳만 TC-S55의 기술 시험 자료로 사용할 수 있다.
+- **인스타그램:** 공식 Instagram Login API를 사용하는 프로페셔널 계정(비즈니스·크리에이터)의 1:1 DM 연결이다. OAuth 토큰은 기존 연결 저장소에 암호화하고, 메시지 본문은 API 응답으로만 전달해 DB에 쓰지 않는다. 대화를 열거나 새로고침할 때 요청마다 최신 20개 메시지 본문을 불러와 화면 메모리에 유지한다. 21번째보다 오래된 메시지 본문은 API로 조회할 수 없어 이전 페이지는 제공하지 않는다. 개인 계정·그룹 DM은 지원하지 않는다.
+- Instagram 개인 계정, 비공식 쿠키 API, 앱·웹 화면 자동 읽기와 배경 동기화는 지원하지 않는다. Meta 앱 권한 검토 전에는 실제 사용자 계정 연결을 활성화하지 않는다.
 
 ### 4-4. 공통
 
@@ -136,7 +139,7 @@ lib/search/             검색
 - 내 신원을 알 수 없는 메시지는 `direction: "unknown"`으로 둔다. 받은 메시지로 단정하지 않는다.
 - Gmail 저장 상태는 `connected`, `importing`, `done`, `failed`다. 연결 목록 API는 기간과 실패 종류·횟수를 함께 반환한다. 연결 화면에서 진행·완료·실패 안내를 연결하는 작업은 화면 담당 범위다. 슬랙 메시지 불러오기 진행률과 실패는 받은편지함에서 표시한다.
 
-아래 API와 데이터 모델은 Gmail·슬랙 중심이다. 카톡·인스타그램은 [카카오톡과 인스타그램 DM](#4-3-카카오톡과-인스타그램-dm)의 상세 설계가 정해지면 보탠다.
+아래 표에는 현재 Gmail·슬랙 경로와 [카카오톡·인스타그램 경로 제안](#4-3-카카오톡과-인스타그램-dm)을 함께 적었다. API 명세는 설계 상태이며 구현된 API 범위는 Gmail·슬랙이다. 카카오톡 본문은 Mac 로컬 보조 프로그램에서 브라우저 메모리로 전달하며 서버 API를 거치지 않는다.
 
 ## 5. 데이터 모델(개념)
 
@@ -152,34 +155,38 @@ lib/search/             검색
 
 ## 6. API 설계(초안)
 
-요청·응답 필드와 구현 순서는 [상대와 검색 API 상세 명세](API-상세-명세.md)를 따른다. 현재 상대 목록·대화·검색 API는 로그인 사용자의 저장된 Gmail만 조회해 `coverage: ["gmail"]`을 반환한다. `/inbox`는 DB Gmail 메시지를 보여 주고 Slack이 연결되어 있으면 최근 60일 메시지를 클라이언트 메모리로 가져온다. Gmail 상대끼리의 합치기·나누기는 사용자 범위 DB 트랜잭션으로 저장하고, Slack 신원과의 연결은 현재 화면 메모리에만 유지한다. 대화방을 상대에게 넣고 빼는 API는 남아 있다.
+요청·응답 필드와 구현 순서는 [상대와 검색 API 상세 명세](API-상세-명세.md)를 따른다. 현재 상대 목록·대화·검색 API는 로그인 사용자의 저장된 Gmail만 조회해 `coverage: ["gmail"]`을 반환한다. `/inbox`는 DB Gmail 메시지를 보여 주고 Slack이 연결되어 있으면 최근 60일 메시지를 클라이언트 메모리로 가져온다. 제안 경로에서는 Mac 보조 프로그램이 읽은 KakaoTalk 메시지와 Instagram 최신 20개 메시지도 화면 메모리에 합친다. 검색은 저장된 Gmail을 서버에서, 현재 화면의 Slack·Kakao·Instagram 메시지를 브라우저 안에서 검색한다. Gmail 상대끼리의 합치기·나누기는 사용자 범위 DB 트랜잭션으로 저장하고 비저장 채널 신원 연결은 현재 화면 메모리에만 유지한다. 대화방을 상대에게 넣고 빼는 API는 남아 있다.
 
-사용자용 API는 로그인한 사용자의 데이터만 다룬다. OAuth 시작·콜백은 브라우저를 리디렉션하고, 연결 해제에 성공하면 `204`를 반환한다. 슬랙 이벤트는 서명, Gmail 크론은 전용 비밀값으로 검증한다.
+사용자용 API는 로그인한 사용자의 데이터만 다룬다. OAuth 시작·콜백은 브라우저를 리디렉션하고, 연결 해제에 성공하면 `204`를 반환한다. KakaoTalk 메시지 본문은 macOS 로컬 보조 프로그램과 브라우저 사이에서만 전달하며 서버 API를 거치지 않는다. 슬랙 이벤트는 서명, Gmail 크론은 전용 비밀값으로 검증한다.
 
-| 메서드   | 경로                                                       | 동작                                                                                                                                        |
-| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/connections`                                         | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용                                                                                  |
-| `PATCH`  | `/api/connections/gmail`                                   | 본문 `{ connectionId, periodMonths }`로 기간을 바꾸고 다음 크론 실행을 예약. 1~120개월                                                      |
-| `POST`   | `/api/connections/gmail`                                   | 본문 `{ connectionId }`로 실패한 가져오기를 다시 시도하도록 예약                                                                            |
-| `GET`    | `/api/connections/gmail/start`                             | Gmail 권한 동의 화면으로 이동                                                                                                               |
-| `GET`    | `/api/connections/gmail/callback`                          | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                                                                                              |
-| `GET`    | `/api/connections/slack/start`                             | 슬랙 앱 설치 화면으로 이동                                                                                                                  |
-| `GET`    | `/api/connections/slack/callback`                          | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음                                                                                        |
-| `GET`    | `/api/connections/slack`                                   | 로그인 사용자의 슬랙 연결 여부                                                                                                              |
-| `POST`   | `/api/connections/slack/messages`                          | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume?, refresh? }`(`refresh`는 신호가 있는 대화 최대 10개를 최근 30분만 다시 조회) |
-| `GET`    | `/api/connections/slack/signals`                           | 로그인 사용자의 새 메시지 신호(대화 ID)를 `after` 뒤부터 돌려줌. 본문 없음                                                                  |
-| `POST`   | `/api/connections/slack/events`                            | 슬랙 이벤트 수신, 서명 검증, 메시지 이벤트를 신호로 보관                                                                                    |
-| `GET`    | `/api/cron/gmail-sync`                                     | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                                                                            |
-| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`         | Gmail은 연결 및 관련 저장 데이터 삭제, 슬랙은 연결 정보 삭제                                                                                |
-| `GET`    | `/api/contacts`                                            | 상대 목록(마지막 메시지 시각 내림차순)                                                                                                      |
-| `GET`    | `/api/contacts/{id}/merge-candidates`                      | 이 상대와 합칠 후보 목록                                                                                                                    |
-| `POST`   | `/api/contacts/{id}/merge`                                 | 다른 상대를 같은 사람으로 수동 연결                                                                                                         |
-| `POST`   | `/api/contacts/{id}/split`                                 | 합친 계정 하나를 원래 상대로 되돌리기                                                                                                       |
-| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject` | 합칠 후보 거절                                                                                                                              |
-| `POST`   | `/api/contacts/{id}/rooms`                                 | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)                                                                                  |
-| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                        | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                                                                                   |
-| `GET`    | `/api/contacts/{id}/messages`                              | 상대의 대화, 보낸 시각 최신순                                                                                                               |
-| `GET`    | `/api/search?q=&limit=&offset=`                            | 검색                                                                                                                                        |
+| 메서드   | 경로                                                                             | 동작                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/connections`                                                               | 로그인 사용자의 연결 목록과 상태. Gmail 연결 화면에서 사용                                                                                  |
+| `PATCH`  | `/api/connections/gmail`                                                         | 본문 `{ connectionId, periodMonths }`로 기간을 바꾸고 다음 크론 실행을 예약. 1~120개월                                                      |
+| `POST`   | `/api/connections/gmail`                                                         | 본문 `{ connectionId }`로 실패한 가져오기를 다시 시도하도록 예약                                                                            |
+| `GET`    | `/api/connections/gmail/start`                                                   | Gmail 권한 동의 화면으로 이동                                                                                                               |
+| `GET`    | `/api/connections/gmail/callback`                                                | 동의 결과를 받아 연결 저장, 처음 가져오기 시작                                                                                              |
+| `GET`    | `/api/connections/slack/start`                                                   | 슬랙 앱 설치 화면으로 이동                                                                                                                  |
+| `GET`    | `/api/connections/slack/callback`                                                | 설치 결과를 받아 토큰만 저장. 메시지는 가져오지 않음                                                                                        |
+| `GET`    | `/api/connections/slack`                                                         | 로그인 사용자의 슬랙 연결 여부                                                                                                              |
+| `POST`   | `/api/connections/slack/messages`                                                | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume?, refresh? }`(`refresh`는 신호가 있는 대화 최대 10개를 최근 30분만 다시 조회) |
+| `GET`    | `/api/connections/slack/signals`                                                 | 로그인 사용자의 새 메시지 신호(대화 ID)를 `after` 뒤부터 돌려줌. 본문 없음                                                                  |
+| `POST`   | `/api/connections/slack/events`                                                  | 슬랙 이벤트 수신, 서명 검증, 메시지 이벤트를 신호로 보관                                                                                    |
+| `GET`    | `/api/connections/instagram/start`                                               | Instagram Login OAuth 시작                                                                                                                  |
+| `GET`    | `/api/connections/instagram/callback`                                            | 승인된 프로페셔널 계정 연결 토큰 저장                                                                                                       |
+| `GET`    | `/api/connections/instagram`                                                     | 로그인 사용자의 Instagram 연결 상태                                                                                                         |
+| `POST`   | `/api/connections/instagram/messages`                                            | 연결된 프로페셔널 계정의 1:1 DM에서 대화별 최신 20개 본문을 읽어 응답. 더 오래된 본문은 조회하지 않으며 DB에 저장하지 않음                  |
+| `GET`    | `/api/cron/gmail-sync`                                                           | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                                                                            |
+| `DELETE` | `/api/connections/gmail`, `/api/connections/slack`, `/api/connections/instagram` | Gmail은 연결 및 관련 저장 데이터 삭제, Slack·Instagram은 연결 정보 삭제                                                                     |
+| `GET`    | `/api/contacts`                                                                  | 상대 목록(마지막 메시지 시각 내림차순)                                                                                                      |
+| `GET`    | `/api/contacts/{id}/merge-candidates`                                            | 이 상대와 합칠 후보 목록                                                                                                                    |
+| `POST`   | `/api/contacts/{id}/merge`                                                       | 다른 상대를 같은 사람으로 수동 연결                                                                                                         |
+| `POST`   | `/api/contacts/{id}/split`                                                       | 합친 계정 하나를 원래 상대로 되돌리기                                                                                                       |
+| `POST`   | `/api/contacts/{id}/merge-candidates/{candidateId}/reject`                       | 합칠 후보 거절                                                                                                                              |
+| `POST`   | `/api/contacts/{id}/rooms`                                                       | 대화방 항목을 이 상대 안에 넣기(대화방 하나는 한 상대에만)                                                                                  |
+| `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                                              | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                                                                                   |
+| `GET`    | `/api/contacts/{id}/messages`                                                    | 상대의 대화, 보낸 시각 최신순                                                                                                               |
+| `GET`    | `/api/search?q=&limit=&offset=`                                                  | 검색                                                                                                                                        |
 
 ### 6-1. 입력 규칙과 오류
 
@@ -217,14 +224,14 @@ lib/search/             검색
 
 ## 10. 기존 데모 코드 처리
 
-| 현재 코드                                               | 처리                                                                 |
-| ------------------------------------------------------- | -------------------------------------------------------------------- |
-| `lib/parsers/`                                          | 보류. 슬랙 연결 방식이 정해지면 재사용 여부를 정한다                 |
-| `lib/grouping/`                                         | 재설계. 이름 기준이라 메일 주소, 받는 사람, 참조인을 표현하지 못한다 |
-| `lib/summary/`, `app/api/summary/`                      | 기존 데모 요약 코드. MVP 범위에서 제외한다                           |
-| `app/page.tsx`, `app/_components/`, `app/dashboard.css` | 상대 목록, 채팅, 근거 강조 화면을 참고한다                           |
-| `lib/onboarding/`, `app/onboarding/`                    | MVP에서 제외. 블록이 모두 요약 결과 기반이라 요약 제외와 함께 뺀다   |
-| `lib/types.ts`, `lib/types/`, `lib/fixtures/`           | 재설계. 공통 타입 변경 규칙을 따른다                                 |
+| 현재 코드                                               | 처리                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/parsers/kakao.ts`                                  | 기존 데모용 TXT 파서는 유지한다. 제품의 Mac 손쉬운 사용 읽기는 별도 로컬 보조 프로그램으로 구현하며 전송 방식은 PoC에서 정한다. |
+| `lib/grouping/`                                         | 재설계. 이름 기준이라 메일 주소, 받는 사람, 참조인을 표현하지 못한다                                                            |
+| `lib/summary/`, `app/api/summary/`                      | 기존 데모 요약 코드. MVP 범위에서 제외한다                                                                                      |
+| `app/page.tsx`, `app/_components/`, `app/dashboard.css` | 상대 목록, 채팅, 근거 강조 화면을 참고한다                                                                                      |
+| `lib/onboarding/`, `app/onboarding/`                    | MVP에서 제외. 블록이 모두 요약 결과 기반이라 요약 제외와 함께 뺀다                                                              |
+| `lib/types.ts`, `lib/types/`, `lib/fixtures/`           | 재설계. 공통 타입 변경 규칙을 따른다                                                                                            |
 
 기존 데모의 화면 전용 컴포넌트와 타입 정의는 책임별로 분리했으며, 기존 타입 import 경로와 동작은 유지한다. MVP 기능 폴더로의 코드 이전과 기존 데모 삭제는 연결 방식 및 팀 검토 후 진행한다.
 
@@ -233,7 +240,7 @@ lib/search/             검색
 - 태웅: Gmail 가져오기 상태·실패 복구 안내는 `/inbox`에 표시한다(TC-S59·F22). `/connections`의 가져오기 기간 선택과 기간 변경 API 연결은 TC-S52로 반영했다([ADR 0015](adr/channels/0015-Gmail-가져오기-재개와-예약-동기화.md)).
 - 태웅·예진: Slack 제품 방향은 `accepted`다. 태웅은 테스트 워크스페이스의 설치 주체·승인 절차·앱 범위를, 예진은 타 조직 명시적 승인과 ID 보관 허용 범위를 Slack 및 설치 조직에 확인한다. 태웅은 외부 권한 철회 감지·삭제 동작을 확인한다. 외부 확인 전에는 타 조직 시연·공개 배포를 보류한다([ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md#정책-확인과-승인된-운영-원칙-8-2026-11-30), [ADR 0014](adr/channels/0014-슬랙-연결-소유권.md)).
 - 예진·태웅: Slack 단독 연결·읽기·화면 표시는 로컬 테스트 워크스페이스에서 확인했다([기록](연결-확인-기록.md#테스트-워크스페이스-slack-연결읽기해제-확인-2026-11-30)). Gmail과 Slack을 같은 로그인 계정에서 함께 표시하고 사람별 연결·메일 인용 원문·연결 오류를 확인하는 시험은 남아 있다. Slack 신원 연결의 서버 저장은 설치 조직 승인과 최소 ID 보관 범위 확인 뒤 정한다.
-- 태웅: 카카오톡과 인스타그램 DM의 접근 경로, 지원 경계와 갱신·해제를 검증한다.
+- 카카오톡 Mac 손쉬운 사용 보조 프로그램과 Instagram 프로페셔널 계정 API 연결은 [ADR 0019](adr/channels/0019-카카오톡-인스타-연결-경로.md)에 정의한 범위로 구현하고 실제 계정에서 별도 검증한다. 카카오톡 보조 프로그램의 브라우저 연결 방식은 PoC에서 확정한다. Instagram의 최신 20개 메시지 한도와 Meta 앱 권한 검토는 공개 연결 전 출시 게이트다.
 - 현재 제품 범위에 AI 기능이 없으므로 공급자·비용 상한·품질 지표·초과 처리 기준을 정하지 않는다. 범위를 바꾸자는 제안이 생기면 PRD를 먼저 갱신한 뒤 [ADR 0002](adr/product/0002-사용자-AI와-MCP-기반-구조.md)에서 데이터 전송·동의·보관·비용 기준을 검토한다.
 
 ### PRD·TSD·테스트 케이스 정합성 검토
@@ -244,4 +251,4 @@ lib/search/             검색
 | 슬랙 저장과 연결         | PRD에서 비저장을 확정으로도 읽을 수 있었다. 연결 해제 TC는 슬랙 메시지가 저장된다고 가정했다.                                | 연결 정보만 보관하는 구현과 운영 승인 상태를 구분했다. 태웅이 실제 권한·워크스페이스를 검증하고 예진이 비저장 운영과 메타데이터 범위를 확인한다(TC-S03·S18·S19·S23·S31).                                      |
 | 상대·검색 조회와 화면    | 저장된 상대 변경과 임시 Slack 신원 연결의 지속 범위가 혼재했다.                                                              | 저장된 상대의 합치기·나누기와 재조회는 TC-S47·S48에서 확인한다. Slack 신원 연결은 정책 확인 전까지 화면 상태에만 두며, 추가 Slack 읽기 중 유지 여부는 TC-S22에서 확인한다. Gmail·Slack 통합 시험은 남아 있다. |
 | 대화 이력 표시와 날짜    | 기존 문서에는 상대별 답변 상태와 사용자 테스트 후 정할 문의 관리 범위가 포함돼 있었다.                                       | 2026-11-30 예진 결정으로 답변 상태·후속 작업을 제품 범위에서 제외하고 구현을 제거했다. 날짜 기준은 TC-S65에서 확인한다.                                                                                       |
-| 카카오톡·인스타그램 DM   | 준비 화면 검증과 실제 가져오기·오류 처리가 같은 완료 범위로 읽힐 수 있었다.                                                  | TC-S44·S45는 화면으로, TC-S20·F10·F11은 연동 후 시험 계정 검증으로 구분했다. 태웅의 지원 범위 검증과 팀 확인이 남아 있다.                                                                                     |
+| 카카오톡·인스타그램 DM   | 준비 화면 검증과 실제 가져오기·오류 처리가 같은 완료 범위로 읽힐 수 있었다.                                                  | TC-S44·S45는 화면으로, TC-S71·S72·F10·F11은 Mac 손쉬운 사용·공식 API 연결 시험으로 구분했다. 구현과 시험 계정 검증은 남아 있고, 정책·Meta 공개 권한은 출시 게이트다.                                          |
