@@ -70,16 +70,18 @@ export default function LoginPage() {
           <div className="visual-cards">
             {examples.map((item) => (
               <article className="visual-card" key={item.channel}>
-                <span className={`visual-icon ${item.style}`}>
-                  {item.channel === "Gmail" ? "M" : item.channel === "슬랙" ? "✳" : "K"}
+                <span className="visual-avatar" aria-hidden="true">
+                  {item.name.slice(0, 1)}
+                  <i className={`visual-badge ${item.style}`}>
+                    {item.channel === "Gmail" ? "M" : item.channel === "슬랙" ? "✳" : "K"}
+                  </i>
                 </span>
-                <div>
-                  <div className="visual-meta">
-                    <strong>{item.name}</strong>
-                    <time>{item.time}</time>
-                  </div>
-                  <small>{item.channel}</small>
+                <div className="visual-bubble">
+                  <strong>{item.name}</strong>
                   <p>{item.text}</p>
+                  <time>
+                    {item.channel} · {item.time}
+                  </time>
                 </div>
               </article>
             ))}

@@ -3,11 +3,12 @@
   --sub: #6b7480;
   --line: #e6e8eb;
   --surface: #f4f5f7;
+  --base: #eceef1;
   --brand: #1f5fd6;
   --brand-soft: #e8f0fd;
   --head-font: "Avenir Next", "Apple SD Gothic Neo", sans-serif;
   min-height: 100dvh;
-  background: #fff;
+  background: var(--base);
   color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
 }
@@ -37,7 +38,7 @@
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  background: var(--surface);
+  background: #fff;
   color: inherit;
   text-decoration: none;
   font-size: 30px !important;
@@ -61,8 +62,10 @@
 }
 .connect-layout {
   max-width: 550px;
-  margin: auto;
-  padding: 25px 6% 80px;
+  margin: 8px auto 48px;
+  padding: 32px 32px 36px;
+  border-radius: 16px;
+  background: #fff;
 }
 .connect-intro {
   padding: 0 0 20px;
@@ -314,7 +317,9 @@
     padding: max(16px, env(safe-area-inset-top)) 20px 12px;
   }
   .connect-layout {
-    padding: 18px 24px max(24px, env(safe-area-inset-bottom));
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+    padding: 24px 24px max(24px, env(safe-area-inset-bottom));
   }
   .connect-intro {
     padding-bottom: 18px;

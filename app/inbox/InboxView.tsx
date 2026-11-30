@@ -688,16 +688,18 @@ export function InboxView({
             >
               ‹
             </button>
-            <span className="person-avatar header-avatar">
-              {current?.title.replace(/^#/, "").slice(0, 1) ?? "·"}
-            </span>
-            <div className="conversation-title">
-              <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
-              <p>
-                {current
-                  ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
-                  : ""}
-              </p>
+            <div className="conversation-card">
+              <span className="person-avatar header-avatar">
+                {current?.title.replace(/^#/, "").slice(0, 1) ?? "·"}
+              </span>
+              <div className="conversation-title">
+                <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
+                <p>
+                  {current
+                    ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
+                    : ""}
+                </p>
+              </div>
             </div>
             <div className="conversation-actions">
               {selected?.kind === "contact" && mergeOptions.length > 0 && (
@@ -774,17 +776,17 @@ export function InboxView({
                         </span>
                       )}
                       <div className="msg-col">
-                        <div className="message-meta">
-                          <strong>{message.senderLabel}</strong>
-                          <span className={`source-tag ${message.channel}`}>
-                            {CHANNEL_LABELS[message.channel]}
-                          </span>
-                          {message.isThreadReply && (
-                            <span className="thread-tag">↳ 스레드 답글</span>
-                          )}
-                          <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
-                        </div>
                         <div className="message-card">
+                          {(!message.isMine || message.isThreadReply) && (
+                            <div className="message-meta">
+                              {!message.isMine && message.showTime && (
+                                <strong>{message.senderLabel}</strong>
+                              )}
+                              {message.isThreadReply && (
+                                <span className="thread-tag">↳ 스레드 답글</span>
+                              )}
+                            </div>
+                          )}
                           {message.subject && (
                             <strong className="message-subject">{message.subject}</strong>
                           )}
@@ -805,6 +807,11 @@ export function InboxView({
                               <summary>참조된 사람 보기</summary>
                               <p>{message.ccNames.join(", ")}</p>
                             </details>
+                          )}
+                          {message.showTime && (
+                            <time className="message-time">
+                              {CHANNEL_LABELS[message.channel]} · {messageTimeLabel(message.sentAt)}
+                            </time>
                           )}
                         </div>
                       </div>
