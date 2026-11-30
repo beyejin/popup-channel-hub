@@ -1,7 +1,14 @@
 .login-page {
+  --ink: #1b1f24;
+  --sub: #6b7480;
+  --line: #e6e8eb;
+  --surface: #f4f5f7;
+  --brand: #1f5fd6;
+  --brand-soft: #e8f0fd;
+  --head-font: "Avenir Next", "Apple SD Gothic Neo", sans-serif;
   min-height: 100dvh;
-  background: #f7f8f6;
-  color: #202d29;
+  background: #fff;
+  color: var(--ink);
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   display: flex;
   flex-direction: column;
@@ -13,7 +20,7 @@
   max-width: 1360px;
   width: 100%;
   margin: auto;
-  padding: 30px 6%;
+  padding: 28px 6%;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -21,30 +28,27 @@
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
 }
 .login-brand > span {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   display: grid;
   place-items: center;
-  background: #416e69;
-  color: white;
+  background: var(--brand);
+  color: #fff;
   border-radius: 10px;
+  font-family: var(--head-font);
   font-weight: 700;
 }
 .login-brand strong {
+  font-family: var(--head-font);
   font-size: 17px;
-}
-.login-brand small {
-  font-size: 12px;
-  color: #96a39e;
-  margin-left: 4px;
 }
 .login-top > a {
   text-decoration: none;
-  color: #5c7269;
-  font-size: 13px;
+  color: var(--sub);
+  font-size: 14px;
   font-weight: 600;
 }
 .login-top > a span {
@@ -61,53 +65,43 @@
   align-items: center;
   flex: 1;
 }
-.login-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #66867b;
-  font-size: 13px;
-  font-weight: 650;
-}
-.login-kicker i {
-  width: 7px;
-  height: 7px;
-  background: #83b19b;
-  border-radius: 50%;
-}
 .login-copy h1 {
-  font-size: clamp(34px, 4vw, 53px);
-  letter-spacing: -0.065em;
+  font-family: var(--head-font);
+  font-size: clamp(34px, 4vw, 48px);
+  letter-spacing: -0.05em;
   line-height: 1.24;
-  margin: 24px 0;
+  margin: 0 0 24px;
   word-break: keep-all;
 }
 .login-copy h1 em {
   font-style: normal;
-  color: #568276;
+  color: var(--brand);
 }
 .login-copy > p {
-  color: #74837c;
+  color: var(--sub);
   line-height: 1.8;
-  font-size: 15px;
+  font-size: 16px;
   word-break: keep-all;
 }
 .google-button {
   margin-top: 28px;
-  height: 54px;
+  height: 52px;
   border: 0;
-  border-radius: 11px;
-  background: #263d36;
+  border-radius: 12px;
+  background: var(--brand);
   color: #fff;
   padding: 0 26px;
-  font: 600 14px inherit;
   font-family: inherit;
+  font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
+.google-button:hover {
+  background: #1a52b8;
+}
 .google-button:focus-visible,
 .login-top a:focus-visible {
-  outline: 3px solid #85b2a1;
+  outline: 3px solid #8db3f2;
   outline-offset: 3px;
 }
 .google-g {
@@ -116,41 +110,35 @@
   margin-right: 12px;
 }
 .login-copy .login-caption {
-  color: #a2ada8;
-  font-size: 12px;
+  color: var(--sub);
+  font-size: 13px;
   margin-top: 12px;
 }
 .login-visual {
-  background: #e8f0ea;
-  border-radius: 28px;
-  padding: 45px 40px 35px;
-  min-height: 500px;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 36px 32px 28px;
+  min-height: 480px;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 .visual-heading {
-  padding: 0 8px 24px;
+  padding: 0 4px 20px;
 }
-.visual-heading span,
 .visual-heading strong,
 .visual-heading small {
   display: block;
 }
-.visual-heading span {
-  font-size: 12px;
-  color: #7a998b;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
 .visual-heading strong {
-  font-size: 21px;
-  letter-spacing: -0.04em;
+  font-family: var(--head-font);
+  font-size: 20px;
+  letter-spacing: -0.03em;
 }
 .visual-heading small {
-  color: #90a49a;
-  font-size: 12px;
-  margin-top: 6px;
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 4px;
 }
 .visual-cards {
   display: grid;
@@ -158,12 +146,10 @@
 }
 .visual-card {
   display: flex;
-  gap: 13px;
-  background: rgba(255, 255, 255, 0.92);
-  padding: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 14px;
-  box-shadow: 0 6px 20px rgba(55, 84, 68, 0.04);
+  gap: 12px;
+  background: #fff;
+  padding: 14px 16px;
+  border-radius: 16px;
 }
 .visual-icon {
   width: 36px;
@@ -171,20 +157,20 @@
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: 50%;
   font-weight: 700;
 }
 .visual-icon.mail {
-  background: #fbefed;
-  color: #bf6259;
+  background: #fbe9e7;
+  color: #b3433b;
 }
 .visual-icon.slack {
-  background: #eeeaf5;
-  color: #796491;
+  background: #ece7f4;
+  color: #5b4a7d;
 }
 .visual-icon.kakao {
-  background: #faedbd;
-  color: #6c5a28;
+  background: #fbe9a8;
+  color: #5c4a10;
 }
 .visual-card > div {
   flex: 1;
@@ -194,30 +180,30 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .visual-meta time {
-  color: #9fa9a4;
-  font-size: 11px;
+  color: var(--sub);
+  font-size: 12px;
   white-space: nowrap;
 }
 .visual-card small {
   display: block;
-  color: #98a59d;
-  font-size: 11px;
-  margin-top: 3px;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 2px;
 }
 .visual-card p {
-  color: #52635a;
-  margin: 8px 0 0;
-  font-size: 13px;
+  color: var(--ink);
+  margin: 6px 0 0;
+  font-size: 14px;
   line-height: 1.5;
 }
 .visual-footer {
   text-align: center;
-  color: #77968a;
-  font-size: 12px;
-  margin-top: 27px;
+  color: var(--sub);
+  font-size: 13px;
+  margin-top: 24px;
 }
 .visual-footer span {
   margin-right: 5px;
@@ -231,8 +217,8 @@
   width: 100%;
   margin: auto;
   padding: 0 6% 26px;
-  color: #a4afa9;
-  font-size: 11px;
+  color: var(--sub);
+  font-size: 12px;
 }
 .login-footer nav {
   display: flex;
@@ -244,31 +230,27 @@
   text-underline-offset: 3px;
 }
 .login-footer a:focus-visible {
-  outline: 3px solid #85b2a1;
+  outline: 3px solid #8db3f2;
   outline-offset: 3px;
 }
 @media (max-width: 768px) {
   .login-top {
-    padding: 22px 22px;
-  }
-  .login-brand small {
-    display: none;
+    padding: 22px;
   }
   .login-content {
     grid-template-columns: 1fr;
     gap: 35px;
-    padding: 35px 22px 50px;
+    padding: 24px 22px 50px;
   }
   .login-copy h1 {
-    font-size: 36px;
+    font-size: 34px;
   }
   .google-button {
     width: 100%;
   }
   .login-visual {
     min-height: 0;
-    padding: 28px 22px;
-    border-radius: 20px;
+    padding: 24px 18px;
   }
   .login-footer {
     align-items: flex-start;

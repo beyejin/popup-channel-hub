@@ -33,6 +33,7 @@ export default function LoginPage() {
     <main className="login-page">
       <header className="login-top">
         <div className="login-brand">
+          <span aria-hidden="true">팝</span>
           <strong>팝업 채널 허브</strong>
         </div>
         <Link href="/preview">
@@ -41,10 +42,6 @@ export default function LoginPage() {
       </header>
       <div className="login-content">
         <section className="login-copy">
-          <div className="login-kicker">
-            <i />
-            흩어진 대화를 한곳에
-          </div>
           <h1>
             대화는 여러 곳에,
             <br />
@@ -67,7 +64,6 @@ export default function LoginPage() {
         </section>
         <section className="login-visual" aria-label="통합 대화 예시">
           <div className="visual-heading">
-            <span>모든 채널을 한곳에</span>
             <strong>가나 스튜디오</strong>
             <small>3개 채널의 대화</small>
           </div>
