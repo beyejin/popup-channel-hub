@@ -51,7 +51,7 @@ npm run dev
 - [ ] 기능별 미정 사항 결정 및 팀 합의
 - [x] 문서를 PRD·TSD·테스트 케이스로 나누고 PRD의 미정 사항을 가정으로 정리 (team-todo-codex 구성 참고)
 - [x] PRD·TSD·테스트 케이스 정합성 검토 ([#3](https://github.com/beyejin/popup-channel-hub/issues/3)). 구현 상태와 팀 확인이 필요한 결정을 [TSD 검토표](docs/TSD.md#prdtsd테스트-케이스-정합성-검토)에 기록함.
-- [ ] Slack 정책 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 연결 해제 시 로컬 연결 행은 삭제하지만 외부 `tokens_revoked`·`app_uninstalled` 이벤트는 아직 처리하지 않음. 태웅은 내부 테스트 워크스페이스 설치 승인·앱 범위를, 예진은 타 조직 배포 승인과 최소 ID 보관 허용 범위를 확인해야 하며 Slack 비저장·메타데이터 운영안은 `proposed`다. Gmail 가져오기 기간 설정 화면은 별도 미완료 항목이다.
+- [ ] Slack 정책 확인([#8](https://github.com/beyejin/popup-channel-hub/issues/8)): 공식 문서상 기본은 멤버 앱 설치이며 워크스페이스 오너가 앱 승인을 요구할 수 있다. Gachon Cocone School에서는 현재 계정에 관리자 메뉴가 보이지 않아 실제 승인 설정과 앱 범위를 확인하지 못했다. API Terms상 앱 운영 조직 밖에서 쓸 때 설치 조직의 API 데이터 사용·처리·저장 승인이 필요하며, OAuth 범위 동의만으로 조직 승인을 충족한다고 단정하지 않는다. 태웅은 내부 설치 승인과 앱 범위를, 예진은 외부 조직 승인 권한과 최소 ID 보관 허용 범위를 확인해야 한다. 운영안은 `proposed`다. Gmail 가져오기 기간 설정 화면은 별도 미완료 항목이다.
 - [x] ADR 0005의 슬랙 60일 조회 범위, ADR 0007(DB 운영), 0010(상대 묶기), 0011(Google 로그인) 결정. ADR 0005의 비저장·메타데이터 운영안은 별도 제안 상태다. AI 기능은 현재 범위에서 제외하며 공급자·MCP를 선택하지 않음([ADR 0002](docs/adr/0002-사용자-AI와-MCP-기반-구조.md), [#4](https://github.com/beyejin/popup-channel-hub/issues/4))
 - [ ] 카카오톡·인스타그램의 지원 범위와 연결·저장 방식 결정 ([PRD 아직 정하지 않은 것](docs/prd.md#9-4-아직-정하지-않은-것))
 - [x] DB와 저장 방식 설계 초안 작성
