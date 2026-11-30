@@ -474,6 +474,38 @@
   color: #63766c;
   font-size: 12px;
 }
+.link-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+}
+.link-chips a {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #dde4e0;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.link-chips a:hover,
+.link-chips a:focus-visible {
+  border-color: #9bb0a5;
+}
+.link-chips strong {
+  font-size: 13px;
+}
+.link-chips span {
+  overflow: hidden;
+  color: #7b8a83;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .conversation-footer {
   padding: 15px 30px;
   text-align: center;

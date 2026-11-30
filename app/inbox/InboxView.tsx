@@ -20,6 +20,7 @@ import { mergeImport, type SourceChannel } from "@/lib/messages";
 import { splitQuotedText } from "@/lib/quotes";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
+import { findLinks } from "./links";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
 // 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
@@ -34,12 +35,44 @@ function useNow(): number | null {
   );
 }
 
-function MessageBody({ bodyText, subject }: { bodyText?: string; subject?: string }) {
+// 링크 칩은 누를 때만 새 탭에서 연다. 미리 접속하지 않고, 상대 서버에 우리 화면 주소를 넘기지 않는다.
+function LinkChips({ text }: { text: string }) {
+  const links = findLinks(text);
+  if (links.length === 0) return null;
+  return (
+    <div className="link-chips" aria-label="본문 링크">
+      {links.map((link) => (
+        <a
+          key={link.href}
+          href={link.href}
+          title={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+        >
+          <strong>{link.host}</strong>
+          {link.path && <span>{link.path}</span>}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+function MessageBody({
+  bodyText,
+  subject,
+  showLinks,
+}: {
+  bodyText?: string;
+  subject?: string;
+  showLinks: boolean;
+}) {
   if (bodyText === undefined) return <p>(본문 없음)</p>;
   const { body, quoted } = splitQuotedText(bodyText, { subject });
   return (
     <>
       <p className="message-text">{body}</p>
+      {showLinks && <LinkChips text={body} />}
       {quoted !== undefined && (
         <details className="quoted">
           <summary>이전 메일 보기</summary>
@@ -476,7 +509,11 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
                         {message.subject && (
                           <strong className="message-subject">{message.subject}</strong>
                         )}
-                        <MessageBody bodyText={message.bodyText} subject={message.subject} />
+                        <MessageBody
+                          bodyText={message.bodyText}
+                          subject={message.subject}
+                          showLinks={message.channel === "gmail"}
+                        />
                         {message.attachmentNames.length > 0 && (
                           <div className="attachments" aria-label="첨부 파일">
                             {message.attachmentNames.map((name, index) => (
