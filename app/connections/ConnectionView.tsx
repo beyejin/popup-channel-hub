@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import "./connections.css";
@@ -15,7 +15,7 @@ interface ChannelInfo {
   scope: string;
   /** 연결을 시작하는 경로 */
   startPath?: string;
-  /** 연결 방식이 정해지지 않아 아직 연결할 수 없으면 그 이유 */
+  /** 아직 연결 기능을 사용할 수 없는 이유 */
   blockedReason?: string;
 }
 
@@ -42,17 +42,6 @@ const CHANNELS: ChannelInfo[] = [
     blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0006)",
   },
 ];
-
-const STATUS: Record<
-  ConnectionState,
-  { label: string; variant: "success" | "error" | "warning" | "neutral" }
-> = {
-  unknown: { label: "확인 전", variant: "neutral" },
-  disconnected: { label: "연결 안 됨", variant: "neutral" },
-  connected: { label: "연결됨", variant: "success" },
-  denied: { label: "권한을 허용하지 않음", variant: "warning" },
-  failed: { label: "연결 실패", variant: "error" },
-};
 
 // 콜백이 돌려준 결과(?gmail=connected 등). 서버 렌더에서는 알 수 없어 빈 값이다.
 const noSubscribe = () => () => undefined;
@@ -130,72 +119,15 @@ const DISCONNECT: Partial<Record<SourceChannel, { path: string; warning: string 
   },
 };
 
-const SELECTION_KEY = "popup-channel-selection";
-
-function readSelection(preview: boolean): string {
-  try {
-    return sessionStorage.getItem(preview ? `${SELECTION_KEY}-preview` : SELECTION_KEY) ?? "[]";
-  } catch {
-    return "[]";
-  }
-}
-function parseSelection(raw: string): SourceChannel[] {
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!Array.isArray(value)) return [];
-    return CHANNELS.filter(({ channel }) => value.includes(channel)).map(({ channel }) => channel);
-  } catch {
-    return [];
-  }
-}
-
 export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const results = useCallbackResults();
   const [lookups, setLookups] = useState<Partial<Record<SourceChannel, Lookup>>>({});
-  const [confirming, setConfirming] = useState<SourceChannel>();
-  const [disconnecting, setDisconnecting] = useState<SourceChannel>();
-  const savedSelection = useSyncExternalStore(
-    noSubscribe,
-    () => readSelection(preview),
-    () => "[]",
-  );
-  const [choices, setChoices] = useState<SourceChannel[] | null>(null);
-  const selected = choices ?? parseSelection(savedSelection);
-  const [step, setStep] = useState<"choose" | "connect" | null>(null);
-  const hasCallback = CHANNELS.some(({ channel }) => results.has(channel));
-  const currentStep = step ?? (hasCallback ? "connect" : "choose");
-
-  function toggle(channel: SourceChannel) {
-    setChoices(
-      selected.includes(channel)
-        ? selected.filter((item) => item !== channel)
-        : [...selected, channel],
-    );
-  }
-
-  function continueToConnections() {
-    try {
-      sessionStorage.setItem(
-        preview ? `${SELECTION_KEY}-preview` : SELECTION_KEY,
-        JSON.stringify(selected),
-      );
-    } catch {
-      /* Selection remains in memory. */
-    }
-    setStep("connect");
-  }
-
-  function refresh(channel: SourceChannel) {
-    const lookup = LOOKUPS[channel];
-    if (!lookup) return Promise.resolve();
-    return lookup()
-      .then((status) => {
-        setLookups((current) => ({ ...current, [channel]: status }));
-      })
-      .catch(() => {
-        setLookups((current) => ({ ...current, [channel]: "failed" }));
-      });
-  }
+  const [activeChannel, setActiveChannel] = useState<SourceChannel>();
+  const [confirming, setConfirming] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (preview) return;
@@ -214,36 +146,58 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     };
   }, [preview]);
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (activeChannel && dialog && !dialog.open) dialog.showModal();
+  }, [activeChannel]);
+
   function stateOf(channel: SourceChannel): ConnectionState {
+    if (preview) return "disconnected";
     const callback = fromCallback(results.get(channel));
     const lookup = lookups[channel];
-    if (lookup === "failed") return callback ?? "failed";
-    if (lookup === undefined) return callback ?? "unknown";
+    if (lookup === "failed") return "failed";
+    if (lookup === undefined)
+      return callback === "denied" || callback === "failed" ? callback : "unknown";
     if (lookup.connected) return "connected";
     return callback === "denied" || callback === "failed" ? callback : "disconnected";
   }
 
+  function openChannel(channel: SourceChannel, trigger: HTMLButtonElement) {
+    triggerRef.current = trigger;
+    setConfirming(false);
+    setDisconnectError("");
+    setActiveChannel(channel);
+  }
+
   async function disconnect(channel: SourceChannel) {
     const target = DISCONNECT[channel];
-    if (!target) return;
-    setDisconnecting(channel);
+    const lookup = LOOKUPS[channel];
+    if (!target || !lookup) return;
+    setDisconnecting(true);
+    setDisconnectError("");
     try {
-      await fetch(target.path, { method: "DELETE" });
+      const response = await fetch(target.path, { method: "DELETE" });
+      if (!response.ok) throw new Error("연결 해제 실패");
+      setLookups((current) => ({ ...current, [channel]: { connected: false } }));
+      setConfirming(false);
+      dialogRef.current?.close();
+    } catch {
+      setDisconnectError("연결을 해제하지 못했습니다. 다시 시도해 주세요.");
     } finally {
-      await refresh(channel);
-      setConfirming(undefined);
-      setDisconnecting(undefined);
+      setDisconnecting(false);
     }
   }
 
-  const connectedCount = preview
-    ? 0
-    : CHANNELS.filter(({ channel }) => stateOf(channel) === "connected").length;
-
-  const visibleChannels = CHANNELS.filter(
-    ({ channel }) => selected.includes(channel) || stateOf(channel) === "connected",
-  );
+  const active = CHANNELS.find(({ channel }) => channel === activeChannel);
+  const activeState = active ? stateOf(active.channel) : "unknown";
+  const lookup = active ? lookups[active.channel] : undefined;
+  const account = typeof lookup === "object" ? lookup.account : undefined;
+  const disconnectTarget = active ? DISCONNECT[active.channel] : undefined;
   const destination = preview ? "/preview" : "/inbox";
+  const callbackError = CHANNELS.find(({ channel }) => {
+    const result = fromCallback(results.get(channel));
+    return result === "failed" || result === "denied";
+  });
 
   return (
     <main className="connect-page">
@@ -251,171 +205,164 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
         <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
           ‹
         </Link>
-        <Link className="connect-skip" href={destination}>
-          건너뛰기
-        </Link>
       </header>
       <div className="connect-layout">
         <section className="connect-intro">
-          <h1>{currentStep === "choose" ? "채널 선택" : "채널 연결"}</h1>
+          <h1>계정 연동</h1>
         </section>
-        <section
-          className="connect-content"
-          aria-label={currentStep === "choose" ? "사용 중인 채널 선택" : "선택한 채널 연결"}
-        >
-          {currentStep === "choose" ? (
-            <>
-              {connectedCount > 0 && (
-                <div className="connect-heading">
-                  <button
-                    className="edit-choices"
-                    onClick={() => {
-                      setStep("connect");
-                    }}
-                  >
-                    연결 관리
-                  </button>
-                </div>
-              )}
-              <div className="channel-choices">
-                {CHANNELS.map(({ channel }) => {
-                  const checked = selected.includes(channel);
-                  return (
-                    <button
-                      type="button"
-                      key={channel}
-                      className={`channel-choice ${checked ? "is-selected" : ""}`}
-                      aria-pressed={checked}
-                      onClick={() => {
-                        toggle(channel);
-                      }}
-                    >
-                      <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                        <Image
-                          src={`/channel-icons/${channel}.jpg`}
-                          alt=""
-                          width={64}
-                          height={64}
-                        />
-                      </span>
-                      <span className="choice-text">
-                        <strong>{CHANNEL_LABELS[channel]}</strong>
-                      </span>
-                      {checked && (
-                        <span className="choice-check" aria-hidden="true">
-                          ✓
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="choose-footer">
+        <section className="connect-content" aria-label="연동할 계정">
+          {callbackError && (
+            <p className="connection-feedback" role="status">
+              {CHANNEL_LABELS[callbackError.channel]} 연결을 완료하지 못했습니다. 다시 시도해
+              주세요.
+            </p>
+          )}
+          <div className="channel-choices">
+            {CHANNELS.map(({ channel }) => {
+              const connected = stateOf(channel) === "connected";
+              return (
                 <button
-                  className="connect-primary"
-                  disabled={selected.length === 0}
-                  onClick={continueToConnections}
-                >
-                  계속하기{selected.length > 0 && ` · ${String(selected.length)}개 선택`}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="connect-heading">
-                <button
-                  className="edit-choices"
-                  onClick={() => {
-                    setStep("choose");
+                  type="button"
+                  key={channel}
+                  className={`channel-choice ${connected ? "is-selected" : ""}`}
+                  aria-label={`${CHANNEL_LABELS[channel]}${connected ? " 연결됨" : ""}`}
+                  onClick={(event) => {
+                    openChannel(channel, event.currentTarget);
                   }}
                 >
-                  선택 변경
+                  <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
+                    <Image src={`/channel-icons/${channel}.jpg`} alt="" width={64} height={64} />
+                  </span>
+                  <span className="choice-text">
+                    <strong>{CHANNEL_LABELS[channel]}</strong>
+                  </span>
+                  {connected && (
+                    <span className="choice-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
                 </button>
-              </div>
-              <div className="connect-list">
-                {visibleChannels.map(({ channel, scope, startPath, blockedReason }) => {
-                  const state = preview ? "disconnected" : stateOf(channel);
-                  const lookup = lookups[channel];
-                  const account = typeof lookup === "object" ? lookup.account : undefined;
-                  const disconnectTarget = DISCONNECT[channel];
-                  return (
-                    <article className="connect-row" key={channel}>
-                      <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                        <Image
-                          src={`/channel-icons/${channel}.jpg`}
-                          alt=""
-                          width={64}
-                          height={64}
-                        />
-                      </span>
-                      <div className="connect-row-main">
-                        <div className="connect-row-title">
-                          <strong>{CHANNEL_LABELS[channel]}</strong>
-                          <span
-                            className={`connection-state ${state === "connected" ? "is-connected" : ""}`}
-                          >
-                            {!blockedReason &&
-                              (account && state === "connected"
-                                ? `연결됨 · ${account}`
-                                : STATUS[state].label)}
-                          </span>
-                        </div>
-                        <p>{scope}</p>
-                        {disconnectTarget && state === "connected" && confirming === channel && (
-                          <div className="disconnect-confirm">
-                            <p role="alert">{disconnectTarget.warning}</p>
-                            <button
-                              disabled={disconnecting === channel}
-                              onClick={() => {
-                                void disconnect(channel);
-                              }}
-                            >
-                              연결 해제
-                            </button>
-                            <button
-                              disabled={disconnecting === channel}
-                              onClick={() => {
-                                setConfirming(undefined);
-                              }}
-                            >
-                              취소
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      {disconnectTarget && state === "connected" ? (
-                        <button
-                          className="connect-action secondary"
-                          onClick={() => {
-                            setConfirming(channel);
-                          }}
-                        >
-                          관리
-                        </button>
-                      ) : startPath && !preview ? (
-                        <a className="connect-action" href={startPath}>
-                          연결하기
-                        </a>
-                      ) : (
-                        <button
-                          className="connect-action"
-                          disabled
-                          aria-label={`${CHANNEL_LABELS[channel]} 연결할 수 없음`}
-                        >
-                          연결하기
-                        </button>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-              <Link className="connect-primary finish-link" href={destination}>
-                {connectedCount > 0 ? "받은편지함으로" : "나중에 연결하기"}
-              </Link>
-            </>
-          )}
+              );
+            })}
+          </div>
+          <div className="choose-footer">
+            <Link className="connect-primary" href={destination}>
+              계속
+            </Link>
+          </div>
         </section>
       </div>
+      <dialog
+        ref={dialogRef}
+        className="channel-dialog"
+        aria-labelledby="channel-dialog-title"
+        onClose={() => {
+          setActiveChannel(undefined);
+          setConfirming(false);
+          triggerRef.current?.focus();
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        {active && (
+          <div className="channel-sheet">
+            <button
+              className="sheet-close"
+              type="button"
+              aria-label="닫기"
+              onClick={() => {
+                dialogRef.current?.close();
+              }}
+            >
+              ×
+            </button>
+            <div className="sheet-content">
+              <span className="sheet-icon">
+                <Image src={`/channel-icons/${active.channel}.jpg`} alt="" width={72} height={72} />
+              </span>
+              <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]} 연동</h2>
+              {activeState === "connected" ? (
+                <p>{account ? `${account} 계정이 연결되어 있습니다.` : "연결되어 있습니다."}</p>
+              ) : active.blockedReason ? (
+                <p>현재 이 채널은 연결할 수 없습니다.</p>
+              ) : (
+                <p>{active.scope}</p>
+              )}
+              {preview && active.startPath && (
+                <p className="sheet-note">연동은 로그인 후 진행할 수 있습니다.</p>
+              )}
+              {!preview && (activeState === "failed" || activeState === "denied") && (
+                <p className="sheet-error" role="status">
+                  연결 상태를 확인해 주세요.
+                </p>
+              )}
+              {disconnectError && (
+                <p className="sheet-error" role="alert">
+                  {disconnectError}
+                </p>
+              )}
+              {activeState === "connected" && disconnectTarget ? (
+                confirming ? (
+                  <div className="sheet-confirm">
+                    <p>{disconnectTarget.warning}</p>
+                    <button
+                      type="button"
+                      className="sheet-danger"
+                      disabled={disconnecting}
+                      onClick={() => {
+                        void disconnect(active.channel);
+                      }}
+                    >
+                      연결 해제
+                    </button>
+                    <button
+                      type="button"
+                      className="sheet-secondary"
+                      disabled={disconnecting}
+                      onClick={() => {
+                        setConfirming(false);
+                      }}
+                    >
+                      취소
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="sheet-secondary"
+                    onClick={() => {
+                      setConfirming(true);
+                    }}
+                  >
+                    연결 해제
+                  </button>
+                )
+              ) : active.startPath ? (
+                preview ? (
+                  <button
+                    className="sheet-primary"
+                    type="button"
+                    onClick={() => {
+                      dialogRef.current?.close();
+                    }}
+                  >
+                    계속
+                  </button>
+                ) : (
+                  <a className="sheet-primary" href={active.startPath}>
+                    계속
+                  </a>
+                )
+              ) : (
+                <button className="sheet-primary" type="button" disabled>
+                  계속
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </dialog>
     </main>
   );
 }
