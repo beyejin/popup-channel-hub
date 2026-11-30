@@ -299,29 +299,39 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   return (
     <main className="connect-page">
       <aside className="connect-sidebar" aria-label="주 메뉴">
-        <Link className="connect-brand" href={destination}>
+        <Link
+          className="connect-brand"
+          href={destination}
+          title="팝업 채널 허브"
+          aria-label="팝업 채널 허브 받은편지함으로 이동"
+        >
           <span className="connect-brand-mark" aria-hidden="true">
-            <i />
-            <i />
+            팝
           </span>
-          <span>팝업 채널 허브</span>
         </Link>
         <nav className="connect-nav">
-          <Link className="connect-nav-link" href={destination}>
+          <Link
+            className="connect-nav-link"
+            href={destination}
+            title="받은편지함"
+            aria-label="받은편지함"
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3.5 7.5h17v12h-17zM3.5 8l8.5 6 8.5-6" />
             </svg>
-            받은편지함
+            <span className="connect-nav-label">받은편지함</span>
           </Link>
           <Link
             className="connect-nav-link is-current"
             href={preview ? "/preview/channels" : "/connections"}
             aria-current="page"
+            title="계정 연동"
+            aria-label="계정 연동"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M8 8V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V8M8 16v2.5a2.5 2.5 0 0 0 2.5 2.5h3a2.5 2.5 0 0 0 2.5-2.5V16M4 9h16v6H4z" />
             </svg>
-            계정 연동
+            <span className="connect-nav-label">계정 연동</span>
           </Link>
         </nav>
         {!preview && (
@@ -329,6 +339,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
             <button
               className="connect-logout"
               type="button"
+              title="로그아웃"
+              aria-label={signingOut ? "로그아웃 중" : "로그아웃"}
               disabled={signingOut}
               onClick={() => {
                 void signOut();
@@ -337,18 +349,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10" />
               </svg>
-              {signingOut ? "로그아웃 중…" : "로그아웃"}
+              <span className="connect-nav-label">{signingOut ? "로그아웃 중…" : "로그아웃"}</span>
             </button>
           </div>
         )}
       </aside>
       <section className="connect-stage">
-        <header className="connect-top">
-          <p>계정 및 채널</p>
-          <Link className="connect-inbox-link" href={destination}>
-            받은편지함으로 이동 <span aria-hidden="true">→</span>
-          </Link>
-        </header>
         <div className="connect-layout">
           <header className="connect-intro">
             <p className="connect-eyebrow">ACCOUNTS</p>
@@ -380,14 +386,27 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 <h2>연결된 계정</h2>
                 <p>연결된 서비스의 대화가 받은편지함에 모입니다.</p>
               </div>
-              {connectedChannels.length > 0 && (
-                <span
-                  className="account-count"
-                  aria-label={`연결된 계정 ${String(connectedChannels.length)}개`}
+              <div className="section-heading-actions">
+                {connectedChannels.length > 0 && (
+                  <span
+                    className="account-count"
+                    aria-label={`연결된 계정 ${String(connectedChannels.length)}개`}
+                  >
+                    {connectedChannels.length}
+                  </span>
+                )}
+                <button
+                  className="account-add-quick"
+                  type="button"
+                  title="채널 추가"
+                  aria-label="채널 추가"
+                  onClick={(event) => {
+                    openPicker(event.currentTarget);
+                  }}
                 >
-                  {connectedChannels.length}
-                </span>
-              )}
+                  ＋
+                </button>
+              </div>
             </div>
             {connectedChannels.length > 0 ? (
               <ul className="account-list">
@@ -432,7 +451,9 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
             ) : (
               <div className="account-empty" role="status">
                 <span className="empty-mark" aria-hidden="true">
-                  ＋
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M4 6.5h16v12H4zM4 12h4l1.5 2h5l1.5-2h4" />
+                  </svg>
                 </span>
                 <strong>
                   {isLoading ? "연결 계정을 확인하고 있어요" : "아직 연결된 계정이 없어요"}
@@ -443,7 +464,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               </div>
             )}
             <div className="connect-add-wrap">
-              <p>더 연결할 채널이 있나요?</p>
               <button
                 className="connect-add"
                 type="button"
@@ -647,41 +667,43 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 </div>
               )}
               {activeState === "connected" && disconnectTarget ? (
-                confirming ? (
-                  <div className="sheet-confirm">
-                    <p>{disconnectTarget.warning}</p>
+                <div className="sheet-danger-zone">
+                  {confirming ? (
+                    <div className="sheet-confirm">
+                      <p>{disconnectTarget.warning}</p>
+                      <button
+                        type="button"
+                        className="sheet-danger"
+                        disabled={disconnecting}
+                        onClick={() => {
+                          void disconnect(active.channel);
+                        }}
+                      >
+                        연결 해제
+                      </button>
+                      <button
+                        type="button"
+                        className="sheet-secondary"
+                        disabled={disconnecting}
+                        onClick={() => {
+                          setConfirming(false);
+                        }}
+                      >
+                        취소
+                      </button>
+                    </div>
+                  ) : (
                     <button
                       type="button"
-                      className="sheet-danger"
-                      disabled={disconnecting}
+                      className="sheet-remove-trigger"
                       onClick={() => {
-                        void disconnect(active.channel);
+                        setConfirming(true);
                       }}
                     >
                       연결 해제
                     </button>
-                    <button
-                      type="button"
-                      className="sheet-secondary"
-                      disabled={disconnecting}
-                      onClick={() => {
-                        setConfirming(false);
-                      }}
-                    >
-                      취소
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    className="sheet-secondary"
-                    onClick={() => {
-                      setConfirming(true);
-                    }}
-                  >
-                    연결 해제
-                  </button>
-                )
+                  )}
+                </div>
               ) : active.startPath ? (
                 preview ? (
                   <button
