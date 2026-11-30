@@ -264,7 +264,7 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
           ))}
         </div>
         <div className="nav-bottom">
-          <Link href="/connections" className="connect-link">
+          <Link href={preview ? "/preview/channels" : "/connections"} className="connect-link">
             <span>＋</span> 채널 연결 관리
           </Link>
           <div className="sample-note">샘플 데이터 포함</div>
@@ -276,7 +276,11 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
             <span className="eyebrow">모든 채널을 한곳에</span>
             <h1>받은편지함</h1>
           </div>
-          <Link className="list-add" href="/connections" aria-label="채널 연결">
+          <Link
+            className="list-add"
+            href={preview ? "/preview/channels" : "/connections"}
+            aria-label="채널 연결"
+          >
             ＋
           </Link>
         </div>
@@ -379,7 +383,7 @@ export function InboxView({ preview = false }: { preview?: boolean }) {
               </span>
               <strong>{CHANNEL_LABELS[upcomingChannel]} 연결 준비 중</strong>
               <p>연결 기능을 준비하고 있어요. 준비가 끝나면 이곳에서 대화를 볼 수 있어요.</p>
-              {!preview && <Link href="/connections">채널 연결 관리</Link>}
+              <Link href={preview ? "/preview/channels" : "/connections"}>채널 연결 관리</Link>
             </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (

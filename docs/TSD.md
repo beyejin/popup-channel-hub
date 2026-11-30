@@ -90,6 +90,8 @@ lib/search/             검색
 
 ## 4. 채널 연결
 
+- `/connections`에서 사용할 채널을 복수 선택한 뒤 각 채널을 개별 연결한다. 선택은 연결 동의가 아니다. 선택값은 같은 탭의 세션 저장소에 보관해 OAuth에서 돌아왔을 때 유지한다. 저장소에 접근하지 못하면 현재 화면의 선택만 유지한다. `/preview/channels`는 별도 선택값을 쓰는 화면 미리보기다.
+
 ### 4-1. Gmail
 
 - Google 로그인(Better Auth)과 별도로, 사용자가 Gmail 연결을 누를 때 OAuth로 `gmail.readonly` 권한 하나만 요청한다. 로그인 계정과 다른 Gmail 계정도 연결할 수 있다([ADR 0011](adr/0011-Google-계정-로그인.md)).
