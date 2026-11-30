@@ -1,4 +1,4 @@
-import { GmailApiError, type GmailApi } from "./api";
+import { GmailApiError, GmailDeadlineError, type GmailApi } from "./api";
 import { toImportBatch } from "./convert";
 import {
   classifyImportFailure,
@@ -32,6 +32,7 @@ export async function syncChanges(input: {
     await input.store.setStatus("done", historyId);
     return "done";
   } catch (error) {
+    if (error instanceof GmailDeadlineError) return "importing";
     if (error instanceof GmailApiError && error.status === 404) return importRecent(input);
     console.error("Gmail 동기화 실패:", error instanceof Error ? error.name : "알 수 없는 오류");
     await input.store.recordFailure(classifyImportFailure(error));

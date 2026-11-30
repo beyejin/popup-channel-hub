@@ -45,6 +45,17 @@ export class GmailApiError extends Error {
 
 const BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
 
+/** 응답이 이 시간 안에 오지 않으면 요청을 끊는다. 한 요청이 함수 실행 한도를 다 쓰지 않게 한다 */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/** 사용량 한도 대기가 마감 시각을 넘길 때. 실패가 아니라 저장한 위치에서 멈추라는 신호다 */
+export class GmailDeadlineError extends Error {
+  constructor() {
+    super("Gmail 작업 마감 시각 도달");
+    this.name = "GmailDeadlineError";
+  }
+}
+
 // 사용량 한도에 걸리면 분당 한도가 회복될 시간을 두고 다시 시도한다.
 /** 한 번에 읽는 메일 수. 너무 작으면 왕복이 많아 시간 한도 안에 끝나지 않는다 */
 export const PAGE_SIZE = 25;
@@ -68,7 +79,12 @@ const wait = (ms: number) =>
 
 export function createGmailApi(
   accessToken: string,
-  options: { fetch?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {},
+  options: {
+    fetch?: typeof fetch;
+    sleep?: (ms: number) => Promise<void>;
+    /** 이 시각(ms) 안에 끝나지 않을 대기는 하지 않고 `GmailDeadlineError`를 던진다 */
+    deadline?: number;
+  } = {},
 ): GmailApi {
   const doFetch = options.fetch ?? fetch;
   const sleep = options.sleep ?? wait;
@@ -77,12 +93,16 @@ export function createGmailApi(
     for (let attempt = 0; ; attempt += 1) {
       const response = await doFetch(`${BASE}${path}`, {
         headers: { authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (response.ok) return (await response.json()) as T;
       const delay = RETRY_DELAYS_MS.at(attempt);
       const rateLimited = await isRateLimited(response);
       if (delay === undefined || !rateLimited) {
         throw new GmailApiError(response.status, rateLimited);
+      }
+      if (options.deadline !== undefined && Date.now() + delay > options.deadline) {
+        throw new GmailDeadlineError();
       }
       await sleep(delay);
     }

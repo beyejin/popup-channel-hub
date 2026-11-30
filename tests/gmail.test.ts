@@ -3,6 +3,7 @@ import { isCronRequest } from "../lib/auth/cron";
 import {
   createGmailApi,
   GmailApiError,
+  GmailDeadlineError,
   PAGE_SIZE,
   type GmailApi,
   type GmailMessage,
@@ -419,6 +420,47 @@ describe("Gmail 사용량 한도", () => {
 
     await expect(api.getHistoryId()).resolves.toBe("h-9");
     expect(waits).toEqual([1000, 2000, 4000, 8000, 16000, 32000]);
+  });
+
+  it("TC-S42 한도 대기가 마감 시각을 넘기면 기다리지 않고 마감 오류를 던진다", async () => {
+    const api = createGmailApi("token", {
+      fetch: () => Promise.resolve(rateLimited()),
+      sleep: () => Promise.reject(new Error("기다리면 안 됨")),
+      deadline: Date.now() + 500,
+    });
+    await expect(api.getHistoryId()).rejects.toBeInstanceOf(GmailDeadlineError);
+  });
+
+  it("TC-S42 마감 오류가 나면 실패로 세지 않고 importing으로 남긴다", async () => {
+    const { store } = memoryStore();
+    const failures: string[] = [];
+    const gmail = {
+      ...fakeGmail([ONE_MONTH], undefined, undefined, () =>
+        Promise.reject(new GmailDeadlineError()),
+      ),
+    };
+    await expect(
+      importRecent({
+        gmail,
+        store: { ...store, recordFailure: (kind) => Promise.resolve(void failures.push(kind)) },
+        connectionId: "c1",
+        myAddress: ME,
+        now: NOW,
+      }),
+    ).resolves.toBe("importing");
+    expect(failures).toEqual([]);
+  });
+
+  it("TC-S42 Gmail 요청에는 응답 제한 시간이 붙는다", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const api = createGmailApi("token", {
+      fetch: (_url, init) => {
+        signals.push(init?.signal);
+        return Promise.resolve(new Response(JSON.stringify({ historyId: "h-1" })));
+      },
+    });
+    await api.getHistoryId();
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
   });
 
   it("TC-F15 권한 오류는 다시 시도하지 않고, 한도 초과가 계속되면 실패한다", async () => {

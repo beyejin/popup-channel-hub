@@ -1,5 +1,5 @@
 import type { ImportBatch } from "../../messages";
-import { GmailApiError, type GmailApi, type GmailMessage } from "./api";
+import { GmailApiError, GmailDeadlineError, type GmailApi, type GmailMessage } from "./api";
 import { toImportBatch } from "./convert";
 
 export type ImportStatus = "importing" | "done" | "failed";
@@ -126,6 +126,8 @@ export async function importRecent(input: {
     await input.store.setStatus("done", historyId);
     return "done";
   } catch (error) {
+    // 사용량 한도 대기가 마감을 넘기면 실패로 세지 않고, 저장한 위치에서 다음 크론이 이어받는다.
+    if (error instanceof GmailDeadlineError) return "importing";
     // 오류 메시지에도 메일 내용이 섞일 수 있어 종류만 남긴다.
     console.error("Gmail 가져오기 실패:", error instanceof Error ? error.name : "알 수 없는 오류");
     await input.store.recordFailure(classifyImportFailure(error));

@@ -48,13 +48,14 @@ export async function GET(request: NextRequest) {
       credentials: tokens.refreshToken,
     });
     // 시간 한도에 도달하면 저장한 페이지 위치에서 다음 크론 호출이 이어서 가져온다.
+    const deadline = Date.now() + SYNC_BUDGET_MS;
     after(() =>
       importRecent({
-        gmail: createGmailApi(tokens.accessToken),
+        gmail: createGmailApi(tokens.accessToken, { deadline }),
         store: createImportStore(userId, connectionId),
         connectionId,
         myAddress,
-        deadline: Date.now() + SYNC_BUDGET_MS,
+        deadline,
       }),
     );
     return back("connected");

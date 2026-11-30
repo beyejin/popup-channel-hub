@@ -68,6 +68,8 @@ export async function fetchGmailAddress(accessToken: string): Promise<string> {
 async function postToken(params: Record<string, string>): Promise<Response> {
   return fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
+    // 응답이 없으면 크론 전체가 멈추지 않게 끊는다.
+    signal: AbortSignal.timeout(15_000),
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       client_id: process.env.GOOGLE_CLIENT_ID ?? "",
