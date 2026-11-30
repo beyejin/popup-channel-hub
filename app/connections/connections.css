@@ -801,3 +801,21 @@
     margin-top: 26px;
   }
 }
+@media (max-width: 768px) {
+  .channel-choices {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 12px 8px;
+  }
+  .channel-choice .connect-channel-icon {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+  }
+  .channel-choice .choice-check {
+    right: calc(50% - 41px);
+  }
+  .channel-choice .choice-text strong {
+    font-size: 13px;
+    word-break: keep-all;
+  }
+}

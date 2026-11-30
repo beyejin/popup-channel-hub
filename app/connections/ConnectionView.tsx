@@ -252,7 +252,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           ‹
         </Link>
         <Link className="connect-skip" href={destination}>
-          {preview ? "미리보기로" : "나중에 하기"}
+          건너뛰기
         </Link>
       </header>
       <div className="connect-layout">
@@ -263,7 +263,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           className="connect-content"
           aria-label={currentStep === "choose" ? "사용 중인 채널 선택" : "선택한 채널 연결"}
         >
-          {preview && <p className="connect-preview">미리보기 · 실제 연결 불가</p>}
           {currentStep === "choose" ? (
             <>
               {connectedCount > 0 && (
@@ -279,7 +278,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 </div>
               )}
               <div className="channel-choices">
-                {CHANNELS.map(({ channel, blockedReason }) => {
+                {CHANNELS.map(({ channel }) => {
                   const checked = selected.includes(channel);
                   return (
                     <button
@@ -302,7 +301,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       <span className="choice-text">
                         <strong>{CHANNEL_LABELS[channel]}</strong>
                       </span>
-                      {blockedReason && <span className="choice-upcoming">준비 중</span>}
                       {checked && (
                         <span className="choice-check" aria-hidden="true">
                           ✓
@@ -356,17 +354,13 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                           <span
                             className={`connection-state ${state === "connected" ? "is-connected" : ""}`}
                           >
-                            {blockedReason
-                              ? "준비 중"
-                              : account && state === "connected"
+                            {!blockedReason &&
+                              (account && state === "connected"
                                 ? `연결됨 · ${account}`
-                                : STATUS[state].label}
+                                : STATUS[state].label)}
                           </span>
                         </div>
                         <p>{scope}</p>
-                        {blockedReason && (
-                          <p className="connect-muted">연결 기능을 준비하고 있어요.</p>
-                        )}
                         {disconnectTarget && state === "connected" && confirming === channel && (
                           <div className="disconnect-confirm">
                             <p role="alert">{disconnectTarget.warning}</p>
@@ -403,8 +397,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                           연결하기
                         </a>
                       ) : (
-                        <button className="connect-action" disabled>
-                          {blockedReason ? "준비 중" : "연결하기"}
+                        <button
+                          className="connect-action"
+                          disabled
+                          aria-label={`${CHANNEL_LABELS[channel]} 연결할 수 없음`}
+                        >
+                          연결하기
                         </button>
                       )}
                     </article>
