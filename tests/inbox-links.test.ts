@@ -25,6 +25,14 @@ describe("TC-S52 메일 링크 칩", () => {
     ]);
   });
 
+  it("도메인과 경로가 같아 보이는 링크는 첫 링크만 칩으로 만든다", () => {
+    expect(
+      findLinks(
+        "https://www.a.test/plan?id=7 그리고 https://a.test/plan?id=8 , https://a.test/other",
+      ).map((link) => link.href),
+    ).toEqual(["https://www.a.test/plan?id=7", "https://a.test/other"]);
+  });
+
   it("http·https가 아닌 주소는 칩으로 만들지 않는다", () => {
     expect(findLinks("javascript:alert(1) ftp://a.test/x mailto:a@b.test www.a.test")).toEqual([]);
   });

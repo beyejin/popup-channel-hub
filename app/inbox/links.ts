@@ -53,13 +53,14 @@ export function findLinks(text: string): LinkChip[] {
       continue;
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-    if (url.hostname === "" || seen.has(url.href)) continue;
-    seen.add(url.href);
-    chips.push({
-      href: url.href,
-      host: url.hostname.replace(/^www\./, ""),
-      path: url.pathname === "/" ? "" : url.pathname,
-    });
+    if (url.hostname === "") continue;
+    const host = url.hostname.replace(/^www\./, "");
+    const path = url.pathname === "/" ? "" : url.pathname;
+    // 화면에서 같아 보이는 칩(www 유무·쿼리만 다른 링크)은 첫 링크만 남긴다. 원래 주소는 본문에 그대로 있다.
+    const shown = `${host}${path}`;
+    if (seen.has(shown)) continue;
+    seen.add(shown);
+    chips.push({ href: url.href, host, path });
   }
   return chips;
 }
