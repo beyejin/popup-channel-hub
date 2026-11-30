@@ -8,7 +8,7 @@
 
 GitHub Actions의 `verify`와 Vercel 배포는 별도 검사다. 현재 workflow는 `main` 푸시와 PR에서 `verify`와 빌드를 실행한다. Vercel Hobby는 비공개 저장소에서 협업자 커밋을 배포하지 않고, Hobby 팀 소유자가 작성한 커밋만 배포한다([Vercel 협업 문제 해결](https://vercel.com/docs/deployments/troubleshoot-project-collaboration#hobby-teams)).
 
-그래서 협업자 커밋은 GitHub Actions가 통과해도 Vercel에서 `Deployment was blocked`가 될 수 있다. 확인 기록상 소유자 작성 커밋 `5c7eb63`은 Vercel Production 배포가 완료됐고, 뒤이은 협업자 작성 커밋 `8f5949a`는 배포가 차단됐다. 현재 `main`의 `fbbec4c`는 소유자 작성 커밋이며, 이 작업에서는 해당 커밋의 Vercel 상태를 확인하지 않았다.
+그래서 협업자 커밋은 GitHub Actions가 통과해도 Vercel에서 `Deployment was blocked`가 될 수 있다. 확인 기록상 소유자 작성 커밋 `5c7eb63`은 Vercel Production 배포가 완료됐고, 뒤이은 협업자 작성 커밋 `8f5949a`는 배포가 차단됐다. 문서 작성 시점의 최신 `main` 커밋 `fbbec4c`는 소유자 작성 커밋이며, 이 작업에서는 해당 커밋의 Vercel 상태를 확인하지 않았다.
 
 ## 제안
 

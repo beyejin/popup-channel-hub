@@ -62,7 +62,7 @@ npm run dev
 - [x] 배포 환경 설정: Vercel에 GitHub 저장소 연결·Production 배포, Supabase Cron 5분 호출 설정 및 실제 실행 확인
 - [x] Vercel 커밋 이메일: 이 checkout에 GitHub ID 기반 `noreply`를 설정하고 `.local` 주소 금지 규칙을 [AGENTS.md](AGENTS.md)에 기록
 - [x] Vercel 배포 사례 기록: 소유자 작성 `5c7eb63` Production 완료, 협업자 작성 `8f5949a` 배포 차단
-- [ ] 최신 `main` (`fbbec4c`) Vercel 배포 상태 재확인 및 Hobby 배포 작성자 운영안 팀 검토 ([ADR 0016](docs/adr/0016-비공개저장소-Vercel-Hobby-배포운영.md))
+- [ ] 최신 앱 코드 커밋 (`fbbec4c`) Vercel 배포 상태 재확인 및 Hobby 배포 작성자 운영안 팀 검토 ([ADR 0016](docs/adr/0016-비공개저장소-Vercel-Hobby-배포운영.md))
 - [x] Supabase Free 플랜의 일시 중지 조건 확인: 7일 동안 DB 활동이 낮으면 자동 중지될 수 있음. 5분 Gmail 크론이 DB를 주기적으로 조회·갱신하지만 중지 제외를 보장하진 않으므로 소유자 경고 메일 확인 필요 ([공식 안내](https://supabase.com/docs/guides/platform/free-project-pausing))
 - [x] Vitest 설치와 테스트 스크립트 설정
 - [x] IntelliJ HTTP Client로 API 확인 ([summary.http](app/api/summary/summary.http): 잘못된 요청 400 확인, 정상 요청은 API 키가 없어 502까지만 확인)
