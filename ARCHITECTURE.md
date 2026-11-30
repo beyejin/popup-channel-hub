@@ -6,15 +6,15 @@
 
 흐름: 채널 연결(`lib/connections/*`) → `mergeImport`로 공통 메시지 저장(`lib/messages/`) → 상대별 대화(`lib/conversations/`)·검색(`lib/search/`) → `app/` 화면과 API.
 
-| 기능                  | 담당 경로                                                                               | 담당 |
-| --------------------- | --------------------------------------------------------------------------------------- | ---- |
-| 로그인·DB             | `lib/auth/`, `lib/db/`                                                                  | 예진 |
-| Gmail 연결            | `lib/connections/gmail/`, `app/api/connections/gmail/`                                  | 예진 |
-| 공통 메시지·저장소    | `lib/messages/`                                                                         | 예진 |
-| 상대별 대화·검색, API | `lib/conversations/`, `lib/search/`, `app/api/` (슬랙 경로 제외)                        | 예진 |
-| 슬랙 연결             | `lib/connections/slack/`, `app/api/connections/slack/`                                  | 태웅 |
-| 화면                  | `app/inbox/`, `app/connections/`, `app/login/`, `lib/quotes/`                           | 태웅 |
-| 카톡·인스타 조사      | `docs/adr/0001-카톡-데이터-입력-방식.md`, `docs/adr/0006-인스타-DM-데이터-입력-방식.md` | 태웅 |
+| 기능                  | 담당 경로                                                                                                 | 담당 |
+| --------------------- | --------------------------------------------------------------------------------------------------------- | ---- |
+| 로그인·DB             | `lib/auth/`, `lib/db/`                                                                                    | 예진 |
+| Gmail 연결            | `lib/connections/gmail/`, `app/api/connections/gmail/`                                                    | 예진 |
+| 공통 메시지·저장소    | `lib/messages/`                                                                                           | 예진 |
+| 상대별 대화·검색, API | `lib/conversations/`, `lib/search/`, `app/api/` (슬랙 경로 제외)                                          | 예진 |
+| 슬랙 연결             | `lib/connections/slack/`, `app/api/connections/slack/`                                                    | 태웅 |
+| 화면                  | `app/inbox/`, `app/connections/`, `app/login/`, `lib/quotes/`                                             | 태웅 |
+| 카톡·인스타 조사      | `docs/adr/channels/0001-카톡-데이터-입력-방식.md`, `docs/adr/channels/0006-인스타-DM-데이터-입력-방식.md` | 태웅 |
 
 ## 공통 메시지 형식
 

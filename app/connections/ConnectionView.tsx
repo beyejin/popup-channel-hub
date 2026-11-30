@@ -133,6 +133,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const results = useCallbackResults();
   const [lookups, setLookups] = useState<Partial<Record<SourceChannel, Lookup>>>({});
   const [activeChannel, setActiveChannel] = useState<SourceChannel>();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [openedFromPicker, setOpenedFromPicker] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState("");
@@ -143,6 +145,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const pickerTriggerRef = useRef<HTMLButtonElement>(null);
+  const detailBackRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (preview) return;
@@ -163,8 +167,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (activeChannel && dialog && !dialog.open) dialog.showModal();
-  }, [activeChannel]);
+    if ((activeChannel || pickerOpen) && dialog && !dialog.open) dialog.showModal();
+  }, [activeChannel, pickerOpen]);
+
+  useEffect(() => {
+    if (activeChannel && openedFromPicker) detailBackRef.current?.focus();
+  }, [activeChannel, openedFromPicker]);
 
   function stateOf(channel: SourceChannel): ConnectionState {
     if (preview) return "disconnected";
@@ -179,6 +187,28 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   function openChannel(channel: SourceChannel, trigger: HTMLButtonElement) {
     triggerRef.current = trigger;
+    setPickerOpen(false);
+    setOpenedFromPicker(false);
+    setConfirming(false);
+    setDisconnectError("");
+    setPeriodDraft(undefined);
+    setPeriodResult(undefined);
+    setActiveChannel(channel);
+  }
+
+  function openPicker(trigger: HTMLButtonElement) {
+    triggerRef.current = trigger;
+    setActiveChannel(undefined);
+    setPickerOpen(true);
+    setOpenedFromPicker(false);
+    setConfirming(false);
+    setDisconnectError("");
+  }
+
+  function selectFromPicker(channel: SourceChannel, trigger: HTMLButtonElement) {
+    pickerTriggerRef.current = trigger;
+    setPickerOpen(false);
+    setOpenedFromPicker(true);
     setConfirming(false);
     setDisconnectError("");
     setPeriodDraft(undefined);
@@ -256,6 +286,11 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const selectedPeriod = periodDraft ?? gmail?.periodMonths;
   const notice = gmail ? importNotice(gmail) : undefined;
   const destination = preview ? "/preview" : "/inbox";
+  const connectedChannels = CHANNELS.filter(({ channel }) => stateOf(channel) === "connected");
+  const isLoading =
+    !preview &&
+    Object.keys(LOOKUPS).some((channel) => lookups[channel as SourceChannel] === undefined);
+  const hasLookupError = Object.values(lookups).some((status) => status === "failed");
   const callbackError = CHANNELS.find(({ channel }) => {
     const result = fromCallback(results.get(channel));
     return result === "failed" || result === "denied";
@@ -263,81 +298,173 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   return (
     <main className="connect-page">
-      <header className="connect-top">
-        <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
-          ‹
+      <aside className="connect-sidebar" aria-label="주 메뉴">
+        <Link className="connect-brand" href={destination}>
+          <span className="connect-brand-mark" aria-hidden="true">
+            <i />
+            <i />
+          </span>
+          <span>팝업 채널 허브</span>
         </Link>
-        {!preview && (
-          <button
-            className="connect-logout"
-            type="button"
-            disabled={signingOut}
-            onClick={() => {
-              void signOut();
-            }}
+        <nav className="connect-nav">
+          <Link className="connect-nav-link" href={destination}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 7.5h17v12h-17zM3.5 8l8.5 6 8.5-6" />
+            </svg>
+            받은편지함
+          </Link>
+          <Link
+            className="connect-nav-link is-current"
+            href={preview ? "/preview/channels" : "/connections"}
+            aria-current="page"
           >
-            {signingOut ? "로그아웃 중…" : "로그아웃"}
-          </button>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 8V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V8M8 16v2.5a2.5 2.5 0 0 0 2.5 2.5h3a2.5 2.5 0 0 0 2.5-2.5V16M4 9h16v6H4z" />
+            </svg>
+            계정 연동
+          </Link>
+        </nav>
+        {!preview && (
+          <div className="connect-sidebar-footer">
+            <button
+              className="connect-logout"
+              type="button"
+              disabled={signingOut}
+              onClick={() => {
+                void signOut();
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10" />
+              </svg>
+              {signingOut ? "로그아웃 중…" : "로그아웃"}
+            </button>
+          </div>
         )}
-      </header>
-      <div className="connect-layout">
-        <section className="connect-intro">
-          <h1>계정 연동</h1>
-        </section>
-        <section className="connect-content" aria-label="연동할 계정">
-          {signOutError && (
-            <p className="connection-feedback" role="alert">
-              {signOutError}
-            </p>
-          )}
-          {callbackError && (
-            <p className="connection-feedback" role="status">
-              {fromCallback(results.get(callbackError.channel)) === "denied"
-                ? `${CHANNEL_LABELS[callbackError.channel]} 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다.`
-                : `${CHANNEL_LABELS[callbackError.channel]} 연결을 완료하지 못했습니다. 다시 시도해 주세요.`}
-            </p>
-          )}
-          <div className="channel-choices">
-            {CHANNELS.map(({ channel }) => {
-              const connected = stateOf(channel) === "connected";
-              return (
-                <button
-                  type="button"
-                  key={channel}
-                  className={`channel-choice ${connected ? "is-selected" : ""}`}
-                  aria-label={`${CHANNEL_LABELS[channel]}${connected ? " 연결됨" : ""}`}
-                  onClick={(event) => {
-                    openChannel(channel, event.currentTarget);
-                  }}
+      </aside>
+      <section className="connect-stage">
+        <header className="connect-top">
+          <p>계정 및 채널</p>
+          <Link className="connect-inbox-link" href={destination}>
+            받은편지함으로 이동 <span aria-hidden="true">→</span>
+          </Link>
+        </header>
+        <div className="connect-layout">
+          <header className="connect-intro">
+            <p className="connect-eyebrow">ACCOUNTS</p>
+            <h1>계정 연동</h1>
+            <p>받은편지함에 연결된 계정을 확인하고 채널을 추가할 수 있어요.</p>
+          </header>
+          <section className="connect-content" aria-label="연결된 계정">
+            {signOutError && (
+              <p className="connection-feedback" role="alert">
+                {signOutError}
+              </p>
+            )}
+            {callbackError && (
+              <p className="connection-feedback" role="status">
+                {fromCallback(results.get(callbackError.channel)) === "denied"
+                  ? CHANNEL_LABELS[callbackError.channel] +
+                    " 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다."
+                  : CHANNEL_LABELS[callbackError.channel] +
+                    " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
+              </p>
+            )}
+            {hasLookupError && (
+              <p className="connection-feedback" role="status">
+                일부 연결 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.
+              </p>
+            )}
+            <div className="section-heading">
+              <div>
+                <h2>연결된 계정</h2>
+                <p>연결된 서비스의 대화가 받은편지함에 모입니다.</p>
+              </div>
+              {connectedChannels.length > 0 && (
+                <span
+                  className="account-count"
+                  aria-label={`연결된 계정 ${String(connectedChannels.length)}개`}
                 >
-                  <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                    <Image src={`/channel-icons/${channel}.jpg`} alt="" width={64} height={64} />
-                  </span>
-                  <span className="choice-text">
-                    <strong>{CHANNEL_LABELS[channel]}</strong>
-                  </span>
-                  {connected && (
-                    <span className="choice-check" aria-hidden="true">
-                      ✓
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          <div className="choose-footer">
-            <Link className="connect-primary" href={destination}>
-              계속
-            </Link>
-          </div>
-        </section>
-      </div>
+                  {connectedChannels.length}
+                </span>
+              )}
+            </div>
+            {connectedChannels.length > 0 ? (
+              <ul className="account-list">
+                {connectedChannels.map(({ channel }) => {
+                  const channelLookup = lookups[channel];
+                  const accountName =
+                    typeof channelLookup === "object" ? channelLookup.account : undefined;
+                  return (
+                    <li key={channel}>
+                      <button
+                        type="button"
+                        className="account-row"
+                        aria-label={CHANNEL_LABELS[channel] + " 계정 관리"}
+                        onClick={(event) => {
+                          openChannel(channel, event.currentTarget);
+                        }}
+                      >
+                        <span className={"account-icon " + channel} aria-hidden="true">
+                          <Image
+                            src={"/channel-icons/" + channel + ".jpg"}
+                            alt=""
+                            width={48}
+                            height={48}
+                          />
+                        </span>
+                        <span className="account-copy">
+                          <strong>{CHANNEL_LABELS[channel]}</strong>
+                          <small>{accountName ?? "연결된 계정"}</small>
+                        </span>
+                        <span className="account-status">
+                          <span className="status-dot" aria-hidden="true" />
+                          연결됨
+                        </span>
+                        <span className="account-manage">
+                          관리 <span aria-hidden="true">›</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="account-empty" role="status">
+                <span className="empty-mark" aria-hidden="true">
+                  ＋
+                </span>
+                <strong>
+                  {isLoading ? "연결 계정을 확인하고 있어요" : "아직 연결된 계정이 없어요"}
+                </strong>
+                <p>
+                  {isLoading ? "잠시만 기다려 주세요." : "채널을 연결하면 대화가 여기에 모여요."}
+                </p>
+              </div>
+            )}
+            <div className="connect-add-wrap">
+              <p>더 연결할 채널이 있나요?</p>
+              <button
+                className="connect-add"
+                type="button"
+                onClick={(event) => {
+                  openPicker(event.currentTarget);
+                }}
+              >
+                <span aria-hidden="true">＋</span> 채널 추가
+              </button>
+            </div>
+          </section>
+        </div>
+      </section>
       <dialog
         ref={dialogRef}
         className="channel-dialog"
         aria-labelledby="channel-dialog-title"
         onClose={() => {
+          setPickerOpen(false);
           setActiveChannel(undefined);
+          setOpenedFromPicker(false);
           setConfirming(false);
           triggerRef.current?.focus();
         }}
@@ -345,19 +472,87 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
-        {active && (
-          <div className="channel-sheet">
-            <div className="sheet-header">
+        {pickerOpen && !active && (
+          <section className="channel-picker">
+            <div className="picker-header">
+              <div>
+                <p className="connect-eyebrow">CHANNELS</p>
+                <h2 id="channel-dialog-title">채널 추가</h2>
+                <p>받은편지함에 연결할 서비스를 선택하세요.</p>
+              </div>
               <button
                 className="sheet-close"
                 type="button"
                 aria-label="닫기"
-                onClick={() => {
-                  dialogRef.current?.close();
-                }}
+                onClick={() => dialogRef.current?.close()}
               >
                 ×
               </button>
+            </div>
+            <div className="picker-grid">
+              {CHANNELS.map(({ channel, blockedReason }) => {
+                const channelState = stateOf(channel);
+                const badge =
+                  channelState === "connected"
+                    ? "연결됨"
+                    : blockedReason
+                      ? "준비 중"
+                      : channelState === "failed" || channelState === "denied"
+                        ? "확인 필요"
+                        : channelState === "unknown" && !preview
+                          ? "확인 중"
+                          : "연결하기";
+                return (
+                  <button
+                    type="button"
+                    key={channel}
+                    className={
+                      "picker-option" +
+                      (channelState === "connected" ? " is-connected" : "") +
+                      (blockedReason ? " is-blocked" : "")
+                    }
+                    aria-label={CHANNEL_LABELS[channel] + ", " + badge}
+                    onClick={(event) => {
+                      selectFromPicker(channel, event.currentTarget);
+                    }}
+                  >
+                    <span className={"picker-icon " + channel} aria-hidden="true">
+                      <Image
+                        src={"/channel-icons/" + channel + ".jpg"}
+                        alt=""
+                        width={56}
+                        height={56}
+                      />
+                    </span>
+                    <strong>{CHANNEL_LABELS[channel]}</strong>
+                    <small>{badge}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+        {active && (
+          <div className="channel-sheet">
+            <div className="sheet-header">
+              {openedFromPicker ? (
+                <button
+                  className="sheet-back"
+                  type="button"
+                  aria-label="채널 목록으로 돌아가기"
+                  onClick={() => {
+                    setActiveChannel(undefined);
+                    setPickerOpen(true);
+                    setConfirming(false);
+                    window.requestAnimationFrame(() => pickerTriggerRef.current?.focus());
+                  }}
+                  ref={detailBackRef}
+                >
+                  ‹
+                </button>
+              ) : (
+                <span className="sheet-header-spacer" />
+              )}
               <a
                 className="sheet-browser-login"
                 href={active.browserLoginUrl}
@@ -367,16 +562,30 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               >
                 브라우저에서 로그인하기 <span aria-hidden="true">↗</span>
               </a>
+              <button
+                className="sheet-close"
+                type="button"
+                aria-label="닫기"
+                onClick={() => dialogRef.current?.close()}
+              >
+                ×
+              </button>
             </div>
             <div className="sheet-content">
-              <span className="sheet-icon">
+              <span className={"sheet-icon " + active.channel}>
                 <Image src={`/channel-icons/${active.channel}.jpg`} alt="" width={72} height={72} />
               </span>
-              <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]} 연동</h2>
+              <p className="connect-eyebrow">CHANNEL ACCOUNT</p>
+              <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]}</h2>
               {activeState === "connected" ? (
-                <p>{account ? `${account} 계정이 연결되어 있습니다.` : "연결되어 있습니다."}</p>
+                <>
+                  <p className="sheet-connected">
+                    <span className="status-dot" aria-hidden="true" /> 연결됨
+                  </p>
+                  <p className="sheet-account">{account ?? "연결된 계정"}</p>
+                </>
               ) : active.blockedReason ? (
-                <p>현재 이 채널은 연결할 수 없습니다.</p>
+                <p className="sheet-note is-warning">{active.blockedReason}</p>
               ) : (
                 <p>{active.scope}</p>
               )}

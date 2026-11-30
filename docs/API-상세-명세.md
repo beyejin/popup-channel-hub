@@ -1,7 +1,7 @@
 # 상대와 검색 API 상세 명세
 
 - 상태: `proposed` · 기존 PRD와 TSD의 구현 제안. 구현 완료를 뜻하지 않는다.
-- 관련: [TSD 6장](TSD.md#6-api-설계초안), [테스트](TEST_CASE.md), [상대 묶기 결정](adr/0010-상대-묶기와-동일인-합치기.md)
+- 관련: [TSD 6장](TSD.md#6-api-설계초안), [테스트](TEST_CASE.md), [상대 묶기 결정](adr/data-identity/0010-상대-묶기와-동일인-합치기.md)
 
 ## 공통 계약
 

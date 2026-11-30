@@ -28,6 +28,7 @@ import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
 import { MailThread } from "./MailThread";
 import { MessageBody } from "./MessageBody";
+import { attachmentKind, ATTACHMENT_KIND_LABELS } from "./attachments";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
 import {
@@ -792,7 +793,9 @@ export function InboxView({
                           {message.attachmentNames.length > 0 && (
                             <div className="attachments" aria-label="첨부 파일">
                               {message.attachmentNames.map((name, index) => (
-                                <span key={`${String(index)}-${name}`}>⌁ {name}</span>
+                                <span key={`${String(index)}-${name}`}>
+                                  {ATTACHMENT_KIND_LABELS[attachmentKind(name)]} · {name}
+                                </span>
                               ))}
                             </div>
                           )}

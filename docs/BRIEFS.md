@@ -56,7 +56,7 @@ popup-channel-hub 저장소에서 슬랙 연결, 화면 마무리, 카톡·인�
 
 C. 슬랙 연결 (ADR 0005, TSD 4-2)
 1. 구현 전에 슬랙 API 약관에서 메시지 저장 조항과 필요한 권한(scope)을 확인해 ADR 0005에 적습니다. 저장이 막히면 멈추고 예진에게 알립니다.
-2. /api/connections/slack/start·callback: 슬랙 앱 설치와 연결을 만듭니다. 토큰은 사용자별 연결 행에 암호화해 저장합니다([ADR 0014](adr/0014-슬랙-연결-소유권.md)).
+2. /api/connections/slack/start·callback: 슬랙 앱 설치와 연결을 만듭니다. 토큰은 사용자별 연결 행에 암호화해 저장합니다([ADR 0014](adr/channels/0014-슬랙-연결-소유권.md)).
 3. 처음 연결하면 최근 60일의 DM·그룹 DM·채널·스레드 답글을 가져와 Message[]로 바꿉니다. 끊기면 이어서 가져옵니다.
 4. /api/connections/slack/events: 새 메시지 이벤트를 받고, 서명이 맞지 않는 요청은 거절합니다.
 
