@@ -49,7 +49,6 @@ describe("TC-S28 답장 메일의 인용문 접기", () => {
     expect(splitQuotedText("> 인용만 있음")).toEqual({ body: "> 인용만 있음" });
   });
 
-  // Outlook·네이버 메일 형식은 알려진 형식 기준이며 실제 메일 대조 전이다.
   it("Outlook 영어 머리 블록(밑줄 구분선 + From/Sent/To/Subject) 이후를 떼어 낸다", () => {
     const quoted = [
       "________________________________",
@@ -97,6 +96,73 @@ describe("TC-S28 답장 메일의 인용문 접기", () => {
 
     expect(splitQuotedText(`네, 금요일 좋습니다.\n\n${quoted}`)).toEqual({
       body: "네, 금요일 좋습니다.",
+      quoted,
+    });
+  });
+
+  // 공개 예시의 머리글 형식만 참고하고 날짜, 이름, 제목, 본문은 합성했다.
+  const outlookQuote = [
+    "________________________________",
+    "",
+    "From: 테스트 발신자",
+    "Sent: Monday, November 30, 2026 9:00 AM",
+    "To: 테스트 수신자",
+    "Cc: 테스트 참조인",
+    "Subject: 전시 일정",
+    "",
+    "설치는 오후에 시작합니다.",
+  ].join("\n");
+
+  const naverQuote = [
+    "-----Original Message-----",
+    "보낸사람: 테스트 발신자",
+    "받는사람: 테스트 수신자",
+    "참조: 테스트 참조인",
+    "날짜:2026.11.30 오전 9:00:00 (GMT+09:00)",
+    "제목: 전시 일정",
+    "",
+    "설치는 오후에 시작합니다.",
+  ].join("\n");
+
+  it("Outlook 답장에서는 구분선 뒤에 빈 줄이 있어도 구분선부터 접는다", () => {
+    const body = "안내 감사합니다.\n오후에 뵙겠습니다.";
+    const text = `${body}\n\n${outlookQuote}`;
+
+    expect(splitQuotedText(text, { subject: "RE: 전시 일정" })).toEqual({
+      body,
+      quoted: outlookQuote,
+    });
+  });
+
+  it("네이버 메일 앱의 한국어 머리 블록은 날짜 뒤 공백이 없어도 접는다", () => {
+    const body = "안내 감사합니다.\r\n오후에 뵙겠습니다.";
+    const quoted = naverQuote.replaceAll("\n", "\r\n");
+    const text = `${body}\r\n\r\n${quoted}`;
+
+    expect(splitQuotedText(text, { subject: "RE: 전시 일정" })).toEqual({
+      body,
+      quoted,
+    });
+  });
+
+  it("Outlook 전달 메일의 머리글과 그 안의 Gmail 답장 이력을 그대로 둔다", () => {
+    const text = `참고 부탁드립니다.\n\n${outlookQuote}\n\nOn Mon, Nov 30, 2026, Test Sender wrote:\n> 오전은 어렵습니다.`;
+
+    expect(splitQuotedText(text, { subject: "FW: RE: 전시 일정" })).toEqual({ body: text });
+  });
+
+  it("네이버 전달 메일 끝에 > 인용이 포함되어도 전달 본문 전체를 그대로 둔다", () => {
+    const text = `참고 부탁드립니다.\n\n${naverQuote}\n\n> 오전은 어렵습니다.`;
+
+    expect(splitQuotedText(text, { subject: "Fwd: 전시 일정" })).toEqual({ body: text });
+  });
+
+  it("네이버 답장의 이전 메일에 Gmail 전달 이력이 있어도 바깥 답장 경계에서 접는다", () => {
+    const body = "안내 감사합니다.";
+    const quoted = `${naverQuote}\n\n---------- Forwarded message ---------\nFrom: 테스트 발신자\n오전은 어렵습니다.`;
+
+    expect(splitQuotedText(`${body}\n\n${quoted}`, { subject: "RE: Fwd: 전시 일정" })).toEqual({
+      body,
       quoted,
     });
   });

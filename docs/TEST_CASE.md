@@ -239,15 +239,14 @@
 - [ ] **행동:** 슬랙 상대 A 후보를 거절한 뒤 후보 목록을 다시 조회한다.
 - [ ] **Expected response:** 슬랙 상대 A가 후보에 나오지 않는다. 두 상대는 따로 남아 있다.
 
-### TC-S28 — 답장 메일의 인용문 접기
+### TC-S28 — 답장 인용 접기와 전달 원문 표시
 
-- [ ] **Endpoint:** 미정 (화면 표시용 본문 분리. 로직은 `lib/quotes`)
-- [ ] **Request:** 미정
-
-- [ ] **근거:** [PRD 가정 A-13](prd.md#9-3-가정)
-- [ ] **준비:** 본문 뒤에 이전 메일이 붙은 답장 메일. 인용은 `>` 줄 블록, Gmail 인용 머리줄(`…님이 작성:`, `On … wrote:`) 이후, Outlook 머리 블록(밑줄 구분선과 `From:/Sent:/To:/Subject:` 또는 `보낸 사람:/보낸 날짜:/받는 사람:/제목:`), 네이버 메일 머리 블록(`-----Original Message-----`와 `From:/To:/Sent:/Subject:`)이다. 비교용으로 인용이 없는 메일, 본문 중간에 `>` 줄이나 `From:` 줄 하나만 있는 메일, Gmail 전달(`Forwarded message`) 메일, 제목이 `FW:`·`Fwd:`·`전달:`인 Outlook·네이버 전달 메일을 준비한다. Outlook·네이버 형식은 알려진 형식 기준이며 실제 메일 대조 전이다.
-- [ ] **행동:** 각 메일 본문을 대화에 표시한다.
-- [ ] **Expected response:** 답장 메일은 새로 쓴 본문만 보이고 인용 부분(구분선부터)은 접혀 있다. 인용이 없는 메일, 본문 중간의 `>`·`From:` 줄, 전달 메일은 접지 않고 원문 그대로 보인다. 원문은 바뀌지 않는다.
+- [ ] **범위:** `lib/quotes` 표시용 본문 분리와 받은편지함 대화 화면.
+- [ ] **근거:** [PRD 상대별 대화](prd.md#6-3-상대별-대화)
+- [ ] **준비:** 합성 Outlook 답장에는 밑줄 구분선과 빈 줄, 영문 `From:/Sent:/To:/Cc:/Subject:` 또는 한국어 머리글을 넣는다. 합성 네이버 답장에는 `-----Original Message-----`와 한·영 머리글을 넣고 CRLF 줄바꿈, 날짜 구분 콜론 바로 뒤에 값이 붙는 사례도 확인한다.
+- [ ] **회귀 사례:** 본문 중간의 `>`·`From:` 한 줄, 본문 없는 인용, Gmail 답장 머리줄과 끝의 `>` 인용, Gmail 전달 구분선. Outlook·네이버 전달 메일에는 제목 접두어와 함께 이전 답장 이력인 `On … wrote:` 또는 `>` 인용을 넣는다. 네이버 답장의 이전 메일에 Gmail 전달 구분선이 들어간 사례도 준비한다.
+- [ ] **기대 결과:** 답장의 새 본문은 펼쳐지고 이전 메일은 구분선부터 접힌다. 답장 안의 Gmail 전달 이력은 바깥 인용과 함께 접힌다. `FW:`·`Fwd:`·`전달:` 또는 대괄호형 전달 제목과 Gmail의 바깥쪽 전달 구분선은 이전 답장 이력까지 펼친다. 단독 머리줄, 본문 중간의 `>`·`From:` 줄과 인용만 있는 메일은 전체가 보인다. 저장된 원문은 유지된다.
+- [ ] **검증 자료:** 공개 사례의 머리글 구조를 참고해 입력을 합성했다. 직접 송수신은 미검증이다. [Microsoft Outlook 도움말](https://support.microsoft.com/en-us/outlook/create-reply-to-or-forward-email-messages-in-outlook-on-the-web) · [Outlook 머리글 공개 사례](https://learn.microsoft.com/en-us/answers/questions/4731546/new-outlook-from-sent-to-subject-header-in-replies) · [네이버 머리글 공개 사례](https://github.com/commerce-api-naver/commerce-api/discussions/2216)
 
 ### TC-S29 — 같은 사람 합치기 되돌리기
 

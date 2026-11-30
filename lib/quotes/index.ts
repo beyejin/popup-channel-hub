@@ -8,18 +8,16 @@ export interface SplitText {
 }
 
 export interface SplitOptions {
-  /** 메일 제목. 전달(FW:, Fwd:, 전달:) 메일이면 Outlook·네이버 머리 블록을 접지 않는다 */
+  /** 메일 제목. 전달(FW:, Fwd:, 전달:) 메일이면 본문 전체를 보여 준다. */
   subject?: string;
 }
 
 // Gmail 인용 머리줄. 한국어: "…님이 작성:", 영어: "On … wrote:"
 const QUOTE_HEADER = [/님이 작성:\s*$/, /^On .+ wrote:\s*$/];
 
-// NOTE: Gmail 전달 메일의 원문은 사용자가 일부러 붙인 내용이라 접지 않고 그대로 보여 준다.
 const GMAIL_FORWARD = /^-{5,}\s*Forwarded message\s*-{5,}$/i;
 
 // Outlook·네이버 메일의 이전 메일 머리 블록. 답장과 전달이 같은 모양이라 제목으로 전달을 가린다.
-// NOTE: 알려진 형식 기준이며 실제 Outlook·네이버 메일과 대조하기 전이다.
 const BLOCK_SEPARATORS = [/^_{10,}$/, /^-{5,}\s*Original Message\s*-{5,}$/i];
 const HEADER_FIELDS = {
   from: /^(From|보낸 ?사람)\s*:/i,
@@ -67,7 +65,8 @@ function headerBlockStart(lines: string[]): number {
   for (let index = 0; index < lines.length; index += 1) {
     const line = (lines.at(index) ?? "").trim();
     if (BLOCK_SEPARATORS.some((separator) => separator.test(line))) {
-      if (isHeaderBlock(lines, index + 1)) return index;
+      const fromIndex = lines.at(index + 1)?.trim() === "" ? index + 2 : index + 1;
+      if (isHeaderBlock(lines, fromIndex)) return index;
     } else if (HEADER_FIELDS.from.test(line) && isHeaderBlock(lines, index)) {
       return index;
     }
@@ -78,17 +77,20 @@ function headerBlockStart(lines: string[]): number {
 /** 인용이 시작되는 줄을 찾아 본문과 인용으로 나눈다. 본문이 비면 접지 않는다. */
 export function splitQuotedText(bodyText: string, options: SplitOptions = {}): SplitText {
   const text = bodyText.trimEnd();
-  const lines = text.split("\n");
-  if (lines.some((line) => GMAIL_FORWARD.test(line.trim()))) return { body: text };
+  if (FORWARD_SUBJECT.test(options.subject ?? "")) return { body: text };
 
-  const isForward = options.subject !== undefined && FORWARD_SUBJECT.test(options.subject);
+  const lines = text.split("\n");
   const starts = [
     lines.findIndex((line) => QUOTE_HEADER.some((pattern) => pattern.test(line.trim()))),
-    isForward ? -1 : headerBlockStart(lines),
+    headerBlockStart(lines),
     trailingQuoteStart(lines),
   ].filter((index) => index !== -1);
   if (starts.length === 0) return { body: text };
   const start = Math.min(...starts);
+
+  // 먼저 나온 Gmail 전달 구분선은 원문을 보존한다. 접힐 답장 내부에 있으면 함께 접는다.
+  const forwardedAt = lines.findIndex((line) => GMAIL_FORWARD.test(line.trim()));
+  if (forwardedAt !== -1 && forwardedAt < start) return { body: text };
 
   const body = lines.slice(0, start).join("\n").trimEnd();
   if (body === "") return { body: text };
