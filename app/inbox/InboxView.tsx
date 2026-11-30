@@ -26,6 +26,7 @@ import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { findLinks } from "./links";
+import { splitPreview, tidyEmailText } from "./text";
 import { fullTimeLabel, groupChatTimeline, listTimeLabel, messageTimeLabel } from "./time";
 
 // 서버 렌더와 하이드레이션 중에는 null을 돌려 상대 표기("오늘" 등)를 쓰지 않고,
@@ -74,9 +75,17 @@ function MessageBody({
 }) {
   if (bodyText === undefined) return <p>(본문 없음)</p>;
   const { body, quoted } = splitQuotedText(bodyText, { subject });
+  // 메일은 구분선과 긴 주소를 정리하고, 긴 본문은 앞부분만 먼저 보여 준다.
+  const { head, rest } = showLinks ? splitPreview(tidyEmailText(body)) : { head: body };
   return (
     <>
-      <p className="message-text">{body}</p>
+      <p className="message-text">{head}</p>
+      {rest !== undefined && (
+        <details className="quoted">
+          <summary>이어서 보기</summary>
+          <p className="message-text">{rest}</p>
+        </details>
+      )}
       {showLinks && <LinkChips text={body} />}
       {quoted !== undefined && (
         <details className="quoted">
@@ -86,6 +95,10 @@ function MessageBody({
       )}
     </>
   );
+}
+
+function channelGlyph(channel: SourceChannel): string {
+  return channel === "gmail" ? "M" : channel === "slack" ? "✳" : channel === "kakao" ? "K" : "◎";
 }
 
 const ALL_CHANNELS = "all";
@@ -386,42 +399,32 @@ export function InboxView({
   return (
     <main className="hub-shell">
       <aside className="hub-nav" aria-label="주 메뉴">
-        <div className="hub-brand">
-          <strong>팝업 채널 허브</strong>
+        <div className="hub-brand" title="팝업 채널 허브">
+          팝
         </div>
-        <div className="nav-section">
-          <span className="nav-label">내 공간</span>
-          <button
-            className={`nav-item ${channelFilter === ALL_CHANNELS ? "selected" : ""}`}
-            onClick={() => {
-              setChannelFilter(ALL_CHANNELS);
-              setQuery("");
-              setIsListShown(true);
-            }}
-          >
-            <span className="nav-icon">▤</span> 모든 대화{" "}
-            <span className="nav-count">{items.length}</span>
-          </button>
-        </div>
-        <div className="nav-section">
-          <div className="nav-label">채널</div>
-          <button
-            className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
-            onClick={() => {
-              selectChannel(ALL_CHANNELS);
-            }}
-          >
-            <span className="all-channel">✳</span> 전체 채널
-          </button>
-          {DISPLAY_CHANNELS.map((channel) => (
+        <button
+          className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
+          title={`전체 채널 (${String(items.length)})`}
+          aria-label="전체 채널"
+          onClick={() => {
+            selectChannel(ALL_CHANNELS);
+          }}
+        >
+          <span className="all-channel">▤</span>
+        </button>
+        {DISPLAY_CHANNELS.map((channel) => {
+          const upcoming = UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel);
+          return (
             <button
               key={channel}
               className={`nav-item ${channelFilter === channel ? "channel-selected" : ""}`}
+              title={`${CHANNEL_LABELS[channel]}${upcoming ? " (준비 중)" : ""}`}
+              aria-label={`${CHANNEL_LABELS[channel]}${upcoming ? " 준비 중" : ""}`}
               onClick={() => {
                 selectChannel(channel);
               }}
             >
-              <span className={`channel-icon ${channel}`}>
+              <span className={`channel-icon ${channel} ${upcoming ? "upcoming" : ""}`}>
                 {channel === "gmail"
                   ? "M"
                   : channel === "slack"
@@ -430,26 +433,23 @@ export function InboxView({
                       ? "K"
                       : "◎"}
               </span>
-              {CHANNEL_LABELS[channel]}
-              {UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel) && (
-                <span className="channel-upcoming">준비 중</span>
-              )}
             </button>
-          ))}
-        </div>
+          );
+        })}
         <div className="nav-bottom">
-          <Link href={preview ? "/preview/channels" : "/connections"} className="connect-link">
-            <span>＋</span> 채널 연결 관리
+          <Link
+            href={preview ? "/preview/channels" : "/connections"}
+            className="connect-link"
+            title="채널 연결 관리"
+            aria-label="채널 연결 관리"
+          >
+            ＋
           </Link>
-          {preview && <div className="sample-note">샘플 데이터 미리보기</div>}
         </div>
       </aside>
       <section className={`hub-list ${!isListShown ? "mobile-hidden" : ""}`} aria-label="대화 목록">
         <div className="list-head">
-          <div>
-            <span className="eyebrow">모든 채널을 한곳에</span>
-            <h1>받은편지함</h1>
-          </div>
+          <h1>받은편지함</h1>
           <Link
             className="list-add"
             href={preview ? "/preview/channels" : "/connections"}
@@ -601,8 +601,18 @@ export function InboxView({
                   open({ kind: item.kind, id: item.id });
                 }}
               >
-                <span className={`person-avatar avatar-${String(index % 4)}`}>
-                  {item.title.replace(/^#/, "").slice(0, 1)}
+                <span className="avatar-wrap">
+                  <span className={`person-avatar avatar-${String(index % 4)}`}>
+                    {item.title.replace(/^#/, "").slice(0, 1)}
+                  </span>
+                  {item.channels.at(0) && (
+                    <span
+                      className={`avatar-badge ${item.channels[0]}`}
+                      title={item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
+                    >
+                      {channelGlyph(item.channels[0])}
+                    </span>
+                  )}
                 </span>
                 <span className="row-content">
                   <span className="row-top">
@@ -610,12 +620,6 @@ export function InboxView({
                     <time>{listTimeLabel(item.lastMessageAt, now)}</time>
                   </span>
                   <span className="row-preview">{item.preview}</span>
-                  <span className="row-bottom">
-                    <span>
-                      {item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
-                      {item.kind === "room" ? " 대화방" : ""}
-                    </span>
-                  </span>
                 </span>
               </button>
             ))
@@ -729,36 +733,48 @@ export function InboxView({
                       key={message.id}
                       id={`message-${message.id}`}
                     >
-                      <div className="message-meta">
-                        <strong>{message.senderLabel}</strong>
-                        <span className={`source-tag ${message.channel}`}>
-                          {CHANNEL_LABELS[message.channel]}
+                      {!message.isMine && (
+                        <span
+                          className={`msg-avatar ${message.showTime ? "" : "ghost"}`}
+                          aria-hidden="true"
+                        >
+                          {message.senderLabel.slice(0, 1)}
                         </span>
-                        {message.isThreadReply && <span className="thread-tag">↳ 스레드 답글</span>}
-                        <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
-                      </div>
-                      <div className="message-card">
-                        {message.subject && (
-                          <strong className="message-subject">{message.subject}</strong>
-                        )}
-                        <MessageBody
-                          bodyText={message.bodyText}
-                          subject={message.subject}
-                          showLinks={message.channel === "gmail"}
-                        />
-                        {message.attachmentNames.length > 0 && (
-                          <div className="attachments" aria-label="첨부 파일">
-                            {message.attachmentNames.map((name, index) => (
-                              <span key={`${String(index)}-${name}`}>⌁ {name}</span>
-                            ))}
-                          </div>
-                        )}
-                        {message.ccNames.length > 0 && (
-                          <details className="quoted">
-                            <summary>참조된 사람 보기</summary>
-                            <p>{message.ccNames.join(", ")}</p>
-                          </details>
-                        )}
+                      )}
+                      <div className="msg-col">
+                        <div className="message-meta">
+                          <strong>{message.senderLabel}</strong>
+                          <span className={`source-tag ${message.channel}`}>
+                            {CHANNEL_LABELS[message.channel]}
+                          </span>
+                          {message.isThreadReply && (
+                            <span className="thread-tag">↳ 스레드 답글</span>
+                          )}
+                          <time>{message.showTime ? messageTimeLabel(message.sentAt) : ""}</time>
+                        </div>
+                        <div className="message-card">
+                          {message.subject && (
+                            <strong className="message-subject">{message.subject}</strong>
+                          )}
+                          <MessageBody
+                            bodyText={message.bodyText}
+                            subject={message.subject}
+                            showLinks={message.channel === "gmail"}
+                          />
+                          {message.attachmentNames.length > 0 && (
+                            <div className="attachments" aria-label="첨부 파일">
+                              {message.attachmentNames.map((name, index) => (
+                                <span key={`${String(index)}-${name}`}>⌁ {name}</span>
+                              ))}
+                            </div>
+                          )}
+                          {message.ccNames.length > 0 && (
+                            <details className="quoted">
+                              <summary>참조된 사람 보기</summary>
+                              <p>{message.ccNames.join(", ")}</p>
+                            </details>
+                          )}
+                        </div>
                       </div>
                     </article>
                   ),
