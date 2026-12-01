@@ -91,7 +91,7 @@ lib/search/             검색
 - 상대 목록과 조회 API는 답변 상태 필드 없이 대화 이력과 미리보기 등 표시 데이터를 반환한다.
 - 첨부는 채널별로 제한한다(TC-S43). Gmail은 MIME의 파일 이름만 `attachment_names`에 사용자·연결 범위로 저장한다. 사용자가 미리보기를 요청하면 로그인 사용자와 연결 소유권을 확인한 뒤 Gmail API에서 해당 첨부를 가져와 10 MiB 이하 PDF·PNG·JPG·JPEG·GIF·WebP만 인라인 응답으로 보낸다. 서버에 첨부 바이너리를 저장하지 않는다.
 - Slack은 연결 사용자가 읽을 수 있는 메시지 응답의 `files[].name`만 화면 메모리에 둔다. 별도 `files.info` 호출, `files:read` 권한, 첨부 URL·바이너리 처리는 하지 않는다. KakaoTalk은 접근성 트리에서 안정적인 파일명이 확인되지 않았고, Instagram은 현재 요청·변환 필드에 첨부가 없어 표시하지 않는다.
-- MIME 종류 대신 파일명 확장자를 기준으로 미리보기 형식을 제한한다. 그 외 형식과 10 MiB 초과 파일은 미리보기를 제공하지 않는다. 첨부 이름과 내용은 검색·AI 처리 대상에서 제외한다. Gmail 첨부의 채널별 범위는 [이슈 #2](https://github.com/beyejin/popup-channel-hub/issues/2)에서 구현했으며 팀 합의 여부는 별도로 확인한다.
+- MIME 종류 대신 파일명 확장자를 기준으로 미리보기 형식을 제한한다. 그 외 형식과 10 MiB 초과 파일은 미리보기를 제공하지 않는다. 첨부 이름과 내용은 검색·AI 처리 대상에서 제외한다. 담당자가 결정한 Gmail 첨부 범위와 근거는 [이슈 #2](https://github.com/beyejin/popup-channel-hub/issues/2)와 [ADR 0020](adr/channels/0020-Gmail-첨부-미리보기.md)에 기록한다.
 
 ### 답장 인용과 전달 메일 표시
 
