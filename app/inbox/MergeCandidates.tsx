@@ -15,6 +15,8 @@ interface Candidate {
 interface Props {
   contactId: string;
   disabled?: boolean;
+  serverEnabled: boolean;
+  localCandidates: { id: string; label: string; channels: string[]; reason: string }[];
   onMerge: (candidateId: string) => Promise<boolean>;
 }
 
@@ -30,8 +32,14 @@ export function MergeCandidates(props: Props) {
   return <CandidatePanel key={props.contactId} {...props} />;
 }
 
-function CandidatePanel({ contactId, disabled = false, onMerge }: Props) {
-  const [open, setOpen] = useState(false);
+function CandidatePanel({
+  contactId,
+  disabled = false,
+  serverEnabled,
+  localCandidates,
+  onMerge,
+}: Props) {
+  const [hiddenLocal, setHiddenLocal] = useState<string[]>([]);
   const [items, setItems] = useState<Candidate[]>([]);
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
@@ -41,7 +49,12 @@ function CandidatePanel({ contactId, disabled = false, onMerge }: Props) {
   const [pendingId, setPendingId] = useState<string>();
   const request = useRef<AbortController | null>(null);
 
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (serverEnabled) void load();
+    return () => request.current?.abort();
+    // 패널은 contactId로 재생성한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverEnabled]);
 
   async function load(nextOffset = 0) {
     request.current?.abort();
@@ -101,7 +114,7 @@ function CandidatePanel({ contactId, disabled = false, onMerge }: Props) {
     try {
       if (!(await onMerge(candidateId))) return;
       setConfirmId(undefined);
-      await load();
+      if (serverEnabled) await load();
     } catch {
       setError("상대를 합치지 못했습니다. 다시 시도해 주세요.");
     } finally {
@@ -112,102 +125,141 @@ function CandidatePanel({ contactId, disabled = false, onMerge }: Props) {
   const busy = disabled || loading || pendingId !== undefined;
   return (
     <section className="merge-candidates" aria-label="같은 사람 추천">
-      <button
-        className="merge-candidates-toggle"
-        type="button"
-        aria-expanded={open}
-        onClick={() => {
-          if (!open) void load();
-          setOpen(!open);
-        }}
-      >
-        같은 사람 추천 <span aria-hidden="true">{open ? "−" : "+"}</span>
-      </button>
-      {open && (
-        <div className="merge-candidates-content">
-          <p>
-            서버에 저장된 다른 채널의 상대 중 이름이나 이메일이 같은 사람을 찾아요. 확인 후 합칠 수
-            있습니다.
-          </p>
-          {loading && <p role="status">추천을 불러오는 중…</p>}
-          {error && (
-            <p className="merge-candidates-error" role="alert">
-              {error}{" "}
-              <button type="button" onClick={() => void load()} disabled={busy}>
-                다시 시도
-              </button>
-            </p>
-          )}
-          {!loading && !error && items.length === 0 && <p>현재 추천할 상대가 없습니다.</p>}
-          {items.length > 0 && (
-            <ul>
-              {items.map(({ contact, matchedBy }) => (
-                <li key={contact.id}>
-                  <div className="merge-candidate-info">
-                    <strong>{contact.displayName}</strong>
-                    <span>
-                      {[
-                        ...new Set(
-                          contact.identities.map(
-                            (item) => CHANNEL_NAMES[item.channel] ?? item.channel,
-                          ),
-                        ),
-                      ].join(" · ")}
-                    </span>
-                    <small>{matchedBy.includes("email") ? "이메일 일치" : "이름 일치"}</small>
-                  </div>
-                  {confirmId === contact.id ? (
-                    <div className="merge-candidate-confirm">
-                      <p>같은 사람으로 합칠까요?</p>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setConfirmId(undefined);
-                        }}
-                      >
-                        취소
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void confirmMerge(contact.id)}
-                      >
-                        합치기
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="merge-candidate-actions">
-                      <button type="button" disabled={busy} onClick={() => void reject(contact.id)}>
-                        다른 사람
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          setConfirmId(contact.id);
-                        }}
-                      >
-                        확인
-                      </button>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {hasMore && (
-            <button
-              className="merge-candidates-more"
-              type="button"
-              disabled={busy}
-              onClick={() => void load(offset)}
-            >
-              더 보기
+      <h3>같은 사람 추천</h3>
+      <div className="merge-candidates-content">
+        <p>이름이나 이메일이 비슷한 상대예요. 같은 사람인지 확인해 주세요.</p>
+        {localCandidates
+          .filter((item) => !hiddenLocal.includes(item.id))
+          .map((item) => (
+            <div className="person-suggestion" key={item.id}>
+              <div>
+                <strong>{item.label}</strong>
+                <small>
+                  {item.channels.map((channel) => CHANNEL_NAMES[channel] ?? channel).join(" · ")} ·{" "}
+                  {item.reason}
+                </small>
+              </div>
+              {confirmId === item.id ? (
+                <div className="merge-candidate-confirm">
+                  <p>같은 사람으로 합칠까요?</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmId(undefined);
+                    }}
+                  >
+                    취소
+                  </button>
+                  <button type="button" disabled={busy} onClick={() => void confirmMerge(item.id)}>
+                    합치기
+                  </button>
+                </div>
+              ) : (
+                <div className="merge-candidate-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHiddenLocal((current) => [...current, item.id]);
+                    }}
+                  >
+                    다른 사람
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmId(item.id);
+                    }}
+                  >
+                    확인
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        {loading && <p role="status">추천을 불러오는 중…</p>}
+        {error && (
+          <p className="merge-candidates-error" role="alert">
+            {error}{" "}
+            <button type="button" onClick={() => void load()} disabled={busy}>
+              다시 시도
             </button>
+          </p>
+        )}
+        {!loading &&
+          !error &&
+          items.length === 0 &&
+          localCandidates.every((item) => hiddenLocal.includes(item.id)) && (
+            <p>현재 추천할 상대가 없습니다.</p>
           )}
-        </div>
-      )}
+        {items.length > 0 && (
+          <ul>
+            {items.map(({ contact, matchedBy }) => (
+              <li key={contact.id}>
+                <div className="merge-candidate-info">
+                  <strong>{contact.displayName}</strong>
+                  <span>
+                    {[
+                      ...new Set(
+                        contact.identities.map(
+                          (item) => CHANNEL_NAMES[item.channel] ?? item.channel,
+                        ),
+                      ),
+                    ].join(" · ")}
+                  </span>
+                  <small>{matchedBy.includes("email") ? "이메일 일치" : "이름 일치"}</small>
+                </div>
+                {confirmId === contact.id ? (
+                  <div className="merge-candidate-confirm">
+                    <p>같은 사람으로 합칠까요?</p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirmId(undefined);
+                      }}
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void confirmMerge(contact.id)}
+                    >
+                      합치기
+                    </button>
+                  </div>
+                ) : (
+                  <div className="merge-candidate-actions">
+                    <button type="button" disabled={busy} onClick={() => void reject(contact.id)}>
+                      다른 사람
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirmId(contact.id);
+                      }}
+                    >
+                      확인
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {hasMore && (
+          <button
+            className="merge-candidates-more"
+            type="button"
+            disabled={busy}
+            onClick={() => void load(offset)}
+          >
+            더 보기
+          </button>
+        )}
+      </div>
     </section>
   );
 }

@@ -1580,3 +1580,73 @@
 .slack-preview:hover strong {
   text-decoration: underline;
 }
+
+/* 사람 관리 패널 */
+.person-panel-open .conversation-head,
+.person-panel-open .conversation-scroll,
+.person-panel-open .conversation-footer {
+  margin-right: 320px;
+}
+.conversation-info {
+  border-left: 1px solid var(--line);
+}
+.person-identity,
+.person-suggestion,
+.person-search-results button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px;
+  margin: 6px 0;
+  border-radius: 10px;
+  background: #25313a;
+}
+.person-identity span,
+.person-suggestion strong {
+  overflow-wrap: anywhere;
+}
+.person-identity button,
+.person-search-results button {
+  color: var(--ink);
+  border: 0;
+}
+.person-identity button {
+  background: transparent;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.person-suggestion > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.person-suggestion small {
+  color: #b3c2ca;
+  line-height: 1.4;
+}
+.person-search {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #19232a;
+  color: var(--ink);
+}
+.person-search-results button {
+  width: 100%;
+  text-align: left;
+}
+.person-search-results button span {
+  color: #d5eaf6;
+}
+.person-search-results p {
+  color: var(--sub);
+}
+@media (max-width: 1050px) {
+  .person-panel-open .conversation-head,
+  .person-panel-open .conversation-scroll,
+  .person-panel-open .conversation-footer {
+    margin-right: 0;
+  }
+}

@@ -54,6 +54,7 @@ import { MailThread } from "./MailThread";
 import { MessageBody } from "./MessageBody";
 import { AttachmentList } from "./AttachmentList";
 import { MergeCandidates } from "./MergeCandidates";
+import { suggestPeople } from "./person-suggestions";
 import { RoomParticipants } from "./RoomParticipants";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
@@ -228,6 +229,7 @@ export function InboxView({
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [personSearch, setPersonSearch] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -363,7 +365,7 @@ export function InboxView({
           (selected?.kind === "contact" &&
             (UUID_PATTERN.test(selected.id)
               ? UUID_PATTERN.test(item.id) || isSlackOnlyContact(item.id)
-              : isSlackOnlyContact(item.id)))),
+              : UUID_PATTERN.test(item.id) || isSlackOnlyContact(item.id)))),
     )
     .map((item) => ({ value: item.id, label: item.title }));
   const selectedIdentities =
@@ -382,7 +384,23 @@ export function InboxView({
           .map((identity) => ({ value: identity.identityId, label: identity.label }))
       : [];
 
+  const suggestions =
+    selected?.kind === "contact"
+      ? suggestPeople(
+          contacts,
+          data.store.identities,
+          selected.id,
+          mergeOptions.map((item) => item.value),
+        ).filter(
+          (item) =>
+            !persistContactChanges ||
+            !UUID_PATTERN.test(selected.id) ||
+            !UUID_PATTERN.test(item.id),
+        )
+      : [];
+
   function open(location: ConversationLocation, messageId?: string) {
+    setPersonSearch("");
     setMergeChoice(undefined);
     setInfoOpen(false);
     setSelected(location);
@@ -462,17 +480,21 @@ export function InboxView({
     setTransientLinkNotice(undefined);
     const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(sourceId);
     if (!persistContactChanges || transientLink) {
-      const contacts = mergeContacts(data.contacts, selected.id, sourceId);
+      const targetId =
+        UUID_PATTERN.test(sourceId) && !UUID_PATTERN.test(selected.id) ? sourceId : selected.id;
+      const otherId = targetId === selected.id ? sourceId : selected.id;
+      const contacts = mergeContacts(data.contacts, targetId, otherId);
+      if (targetId !== selected.id) setSelected({ kind: "contact", id: targetId });
       setData((current) => ({ ...current, contacts }));
       if (persistContactChanges && transientLink) {
         const hasSlack = contacts
-          .find((contact) => contact.id === selected.id)
+          .find((contact) => contact.id === targetId)
           ?.identityIds.some((id) => id.startsWith("slack:"));
         setTransientLinkNotice(
           hasSlack &&
             saveLinks(
               contacts,
-              contacts.find((contact) => contact.id === selected.id)?.identityIds ?? [],
+              contacts.find((contact) => contact.id === targetId)?.identityIds ?? [],
             )
             ? "Slack 연결은 이 브라우저에서 유지됩니다."
             : "상대 연결은 화면을 닫으면 사라집니다.",
@@ -1191,7 +1213,7 @@ export function InboxView({
         </section>
       ) : (
         <section
-          className={`hub-conversation ${isListShown ? "mobile-hidden" : ""} ${persistContactChanges && selected?.kind === "contact" && UUID_PATTERN.test(selected.id) ? "has-candidate-panel" : ""}`}
+          className={`hub-conversation ${isListShown ? "mobile-hidden" : ""} ${infoOpen ? "person-panel-open" : ""}`}
           aria-label="대화 내용"
         >
           <header className="conversation-head">
@@ -1225,7 +1247,7 @@ export function InboxView({
                 </h2>
                 <p>
                   {current
-                    ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
+                    ? `${current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")} · ${selected?.kind === "contact" ? "사람 관리" : "대화 정보"}`
                     : ""}
                 </p>
               </div>
@@ -1260,47 +1282,12 @@ export function InboxView({
                   상대 목록으로 빼기
                 </button>
               )}
-              {selected?.kind === "contact" && mergeOptions.length > 0 && (
-                <select
-                  aria-label="같은 사람으로 합치기"
-                  value=""
-                  disabled={contactChangePending}
-                  onChange={(event) => {
-                    const option = mergeOptions.find((item) => item.value === event.target.value);
-                    if (option) setMergeChoice({ id: option.value, label: option.label });
-                  }}
-                >
-                  <option value="">같은 사람 연결</option>
-                  {mergeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-              {splitOptions.length > 0 && (
-                <select
-                  aria-label="합친 사람 나누기"
-                  value=""
-                  disabled={contactChangePending}
-                  onChange={(event) => {
-                    void split(event.target.value);
-                  }}
-                >
-                  <option value="">사람 나누기</option>
-                  {splitOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
           </header>
           {infoOpen && current && (
             <aside className="conversation-info" id="conversation-info" aria-label="대화 정보">
               <div className="info-heading">
-                <strong>대화 정보</strong>
+                <strong>{selected?.kind === "contact" ? "사람 관리" : "대화 정보"}</strong>
                 <button
                   type="button"
                   aria-label="대화 정보 닫기"
@@ -1320,12 +1307,76 @@ export function InboxView({
               <p className="info-caption">
                 {current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
               </p>
-              <h3>연결된 채널</h3>
+              <h3>연결된 계정</h3>
               {current.channels.map((channel) => (
                 <div className="info-channel" key={channel}>
                   <ChannelLogo channel={channel} size={28} /> <span>{CHANNEL_LABELS[channel]}</span>
                 </div>
               ))}
+              {selected?.kind === "contact" && (
+                <>
+                  {selectedIdentities.map((identity) => (
+                    <div className="person-identity" key={identity.identityId}>
+                      <span>{identity.label}</span>
+                      {splitOptions.some((option) => option.value === identity.identityId) && (
+                        <button
+                          type="button"
+                          disabled={contactChangePending}
+                          onClick={() => void split(identity.identityId)}
+                        >
+                          연결 해제
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <MergeCandidates
+                    key={selected.id}
+                    contactId={selected.id}
+                    serverEnabled={persistContactChanges && UUID_PATTERN.test(selected.id)}
+                    localCandidates={suggestions}
+                    disabled={contactChangePending}
+                    onMerge={merge}
+                  />
+                  <h3>직접 연결</h3>
+                  <input
+                    className="person-search"
+                    placeholder="이름으로 검색"
+                    aria-label="연결할 사람 검색"
+                    value={personSearch}
+                    onChange={(event) => {
+                      setPersonSearch(event.target.value);
+                    }}
+                  />
+                  <div className="person-search-results">
+                    {personSearch.trim() &&
+                      mergeOptions
+                        .filter((option) =>
+                          option.label
+                            .toLocaleLowerCase()
+                            .includes(personSearch.trim().toLocaleLowerCase()),
+                        )
+                        .slice(0, 20)
+                        .map((option) => (
+                          <button
+                            type="button"
+                            key={option.value}
+                            onClick={() => {
+                              setMergeChoice({ id: option.value, label: option.label });
+                            }}
+                          >
+                            {option.label}
+                            <span>연결</span>
+                          </button>
+                        ))}
+                    {personSearch.trim() &&
+                      !mergeOptions.some((option) =>
+                        option.label
+                          .toLocaleLowerCase()
+                          .includes(personSearch.trim().toLocaleLowerCase()),
+                      ) && <p>검색 결과가 없습니다.</p>}
+                  </div>
+                </>
+              )}
               {participants && selected && (
                 <RoomParticipants
                   key={selected.id}
@@ -1363,16 +1414,6 @@ export function InboxView({
                 </>
               )}
               {roomError && <p role="alert">{roomError}</p>}
-              {selectedIdentities.length > 0 && (
-                <>
-                  <h3>채널별 이름</h3>
-                  {selectedIdentities.map((identity) => (
-                    <p className="info-identity" key={identity.identityId}>
-                      {identity.label}
-                    </p>
-                  ))}
-                </>
-              )}
             </aside>
           )}
           {mergeChoice && (
@@ -1418,17 +1459,6 @@ export function InboxView({
               {transientLinkNotice}
             </p>
           )}
-          {persistContactChanges &&
-            selected?.kind === "contact" &&
-            UUID_PATTERN.test(selected.id) && (
-              <div className="candidate-panel-wrap">
-                <MergeCandidates
-                  contactId={selected.id}
-                  disabled={contactChangePending}
-                  onMerge={merge}
-                />
-              </div>
-            )}
           <div
             className="conversation-scroll"
             ref={scrollRef}
