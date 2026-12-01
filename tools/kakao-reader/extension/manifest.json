@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "팝업 채널 허브 KakaoTalk 읽기",
+  "version": "0.1.0",
+  "description": "받은편지함에서 요청할 때 Mac의 KakaoTalk 대화방을 한 번 읽어 화면에 전달합니다.",
+  "permissions": ["nativeMessaging"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:3000/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

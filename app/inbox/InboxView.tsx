@@ -28,6 +28,7 @@ import {
 } from "@/lib/messages";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { instagramStatusText, useInstagramImport } from "./instagram";
+import { kakaoStatusText, useKakaoImport } from "./kakao";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { Avatar } from "./Avatar";
@@ -66,7 +67,7 @@ const ALL_CHANNELS = "all";
 const DISPLAY_CHANNELS: SourceChannel[] = ["gmail", "slack", "kakao", "instagram"];
 const UPCOMING_CHANNELS: SourceChannel[] = ["kakao"];
 /** 서버에 저장하지 않는 채널의 신원. 상대 연결은 DB에 저장하지 않고 화면에만 둔다 */
-const UNSTORED_IDENTITY_PREFIXES = ["slack:", "instagram:"];
+const UNSTORED_IDENTITY_PREFIXES = ["slack:", "instagram:", "kakao:"];
 function isUnstoredIdentity(identityId: string): boolean {
   return UNSTORED_IDENTITY_PREFIXES.some((prefix) => identityId.startsWith(prefix));
 }
@@ -154,9 +155,13 @@ export function InboxView({
     !preview,
   );
   const instagramStatus = instagramStatusText(instagramState);
+  const { state: kakaoState, read: readKakao } = useKakaoImport(importBatch);
   const gmail = useGmailStatus(initialGmail);
   const gmailStatus = gmailStatusLine(gmail.state, gmail.finishedWhileOpen);
   const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
+  // 카카오톡은 미리보기에서만 준비 중이다. 로그인한 화면에서는 사용자가 눌러 읽는다.
+  const upcomingChannels = preview ? UPCOMING_CHANNELS : [];
+  const kakaoStatus = kakaoStatusText(kakaoState, storeChannels.includes("kakao"));
   const items = listConversations(store, contacts);
   const [selected, setSelected] = useState<ConversationLocation | undefined>(() => {
     const first = items.at(0);
@@ -173,7 +178,7 @@ export function InboxView({
       channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
   );
 
-  const upcomingChannel = UPCOMING_CHANNELS.find(
+  const upcomingChannel = upcomingChannels.find(
     (channel) => channel === channelFilter && !storeChannels.includes(channel),
   );
   const slackNotConnected =
@@ -192,6 +197,7 @@ export function InboxView({
     channelFilter === "instagram" &&
     instagramState.status === "off" &&
     !storeChannels.includes("instagram");
+  const kakaoNotLoaded = !preview && channelFilter === "kakao" && !storeChannels.includes("kakao");
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
   const current = items.find((item) => item.kind === selected?.kind && item.id === selected.id);
@@ -456,7 +462,7 @@ export function InboxView({
           </span>
         </button>
         {DISPLAY_CHANNELS.map((channel) => {
-          const upcoming = UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel);
+          const upcoming = upcomingChannels.includes(channel) && !storeChannels.includes(channel);
           return (
             <button
               key={channel}
@@ -531,7 +537,7 @@ export function InboxView({
             >
               <ChannelLogo channel={channel} size={19} className="filter-channel-logo" />
               {CHANNEL_LABELS[channel]}
-              {UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel) && (
+              {upcomingChannels.includes(channel) && !storeChannels.includes(channel) && (
                 <span className="mobile-upcoming"> 준비 중</span>
               )}
             </button>
@@ -564,7 +570,8 @@ export function InboxView({
         {(gmailStatus !== undefined ||
           gmail.retryError !== undefined ||
           slackStatus !== undefined ||
-          instagramStatus !== undefined) && (
+          instagramStatus !== undefined ||
+          kakaoStatus !== undefined) && (
           <div className="sync-status-list" aria-label="채널 가져오기 상태">
             {gmailStatus && (
               <p className="sync-status" role="status">
@@ -649,6 +656,19 @@ export function InboxView({
                 </span>
               </p>
             )}
+            {kakaoStatus && (
+              <p className="sync-status" role={kakaoState.status === "failed" ? "alert" : "status"}>
+                <ChannelLogo channel="kakao" size={20} className="sync-channel-logo" />
+                <span>
+                  {kakaoStatus}
+                  {(kakaoState.status === "failed" || kakaoState.status === "done") && (
+                    <button className="sync-action" type="button" onClick={readKakao}>
+                      {kakaoState.status === "failed" ? "다시 시도" : "다시 읽기"}
+                    </button>
+                  )}
+                </span>
+              </p>
+            )}
           </div>
         )}
         <div className="conversation-list">
@@ -703,6 +723,23 @@ export function InboxView({
               <strong>Instagram 연결이 필요해요</strong>
               <p>프로페셔널 계정을 연결하면 1:1 DM의 대화별 최신 20개를 이곳에서 볼 수 있어요.</p>
               <Link href="/connections">Instagram 연결 관리</Link>
+            </div>
+          ) : kakaoNotLoaded ? (
+            <div className="channel-placeholder" role="status">
+              <ChannelLogo channel="kakao" size={46} className="channel-placeholder-icon" />
+              <strong>KakaoTalk 대화를 읽어 올 수 있어요</strong>
+              <p>
+                Mac에서 KakaoTalk의 대화방을 열고 읽기를 누르면 화면에 보이는 메시지를 가져와요.
+                서버로 보내지 않아요.
+              </p>
+              <button
+                className="sync-action"
+                type="button"
+                disabled={kakaoState.status === "loading"}
+                onClick={readKakao}
+              >
+                KakaoTalk 읽기
+              </button>
             </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (
