@@ -200,6 +200,9 @@
   font-size: 12px;
 }
 .conversation-list {
+  /* 화면이 낮으면 위 안내 대신 목록이 줄어들고 스크롤된다 */
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 0 8px 16px 0;
 }
@@ -348,8 +351,8 @@
   padding: 0 16px 0 8px;
 }
 .sync-status-list {
-  flex: 0 1 auto;
-  min-height: 0;
+  /* 줄어들면 안내 글이 위아래로 잘리므로 내용 높이를 지키고, 최대 높이를 넘을 때만 스크롤한다 */
+  flex: none;
   max-height: 180px;
   overflow-y: auto;
   display: grid;
