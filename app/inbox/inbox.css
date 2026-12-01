@@ -1,13 +1,13 @@
 .hub-shell {
-  --ink: #1b1f24;
-  --sub: #6b7480;
-  --line: #e1e3e7;
-  --base: #eceef1;
-  --select: #dcdfe4;
-  --bubble: #eff0f3;
-  --brand: #1f5fd6;
-  --brand-soft: #e8f0fd;
-  --head-font: "Avenir Next", "Apple SD Gothic Neo", sans-serif;
+  --ink: #f5f7fa;
+  --sub: #b3c2ca;
+  --line: #34424a;
+  --base: #121a20;
+  --select: #2c3a42;
+  --bubble: #25313a;
+  --brand: #d5eaf6;
+  --brand-soft: #35434a;
+  --head-font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   display: grid;
   grid-template-columns: 72px 360px minmax(0, 1fr);
   height: 100dvh;
@@ -53,7 +53,7 @@
   margin-bottom: 12px;
   border-radius: 12px;
   background: var(--brand);
-  color: #fff;
+  color: #193345;
   font-family: var(--head-font);
   font-weight: 700;
   font-size: 17px;
@@ -68,7 +68,7 @@
   border-radius: 12px;
 }
 .nav-item:hover {
-  background: #e0e3e8;
+  background: #25313a;
 }
 .nav-item.channel-selected {
   background: var(--select);
@@ -108,7 +108,7 @@
   background: #d6336c;
 }
 .all-channel {
-  color: #fff;
+  color: #193345;
   background: var(--brand);
 }
 .nav-bottom {
@@ -125,7 +125,7 @@
   font-size: 24px;
 }
 .connect-link:hover {
-  background: #e0e3e8;
+  background: #25313a;
   color: var(--ink);
 }
 
@@ -159,7 +159,7 @@
   font-size: 22px;
 }
 .list-add:hover {
-  background: #e0e3e8;
+  background: #25313a;
   color: var(--ink);
 }
 .hub-search {
@@ -169,7 +169,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 12px;
-  background: #e1e4e9;
+  background: #25313a;
   border-radius: 10px;
   color: var(--sub);
 }
@@ -189,7 +189,7 @@
 .hub-search kbd {
   font-size: 11px;
   white-space: nowrap;
-  color: #7c8591;
+  color: #9aabb5;
   font-family: inherit;
 }
 .list-meta {
@@ -225,7 +225,7 @@
   background: var(--line);
 }
 .conversation-row:hover {
-  background: #e3e6ea;
+  background: #25313a;
 }
 .conversation-row.current {
   background: var(--select);
@@ -284,7 +284,7 @@
   border-color: var(--select);
 }
 .conversation-row:hover .avatar-badge {
-  border-color: #e3e6ea;
+  border-color: #25313a;
 }
 .row-content {
   min-width: 0;
@@ -325,10 +325,11 @@
   background: transparent;
   padding: 12px;
   text-align: left;
+  color: var(--ink);
   border-radius: 12px;
 }
 .result-row:hover {
-  background: #e3e6ea;
+  background: #25313a;
 }
 .result-row strong,
 .result-row span {
@@ -338,15 +339,44 @@
   white-space: nowrap;
 }
 .result-row span,
-.sync-status,
 .empty-list {
   color: var(--sub);
   font-size: 12px;
   margin-top: 7px;
 }
-.sync-status,
 .empty-list {
   padding: 0 16px 0 8px;
+}
+.sync-status-list {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: grid;
+  gap: 6px;
+  margin: 4px 12px 10px 4px;
+}
+.sync-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #202a30;
+  color: #d1dce2;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sync-status[role="alert"] {
+  color: #ffc3b7;
+}
+.sync-channel-logo,
+.filter-channel-logo {
+  flex: none;
+  border-radius: 5px;
+  object-fit: cover;
 }
 .sync-action {
   margin-left: 6px;
@@ -384,7 +414,7 @@
   margin: 8px 8px 8px 0;
   border-radius: 16px;
   overflow: hidden;
-  background: #fff;
+  background: #19232a;
 }
 .conversation-head {
   position: absolute;
@@ -411,8 +441,8 @@
   padding: 10px 20px;
   text-align: center;
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgb(20 30 50 / 14%);
+  background: #25313a;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 18%);
 }
 .header-avatar {
   width: 40px;
@@ -444,15 +474,55 @@
 .conversation-actions select {
   max-width: 140px;
   border: 1px solid var(--line);
-  background: #fff;
-  color: var(--sub);
+  background: #25313a;
+  color: var(--ink);
   border-radius: 10px;
   padding: 7px 8px;
   font-size: 12px;
 }
+.merge-confirm {
+  position: absolute;
+  z-index: 4;
+  top: 120px;
+  right: 16px;
+  width: min(320px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #202a30;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 30%);
+}
+.merge-confirm p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.merge-confirm > span {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.merge-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.merge-confirm button {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #35434a;
+  color: #f5f7fa;
+  cursor: pointer;
+}
+.merge-confirm button:last-child {
+  background: #d5eaf6;
+  color: #193345;
+}
 .contact-mutation-error {
   margin: 120px 24px 0;
-  color: #a34242;
+  color: #ffc3b7;
   font-size: 12px;
 }
 .conversation-scroll {
@@ -461,6 +531,15 @@
   overflow-y: auto;
   flex: 1;
   padding-top: 112px;
+}
+.candidate-panel-wrap {
+  flex: none;
+  max-height: 40%;
+  margin-top: 112px;
+  overflow-y: auto;
+}
+.has-candidate-panel .conversation-scroll {
+  padding-top: 0;
 }
 .timeline {
   width: 100%;
@@ -511,7 +590,7 @@
   bottom: -4px;
   width: 16px;
   height: 16px;
-  border-color: #fff;
+  border-color: #19232a;
 }
 /* 슬랙 스레드 답글은 들여 써서 원글과 구분한다(TC-S58). */
 .timeline-message.thread-reply {
@@ -534,7 +613,7 @@
   margin-bottom: 2px;
 }
 .message-meta strong {
-  color: #1c7a4d;
+  color: #a7d3eb;
   font-size: 13px;
 }
 .message-card {
@@ -552,7 +631,10 @@
 }
 .mine .message-card {
   background: var(--brand);
-  color: #fff;
+  color: #193345;
+}
+.mine .message-card .message-text {
+  color: #193345;
 }
 .message-card > .message-meta,
 .message-card > .message-subject,
@@ -568,7 +650,7 @@
   white-space: nowrap;
 }
 .mine .message-time {
-  color: #cfdcf7;
+  color: #496879;
 }
 .highlighted .message-card {
   outline: 2px solid #e0a82e;
@@ -587,7 +669,7 @@
   font-size: 12px;
 }
 .timeline-message.mine .quoted {
-  color: #dbe6fb;
+  color: #496879;
 }
 .quoted summary {
   cursor: pointer;
@@ -601,7 +683,7 @@
 .attachments span,
 .attachments a {
   display: inline-block;
-  background: #fff;
+  background: #35434a;
   padding: 5px 8px;
   border-radius: 8px;
   color: var(--sub);
@@ -625,7 +707,7 @@
   max-width: min(100%, 280px);
   padding: 7px 10px;
   border-radius: 10px;
-  background: #fff;
+  background: #35434a;
   color: var(--ink);
   text-decoration: none;
 }
@@ -651,7 +733,7 @@
   place-items: center;
   min-height: 48px;
   border-radius: 14px;
-  background: #f1f2f4;
+  background: #25313a;
   color: var(--sub);
   font-size: 14px;
 }
@@ -713,7 +795,7 @@
   .hub-conversation {
     margin: 0;
     border-radius: 0;
-    background: #fff;
+    background: #19232a;
   }
   .hub-list {
     background: var(--base);
@@ -745,6 +827,9 @@
     padding-top: 0;
     min-height: 0;
   }
+  .candidate-panel-wrap {
+    margin-top: 0;
+  }
   .hub-list > :not(.conversation-list),
   .conversation-footer {
     flex-shrink: 0;
@@ -772,11 +857,14 @@
     overflow-x: auto;
   }
   .mobile-channels button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 44px;
     white-space: nowrap;
     border: 1px solid var(--line);
     border-radius: 8px;
-    background: white;
+    background: #202a30;
     color: var(--sub);
     padding: 7px 11px;
     font-size: 12px;
@@ -784,7 +872,7 @@
   .mobile-channels button.active {
     background: var(--brand-soft);
     border-color: var(--brand-soft);
-    color: var(--brand);
+    color: var(--ink);
     font-weight: 700;
   }
   .mobile-sample-note {
@@ -857,7 +945,7 @@
 .mail-thread {
   margin: 12px 0;
   border-radius: 14px;
-  background: #f6f7f9;
+  background: #202a30;
   overflow: hidden;
 }
 .mail-thread-head {
@@ -903,7 +991,7 @@
   display: none;
 }
 .mail summary:hover {
-  background: #eef0f3;
+  background: #2c3a42;
 }
 .mail-avatar {
   flex: none;
@@ -953,4 +1041,74 @@
 .mail.highlighted {
   outline: 2px solid #e0a82e;
   outline-offset: -2px;
+}
+
+/* 모바일에서 계정 연동 화면과 같은 여백과 표면을 사용한다. */
+@media (max-width: 768px) {
+  .hub-list {
+    padding-top: env(safe-area-inset-top);
+  }
+  .list-head {
+    padding: 20px 20px 12px;
+  }
+  .list-head h1 {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .list-add {
+    width: 44px;
+    height: 44px;
+    background: #25313a;
+    border-radius: 50%;
+    color: var(--ink);
+  }
+  .hub-search {
+    margin: 0 20px;
+    border-radius: 12px;
+  }
+  .mobile-channels {
+    margin: 16px 20px 0;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .mobile-channels::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-channels button {
+    border: 0;
+    border-radius: 12px;
+  }
+  .list-meta {
+    padding: 16px 24px 8px;
+  }
+  .sync-status-list {
+    margin: 4px 20px 10px;
+    max-height: 140px;
+  }
+  .conversation-list {
+    padding: 0 12px max(16px, env(safe-area-inset-bottom));
+  }
+  .conversation-row {
+    padding: 10px 8px;
+  }
+  .conversation-row::after {
+    left: 76px;
+    right: 8px;
+  }
+  .conversation-head {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .back-button {
+    top: max(12px, env(safe-area-inset-top));
+    color: var(--brand);
+  }
+  .conversation-card {
+    box-shadow: none;
+  }
+  .timeline {
+    padding-inline: 16px;
+  }
+  .conversation-footer {
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
 }

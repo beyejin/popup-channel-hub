@@ -38,11 +38,16 @@ export function instagramFailureReasonOf(error: unknown): SlackFailureReason {
   return error instanceof InstagramLoadError ? error.reason : "retry";
 }
 
-async function isInstagramConnected(): Promise<boolean> {
+export async function isInstagramConnected(): Promise<boolean> {
   const response = await fetch("/api/connections/instagram", { cache: "no-store" });
-  if (!response.ok) return false;
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new InstagramLoadError(failureReasonFromResponse(response.status, body));
+  }
   const body: unknown = await response.json();
-  return isRecord(body) && body.connected === true;
+  if (!isRecord(body) || typeof body.connected !== "boolean")
+    throw new Error("Instagram 연결 상태 응답 형식이 올바르지 않습니다");
+  return body.connected;
 }
 
 async function loadMessages(): Promise<InstagramLoadResult> {

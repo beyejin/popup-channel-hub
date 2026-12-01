@@ -1,8 +1,8 @@
 .guide-page {
   min-height: 100dvh;
   padding: 36px 24px 72px;
-  background: #f7f8f6;
-  color: #202d29;
+  background: #121a20;
+  color: #f5f7fa;
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
 }
 .guide-content {
@@ -10,12 +10,12 @@
   margin: 0 auto;
 }
 .guide-back {
-  color: #568276;
+  color: #a7d3eb;
   font-size: 13px;
   text-underline-offset: 3px;
 }
 .guide-back:focus-visible {
-  outline: 3px solid #85b2a1;
+  outline: 3px solid #a7d3eb;
   outline-offset: 3px;
 }
 .guide-page h1 {
@@ -26,7 +26,7 @@
 .guide-section + .guide-section {
   margin-top: 36px;
   padding-top: 32px;
-  border-top: 1px solid #dce4df;
+  border-top: 1px solid #35434a;
 }
 .guide-section h2 {
   margin: 0 0 18px;
@@ -38,8 +38,18 @@
   gap: 12px;
   margin: 0;
   padding-left: 20px;
-  color: #52635a;
+  color: #c3d0d7;
   font-size: 14px;
   line-height: 1.8;
   word-break: keep-all;
+}
+
+@media (max-width: 768px) {
+  .guide-page {
+    padding: 24px 20px max(48px, env(safe-area-inset-bottom));
+  }
+  .guide-page h1 {
+    margin: 24px 0 32px;
+    font-size: 30px;
+  }
 }

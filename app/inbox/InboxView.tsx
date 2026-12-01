@@ -35,6 +35,7 @@ import { ChannelLogo } from "./ChannelLogo";
 import { MailThread } from "./MailThread";
 import { MessageBody } from "./MessageBody";
 import { AttachmentList } from "./AttachmentList";
+import { MergeCandidates } from "./MergeCandidates";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
 import {
@@ -132,6 +133,7 @@ export function InboxView({
     contacts: initialData?.contacts ?? defaultContacts(sampleMessageStore),
   }));
   const [contactChangePending, setContactChangePending] = useState(false);
+  const [mergeChoice, setMergeChoice] = useState<{ id: string; label: string }>();
   const [contactChangeError, setContactChangeError] = useState<string>();
   const [transientLinkNotice, setTransientLinkNotice] = useState<string>();
   const { contacts } = data;
@@ -179,6 +181,12 @@ export function InboxView({
     channelFilter === "slack" &&
     slackState.status === "off" &&
     !storeChannels.includes("slack");
+  const gmailNotConnected =
+    !preview &&
+    !initialLoadError &&
+    channelFilter === "gmail" &&
+    !gmail.state &&
+    !storeChannels.includes("gmail");
   const instagramNotConnected =
     !preview &&
     channelFilter === "instagram" &&
@@ -246,6 +254,7 @@ export function InboxView({
       : [];
 
   function open(location: ConversationLocation, messageId?: string) {
+    setMergeChoice(undefined);
     setSelected(location);
     setHighlightId(messageId);
     setIsListShown(false);
@@ -270,6 +279,7 @@ export function InboxView({
   }
 
   function selectChannel(channel: string) {
+    setMergeChoice(undefined);
     setChannelFilter(channel);
     setQuery("");
     setIsListShown(true);
@@ -315,7 +325,7 @@ export function InboxView({
   ]);
 
   async function merge(sourceId: string | null) {
-    if (!sourceId || selected?.kind !== "contact" || contactChangePending) return;
+    if (!sourceId || selected?.kind !== "contact" || contactChangePending) return false;
     setContactChangeError(undefined);
     setTransientLinkNotice(undefined);
     const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(sourceId);
@@ -327,7 +337,7 @@ export function InboxView({
       if (persistContactChanges && transientLink) {
         setTransientLinkNotice("Slack·Instagram 상대 연결은 화면을 닫으면 사라집니다.");
       }
-      return;
+      return true;
     }
 
     setContactChangePending(true);
@@ -343,7 +353,7 @@ export function InboxView({
         setContactChangeError(
           ("error" in result ? result.error?.message : undefined) ?? "사람을 합치지 못했습니다.",
         );
-        return;
+        return false;
       }
       setData((current) => ({
         ...current,
@@ -354,8 +364,10 @@ export function InboxView({
           preserveSlackLinks(toContact(result.contact), current.contacts, selected.id, sourceId),
         ],
       }));
+      return true;
     } catch {
       setContactChangeError("사람을 합치지 못했습니다. 다시 시도해 주세요.");
+      return false;
     } finally {
       setContactChangePending(false);
     }
@@ -499,6 +511,7 @@ export function InboxView({
         <div className="mobile-channels" aria-label="채널 필터" hidden={parsed.ok}>
           <button
             className={channelFilter === ALL_CHANNELS ? "active" : ""}
+            aria-pressed={channelFilter === ALL_CHANNELS}
             onClick={() => {
               selectChannel(ALL_CHANNELS);
             }}
@@ -509,10 +522,12 @@ export function InboxView({
             <button
               key={channel}
               className={channelFilter === channel ? "active" : ""}
+              aria-pressed={channelFilter === channel}
               onClick={() => {
                 selectChannel(channel);
               }}
             >
+              <ChannelLogo channel={channel} size={19} className="filter-channel-logo" />
               {CHANNEL_LABELS[channel]}
               {UPCOMING_CHANNELS.includes(channel) && !storeChannels.includes(channel) && (
                 <span className="mobile-upcoming"> 준비 중</span>
@@ -544,72 +559,95 @@ export function InboxView({
             <span>{bulkCount}</span>
           </label>
         )}
-        {gmailStatus && (
-          <p className="sync-status" role="status">
-            {gmailStatus.text}
-            {gmailStatus.action === "reconnect" && (
-              <Link className="sync-action" href="/connections">
-                계정 연동으로 이동
-              </Link>
+        {(gmailStatus !== undefined ||
+          gmail.retryError !== undefined ||
+          slackStatus !== undefined ||
+          instagramStatus !== undefined) && (
+          <div className="sync-status-list" aria-label="채널 가져오기 상태">
+            {gmailStatus && (
+              <p className="sync-status" role="status">
+                <ChannelLogo channel="gmail" size={20} className="sync-channel-logo" />
+                <span>
+                  {gmailStatus.text}
+                  {gmailStatus.action === "reconnect" && (
+                    <Link className="sync-action" href="/connections">
+                      계정 연동으로 이동
+                    </Link>
+                  )}
+                  {gmailStatus.action === "retry" && (
+                    <button
+                      className="sync-action"
+                      type="button"
+                      disabled={gmail.retryPending}
+                      onClick={() => {
+                        void gmail.retry();
+                      }}
+                    >
+                      {gmail.retryPending ? "요청 중…" : "다시 시도"}
+                    </button>
+                  )}
+                  {gmailStatus.action === "reload" && (
+                    <button
+                      className="sync-action"
+                      type="button"
+                      onClick={() => {
+                        window.location.reload();
+                      }}
+                    >
+                      목록 새로고침
+                    </button>
+                  )}
+                </span>
+              </p>
             )}
-            {gmailStatus.action === "retry" && (
-              <button
-                className="sync-action"
-                type="button"
-                onClick={() => {
-                  void gmail.retry();
-                }}
-              >
-                다시 시도
-              </button>
+            {gmail.retryError && (
+              <p className="sync-status" role="alert">
+                <ChannelLogo channel="gmail" size={20} className="sync-channel-logo" />
+                {gmail.retryError}
+              </p>
             )}
-            {gmailStatus.action === "reload" && (
-              <button
-                className="sync-action"
-                type="button"
-                onClick={() => {
-                  window.location.reload();
-                }}
-              >
-                목록 새로고침
-              </button>
+            {slackStatus && (
+              <p className="sync-status" role="status">
+                <ChannelLogo channel="slack" size={20} className="sync-channel-logo" />
+                <span>
+                  {slackStatus}
+                  {slackState.status === "failed" &&
+                    (slackState.reason === "reconnect" ? (
+                      <Link className="sync-action" href="/connections">
+                        계정 연동으로 이동
+                      </Link>
+                    ) : (
+                      <button className="sync-action" type="button" onClick={retrySlack}>
+                        다시 시도
+                      </button>
+                    ))}
+                </span>
+              </p>
             )}
-          </p>
-        )}
-        {slackStatus && (
-          <p className="sync-status" role="status">
-            {slackStatus}
-            {slackState.status === "failed" &&
-              (slackState.reason === "reconnect" ? (
-                <Link className="sync-action" href="/connections">
-                  계정 연동으로 이동
-                </Link>
-              ) : (
-                <button className="sync-action" type="button" onClick={retrySlack}>
-                  다시 시도
-                </button>
-              ))}
-          </p>
-        )}
-        {instagramStatus && (
-          <p className="sync-status" role="status">
-            {instagramStatus}
-            {instagramState.status === "failed" &&
-              (instagramState.reason === "reconnect" ? (
-                <Link className="sync-action" href="/connections">
-                  계정 연동으로 이동
-                </Link>
-              ) : (
-                <button className="sync-action" type="button" onClick={retryInstagram}>
-                  다시 시도
-                </button>
-              ))}
-            {instagramState.status === "done" && instagramState.truncated && (
-              <button className="sync-action" type="button" onClick={retryInstagram}>
-                다시 시도
-              </button>
+            {instagramStatus && (
+              <p className="sync-status" role="status">
+                <ChannelLogo channel="instagram" size={20} className="sync-channel-logo" />
+                <span>
+                  {instagramStatus}
+                  {instagramState.status === "failed" &&
+                    (instagramState.reason === "reconnect" ? (
+                      <Link className="sync-action" href="/connections">
+                        계정 연동으로 이동
+                      </Link>
+                    ) : (
+                      <button className="sync-action" type="button" onClick={retryInstagram}>
+                        다시 시도
+                      </button>
+                    ))}
+                  {instagramState.status === "done" && instagramState.truncated && (
+                    <button className="sync-action" type="button" onClick={retryInstagram}>
+                      다시 시도
+                    </button>
+                  )}
+                </span>
+              </p>
             )}
-          </p>
+          </div>
         )}
         <div className="conversation-list">
           {parsed.ok ? (
@@ -642,6 +680,13 @@ export function InboxView({
               <strong>{CHANNEL_LABELS[upcomingChannel]} 연결 준비 중</strong>
               <p>연결 기능을 준비하고 있어요. 준비가 끝나면 이곳에서 대화를 볼 수 있어요.</p>
               <Link href={preview ? "/preview/channels" : "/connections"}>채널 연결 관리</Link>
+            </div>
+          ) : gmailNotConnected ? (
+            <div className="channel-placeholder" role="status">
+              <ChannelLogo channel="gmail" size={46} className="channel-placeholder-icon" />
+              <strong>Gmail 연결이 필요해요</strong>
+              <p>Gmail을 연결하면 받은 메일과 보낸 메일을 이곳에서 볼 수 있어요.</p>
+              <Link href="/connections">Gmail 연결 관리</Link>
             </div>
           ) : slackNotConnected ? (
             <div className="channel-placeholder" role="status">
@@ -703,7 +748,7 @@ export function InboxView({
         </section>
       ) : (
         <section
-          className={`hub-conversation ${isListShown ? "mobile-hidden" : ""}`}
+          className={`hub-conversation ${isListShown ? "mobile-hidden" : ""} ${persistContactChanges && selected?.kind === "contact" && UUID_PATTERN.test(selected.id) ? "has-candidate-panel" : ""}`}
           aria-label="대화 내용"
         >
           <header className="conversation-head">
@@ -738,7 +783,8 @@ export function InboxView({
                   value=""
                   disabled={contactChangePending}
                   onChange={(event) => {
-                    void merge(event.target.value);
+                    const option = mergeOptions.find((item) => item.value === event.target.value);
+                    if (option) setMergeChoice({ id: option.value, label: option.label });
                   }}
                 >
                   <option value="">사람 합치기</option>
@@ -768,6 +814,39 @@ export function InboxView({
               )}
             </div>
           </header>
+          {mergeChoice && (
+            <div className="merge-confirm" role="group" aria-label="사람 합치기 확인">
+              <p>
+                <strong>{mergeChoice.label}</strong>님과 같은 사람인가요?
+              </p>
+              <span>
+                {persistContactChanges &&
+                (!UUID_PATTERN.test(selected?.id ?? "") || !UUID_PATTERN.test(mergeChoice.id))
+                  ? "Slack·Instagram 상대 연결은 현재 화면에서만 유지됩니다."
+                  : "두 사람의 대화가 한곳에 표시됩니다."}
+              </span>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMergeChoice(undefined);
+                  }}
+                >
+                  취소
+                </button>
+                <button
+                  type="button"
+                  disabled={contactChangePending}
+                  onClick={() => {
+                    void merge(mergeChoice.id);
+                    setMergeChoice(undefined);
+                  }}
+                >
+                  합치기
+                </button>
+              </div>
+            </div>
+          )}
           {(initialLoadError ?? contactChangeError) && (
             <p className="contact-mutation-error" role="alert">
               {contactChangeError ?? initialLoadError}
@@ -778,6 +857,17 @@ export function InboxView({
               {transientLinkNotice}
             </p>
           )}
+          {persistContactChanges &&
+            selected?.kind === "contact" &&
+            UUID_PATTERN.test(selected.id) && (
+              <div className="candidate-panel-wrap">
+                <MergeCandidates
+                  contactId={selected.id}
+                  disabled={contactChangePending}
+                  onMerge={merge}
+                />
+              </div>
+            )}
           <div className="conversation-scroll" ref={scrollRef}>
             {messages.length === 0 ? (
               <div className="empty-conversation">

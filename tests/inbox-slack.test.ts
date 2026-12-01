@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addNewContacts,
   failureReasonFromResponse,
   failureReasonOf,
+  isSlackConnected,
   slackStatusText,
 } from "../app/inbox/slack";
 import { defaultContacts, mergeContacts } from "../lib/conversations";
@@ -11,6 +12,36 @@ import { conversation, email, identities as i, slack, store } from "./fixtures/m
 
 const sender = (identityId: string) => ({ identityId, role: "sender" as const });
 const to = (identityId: string) => ({ identityId, role: "to" as const });
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("TC-F21 슬랙 연결 상태 조회", () => {
+  it("미연결 응답만 미연결로 판단한다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ connected: false }))
+        .mockResolvedValueOnce(Response.json({ connected: true })),
+    );
+    expect(await isSlackConnected()).toBe(false);
+    expect(await isSlackConnected()).toBe(true);
+  });
+
+  it("로그인 만료는 재연결, 서버 오류와 잘못된 응답은 재시도로 구분한다", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockRejectedValueOnce(new TypeError("network"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(isSlackConnected().catch(failureReasonOf)).resolves.toBe("reconnect");
+    await expect(isSlackConnected().catch(failureReasonOf)).resolves.toBe("retry");
+    await expect(isSlackConnected().catch(failureReasonOf)).resolves.toBe("retry");
+    await expect(isSlackConnected().catch(failureReasonOf)).resolves.toBe("retry");
+  });
+});
 
 describe("받은편지함에 슬랙 불러온 결과 더하기", () => {
   it("TC-S22 슬랙을 불러와도 사용자가 합친 상대는 유지하고 새 상대만 더한다", () => {

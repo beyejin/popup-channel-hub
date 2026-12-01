@@ -1,6 +1,6 @@
 // 받은편지함 위에 Gmail 가져오기 상태를 보여 준다. 메일은 서버가 DB에 저장하므로(TSD Gmail)
 // 화면은 연결 상태만 확인하고, 가져오기가 끝나면 새로고침으로 저장된 메일을 다시 읽는다.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** 화면에 필요한 Gmail 연결 상태. `GET /api/connections`의 Gmail 항목에서 고른다 */
 export interface GmailConnectionState {
@@ -80,6 +80,56 @@ export function gmailConnectionFrom(body: unknown): GmailConnectionState | undef
 
 const POLL_MS = 10_000;
 
+export type GmailRetryResult =
+  { ok: true } | { ok: false; message: string; reauthRequired: boolean };
+
+/** 재시도는 즉시 가져오기가 아닌 다음 동기화 예약이다. */
+export async function requestGmailRetry(
+  connectionId: string,
+  request: typeof fetch = fetch,
+): Promise<GmailRetryResult> {
+  try {
+    const response = await request("/api/connections/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ connectionId }),
+    });
+    if (response.ok) return { ok: true };
+    const body: unknown = await response.json().catch(() => undefined);
+    const code = isRecord(body) && typeof body.code === "string" ? body.code : undefined;
+    if (code === "REAUTH_REQUIRED") {
+      return {
+        ok: false,
+        message: "Gmail 권한이 만료되었습니다. 계정 연동에서 다시 연결해 주세요.",
+        reauthRequired: true,
+      };
+    }
+    if (response.status === 401)
+      return {
+        ok: false,
+        message: "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+        reauthRequired: false,
+      };
+    if (code === "NOT_FAILED" || code === "NOT_FOUND")
+      return {
+        ok: false,
+        message: "연결 상태가 바뀌었습니다. 화면을 새로고침해 주세요.",
+        reauthRequired: false,
+      };
+    return {
+      ok: false,
+      message: "다시 시도를 예약하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+      reauthRequired: false,
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "네트워크 연결을 확인하고 다시 시도해 주세요.",
+      reauthRequired: false,
+    };
+  }
+}
+
 /**
  * 가져오는 중이거나 자동 재시도를 기다리는 동안 10초마다 상태를 다시 확인한다.
  * 화면을 연 뒤 가져오기가 끝나면 `finishedWhileOpen`이 true가 된다.
@@ -87,10 +137,15 @@ const POLL_MS = 10_000;
 export function useGmailStatus(initial: GmailConnectionState | undefined): {
   state: GmailConnectionState | undefined;
   finishedWhileOpen: boolean;
+  retryPending: boolean;
+  retryError: string | undefined;
   retry: () => Promise<void>;
 } {
   const [state, setState] = useState(initial);
   const [finishedWhileOpen, setFinishedWhileOpen] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
+  const [retryError, setRetryError] = useState<string>();
+  const retrying = useRef(false);
   const waiting = isGmailWaiting(state);
 
   useEffect(() => {
@@ -117,16 +172,24 @@ export function useGmailStatus(initial: GmailConnectionState | undefined): {
   }, [waiting]);
 
   async function retry(): Promise<void> {
-    if (!state) return;
-    const response = await fetch("/api/connections/gmail", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ connectionId: state.id }),
-    });
-    // 다시 시도는 다음 크론에서 처리되도록 예약만 한다(TC-S54).
-    if (response.ok)
-      setState({ ...state, status: "connected", importFailureKind: null, lastSyncedAt: null });
+    if (!state || retrying.current) return;
+    retrying.current = true;
+    setRetryPending(true);
+    setRetryError(undefined);
+    try {
+      const result = await requestGmailRetry(state.id);
+      if (result.ok) {
+        setState({ ...state, status: "connected", importFailureKind: null, lastSyncedAt: null });
+      } else {
+        setRetryError(result.message);
+        if (result.reauthRequired)
+          setState({ ...state, status: "failed", importFailureKind: "reauth_required" });
+      }
+    } finally {
+      retrying.current = false;
+      setRetryPending(false);
+    }
   }
 
-  return { state, finishedWhileOpen, retry };
+  return { state, finishedWhileOpen, retryPending, retryError, retry };
 }

@@ -1,0 +1,43 @@
+.demo-onboarding {
+  max-width: 640px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 32px 20px max(32px, env(safe-area-inset-bottom));
+  color: #f5f7fa;
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+.demo-onboarding h1 {
+  letter-spacing: -0.04em;
+}
+.demo-onboarding fieldset {
+  border-bottom: 1px solid #35434a !important;
+  padding-bottom: 20px !important;
+}
+.demo-onboarding label {
+  min-height: 44px;
+  color: #d1dce2;
+}
+.demo-onboarding input {
+  accent-color: #a7d3eb;
+}
+.demo-onboarding button {
+  min-height: 52px;
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 14px;
+  background: #d5eaf6;
+  color: #193345;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.demo-onboarding button:focus-visible,
+.demo-onboarding input:focus-visible {
+  outline: 3px solid #a7d3eb;
+  outline-offset: 3px;
+}
+@media (max-width: 768px) {
+  .demo-onboarding button {
+    width: 100%;
+  }
+}

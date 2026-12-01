@@ -1,5 +1,39 @@
-import { describe, expect, it } from "vitest";
-import { instagramFailureReasonOf, instagramStatusText } from "../app/inbox/instagram";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  instagramFailureReasonOf,
+  instagramStatusText,
+  isInstagramConnected,
+} from "../app/inbox/instagram";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("TC-F11 Instagram 연결 상태 조회", () => {
+  it("미연결 응답만 미연결로 판단한다", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ connected: false }))
+        .mockResolvedValueOnce(Response.json({ connected: true })),
+    );
+    expect(await isInstagramConnected()).toBe(false);
+    expect(await isInstagramConnected()).toBe(true);
+  });
+
+  it("로그인 만료는 재연결, 서버 오류와 잘못된 응답은 재시도로 구분한다", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockRejectedValueOnce(new TypeError("network"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(isInstagramConnected().catch(instagramFailureReasonOf)).resolves.toBe("reconnect");
+    await expect(isInstagramConnected().catch(instagramFailureReasonOf)).resolves.toBe("retry");
+    await expect(isInstagramConnected().catch(instagramFailureReasonOf)).resolves.toBe("retry");
+    await expect(isInstagramConnected().catch(instagramFailureReasonOf)).resolves.toBe("retry");
+  });
+});
 
 describe("TC-S72 받은편지함의 Instagram 상태 문구", () => {
   it("TC-S72 연결하지 않았으면 문구가 없다", () => {

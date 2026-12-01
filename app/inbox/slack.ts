@@ -28,9 +28,9 @@ export function failureReasonOf(error: unknown): SlackFailureReason {
   return error instanceof SlackLoadError ? error.reason : "retry";
 }
 
-/** 실패 응답 본문에서 원인을 읽는다. 404는 연결이 사라진 경우라 다시 연결해야 한다. */
+/** 실패 응답 본문에서 원인을 읽는다. 로그인 만료나 연결 삭제 시 다시 연결해야 한다. */
 export function failureReasonFromResponse(status: number, body: unknown): SlackFailureReason {
-  if (status === 404) return "reconnect";
+  if (status === 401 || status === 404) return "reconnect";
   return isRecord(body) && body.reason === "reconnect" ? "reconnect" : "retry";
 }
 
@@ -57,11 +57,16 @@ function isLoadResult(value: unknown): value is SlackLoadResult {
   );
 }
 
-async function isSlackConnected(): Promise<boolean> {
+export async function isSlackConnected(): Promise<boolean> {
   const response = await fetch("/api/connections/slack", { cache: "no-store" });
-  if (!response.ok) return false;
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => undefined);
+    throw new SlackLoadError(failureReasonFromResponse(response.status, body));
+  }
   const body: unknown = await response.json();
-  return isRecord(body) && body.connected === true;
+  if (!isRecord(body) || typeof body.connected !== "boolean")
+    throw new Error("슬랙 연결 상태 응답 형식이 올바르지 않습니다");
+  return body.connected;
 }
 
 async function loadPage(

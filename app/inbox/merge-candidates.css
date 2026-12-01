@@ -1,0 +1,101 @@
+.merge-candidates {
+  margin: 8px 20px;
+  border: 1px solid #34424a;
+  border-radius: 14px;
+  background: #202a30;
+  color: #f5f7fa;
+}
+.merge-candidates button {
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.merge-candidates button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.merge-candidates-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 14px;
+  background: transparent;
+  font-weight: 600;
+  text-align: left;
+}
+.merge-candidates-content {
+  padding: 0 14px 14px;
+  color: #b3c2ca;
+  font-size: 13px;
+}
+.merge-candidates-content p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.merge-candidates-content ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.merge-candidates-content li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #25313a;
+}
+.merge-candidate-info {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.merge-candidate-info strong {
+  color: #f5f7fa;
+  overflow-wrap: anywhere;
+}
+.merge-candidate-info small {
+  color: #d5eaf6;
+}
+.merge-candidate-actions,
+.merge-candidate-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.merge-candidate-confirm p {
+  width: 100%;
+  margin: 0 0 2px;
+  color: #f5f7fa;
+  text-align: right;
+}
+.merge-candidate-actions button,
+.merge-candidate-confirm button,
+.merge-candidates-more {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #35434a;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.merge-candidate-actions button:last-child,
+.merge-candidate-confirm button:last-child {
+  background: #d5eaf6;
+  color: #193345;
+}
+.merge-candidates-more {
+  margin-top: 10px;
+}
+.merge-candidates-error {
+  color: #ffc3b7;
+}
+.merge-candidates-error button {
+  background: transparent;
+  color: #d5eaf6;
+  text-decoration: underline;
+}

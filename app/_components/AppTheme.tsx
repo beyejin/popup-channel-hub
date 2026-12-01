@@ -18,18 +18,18 @@ const appTheme = defineTheme({
       fallbacks: "BlinkMacSystemFont, Apple SD Gothic Neo, sans-serif",
     },
   },
-  // 강조색이 배경까지 물들이지 않게 바탕은 흰색·연회색으로 고정한다. 카드 모서리는 12px.
+  // 계정 연동 화면과 같은 어두운 표면을 공통 컴포넌트에도 사용한다.
   tokens: {
-    "--color-background-body": ["#F4F4F5", "#111112"],
-    "--color-background-surface": ["#FFFFFF", "#1F1F22"],
-    "--color-background-card": ["#FFFFFF", "#1F1F22"],
+    "--color-background-body": ["#F4F4F5", "#121A20"],
+    "--color-background-surface": ["#FFFFFF", "#202A30"],
+    "--color-background-card": ["#FFFFFF", "#202A30"],
     "--radius-container": "12px",
   },
 });
 
 export function AppTheme({ children }: { children: ReactNode }) {
   return (
-    <Theme theme={appTheme} mode="light">
+    <Theme theme={appTheme} mode="dark">
       {children}
     </Theme>
   );

@@ -16,12 +16,12 @@ import {
   type GmailConnection,
 } from "./gmail-connection";
 
-// Gmail·슬랙 버튼은 실제 연결 경로로 보낸다(PRD Gmail 연결, 슬랙 연결).
+// Gmail·슬랙·Instagram 버튼은 각 채널의 연결 경로로 보낸다.
 type ConnectionState = "unknown" | "disconnected" | "connected" | "denied" | "failed";
 
 interface ChannelInfo {
   channel: SourceChannel;
-  scope: string;
+  details: { label: string; value: string }[];
   browserLoginUrl: string;
   /** 연결을 시작하는 경로 */
   startPath?: string;
@@ -33,27 +33,37 @@ const CHANNELS: ChannelInfo[] = [
   {
     channel: "gmail",
     browserLoginUrl: "https://mail.google.com/",
-    scope: "받은 메일과 보낸 메일, 최근 3개월",
+    details: [
+      { label: "메일", value: "받은 메일과 보낸 메일" },
+      { label: "가져오기", value: "처음 연결 시 최근 3개월 · 이후 자동 반영" },
+      { label: "첨부 파일", value: "이미지와 PDF 미리보기 · 10MiB 이하" },
+    ],
     startPath: "/api/connections/gmail/start",
   },
   {
     channel: "slack",
     browserLoginUrl: "https://slack.com/signin",
-    scope:
-      "DM, 그룹 DM, 채널과 스레드 답글, 최근 60일. 저장하지 않고 받은편지함을 열 때 불러옵니다",
+    details: [
+      { label: "대화", value: "DM · 그룹 DM · 채널 · 스레드 답글" },
+      { label: "가져오기", value: "최근 60일 · 받은편지함을 열 때" },
+      { label: "보관", value: "메시지 본문을 서버에 저장하지 않음" },
+    ],
     startPath: "/api/connections/slack/start",
   },
   {
     channel: "kakao",
     browserLoginUrl: "https://accounts.kakao.com/",
-    scope: "개인·단체 대화",
-    blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0001)",
+    details: [{ label: "연결 방식", value: "Mac 보조 프로그램을 통한 연결 검토 중" }],
+    blockedReason: "카카오톡 연결은 아직 사용할 수 없습니다.",
   },
   {
     channel: "instagram",
     browserLoginUrl: "https://www.instagram.com/accounts/login/",
-    scope:
-      "프로페셔널(비즈니스·크리에이터) 계정의 1:1 DM, 대화별 최신 20개. 저장하지 않고 받은편지함을 열 때 불러옵니다",
+    details: [
+      { label: "계정", value: "프로페셔널 계정 · 등록된 테스트 계정" },
+      { label: "대화", value: "1:1 DM · 대화별 최신 20개" },
+      { label: "보관", value: "메시지 본문을 서버에 저장하지 않음" },
+    ],
     startPath: "/api/connections/instagram/start",
   },
 ];
@@ -152,8 +162,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const results = useCallbackResults();
   const [lookups, setLookups] = useState<Partial<Record<SourceChannel, Lookup>>>({});
   const [activeChannel, setActiveChannel] = useState<SourceChannel>();
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [openedFromPicker, setOpenedFromPicker] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [disconnectError, setDisconnectError] = useState("");
@@ -164,8 +172,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const pickerTriggerRef = useRef<HTMLButtonElement>(null);
-  const detailBackRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (preview) return;
@@ -186,12 +192,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if ((activeChannel || pickerOpen) && dialog && !dialog.open) dialog.showModal();
-  }, [activeChannel, pickerOpen]);
-
-  useEffect(() => {
-    if (activeChannel && openedFromPicker) detailBackRef.current?.focus();
-  }, [activeChannel, openedFromPicker]);
+    if (activeChannel && dialog && !dialog.open) dialog.showModal();
+  }, [activeChannel]);
 
   function stateOf(channel: SourceChannel): ConnectionState {
     if (preview) return "disconnected";
@@ -206,8 +208,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   function openChannel(channel: SourceChannel, trigger: HTMLButtonElement) {
     triggerRef.current = trigger;
-    setPickerOpen(false);
-    setOpenedFromPicker(false);
     setConfirming(false);
     setDisconnectError("");
     setPeriodDraft(undefined);
@@ -215,24 +215,16 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     setActiveChannel(channel);
   }
 
-  function openPicker(trigger: HTMLButtonElement) {
-    triggerRef.current = trigger;
-    setActiveChannel(undefined);
-    setPickerOpen(true);
-    setOpenedFromPicker(false);
-    setConfirming(false);
-    setDisconnectError("");
-  }
-
-  function selectFromPicker(channel: SourceChannel, trigger: HTMLButtonElement) {
-    pickerTriggerRef.current = trigger;
-    setPickerOpen(false);
-    setOpenedFromPicker(true);
-    setConfirming(false);
-    setDisconnectError("");
-    setPeriodDraft(undefined);
-    setPeriodResult(undefined);
-    setActiveChannel(channel);
+  async function retryLookup(channel: SourceChannel) {
+    const lookup = LOOKUPS[channel];
+    if (!lookup) return;
+    setLookups((current) => ({ ...current, [channel]: undefined }));
+    try {
+      const status = await lookup();
+      setLookups((current) => ({ ...current, [channel]: status }));
+    } catch {
+      setLookups((current) => ({ ...current, [channel]: "failed" }));
+    }
   }
 
   // 기간을 바꿔도 이미 가져온 메일은 지우지 않는다(TC-S52). 저장 뒤 연결 목록을 다시 읽어 새로고침과 같은 값을 보인다.
@@ -305,10 +297,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const selectedPeriod = periodDraft ?? gmail?.periodMonths;
   const notice = gmail ? importNotice(gmail) : undefined;
   const destination = preview ? "/preview" : "/inbox";
-  const connectedChannels = CHANNELS.filter(({ channel }) => stateOf(channel) === "connected");
-  const isLoading =
-    !preview &&
-    Object.keys(LOOKUPS).some((channel) => lookups[channel as SourceChannel] === undefined);
   const hasLookupError = Object.values(lookups).some((status) => status === "failed");
   const callbackError = CHANNELS.find(({ channel }) => {
     const result = fromCallback(results.get(channel));
@@ -317,195 +305,90 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
 
   return (
     <main className="connect-page">
-      <aside className="connect-sidebar" aria-label="주 메뉴">
-        <Link
-          className="connect-brand"
-          href={destination}
-          title="팝업 채널 허브"
-          aria-label="팝업 채널 허브 받은편지함으로 이동"
-        >
-          <span className="connect-brand-mark" aria-hidden="true">
-            팝
-          </span>
+      <header className="connect-top">
+        <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
+          ‹
         </Link>
-        <nav className="connect-nav">
-          <Link
-            className="connect-nav-link"
-            href={destination}
-            title="받은편지함"
-            aria-label="받은편지함"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3.5 7.5h17v12h-17zM3.5 8l8.5 6 8.5-6" />
-            </svg>
-            <span className="connect-nav-label">받은편지함</span>
-          </Link>
-          <Link
-            className="connect-nav-link is-current"
-            href={preview ? "/preview/channels" : "/connections"}
-            aria-current="page"
-            title="계정 연동"
-            aria-label="계정 연동"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M8 8V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V8M8 16v2.5a2.5 2.5 0 0 0 2.5 2.5h3a2.5 2.5 0 0 0 2.5-2.5V16M4 9h16v6H4z" />
-            </svg>
-            <span className="connect-nav-label">계정 연동</span>
-          </Link>
-        </nav>
         {!preview && (
-          <div className="connect-sidebar-footer">
-            <button
-              className="connect-logout"
-              type="button"
-              title="로그아웃"
-              aria-label={signingOut ? "로그아웃 중" : "로그아웃"}
-              disabled={signingOut}
-              onClick={() => {
-                void signOut();
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M10 4H5v16h5M14 8l4 4-4 4M8 12h10" />
-              </svg>
-              <span className="connect-nav-label">{signingOut ? "로그아웃 중…" : "로그아웃"}</span>
-            </button>
-          </div>
+          <button
+            className="connect-logout"
+            type="button"
+            disabled={signingOut}
+            onClick={() => {
+              void signOut();
+            }}
+          >
+            {signingOut ? "로그아웃 중…" : "로그아웃"}
+          </button>
         )}
-      </aside>
-      <section className="connect-stage">
-        <div className="connect-layout">
-          <header className="connect-intro">
-            <p className="connect-eyebrow">ACCOUNTS</p>
-            <h1>계정 연동</h1>
-            <p>받은편지함에 연결된 계정을 확인하고 채널을 추가할 수 있어요.</p>
-          </header>
-          <section className="connect-content" aria-label="연결된 계정">
-            {signOutError && (
-              <p className="connection-feedback" role="alert">
-                {signOutError}
-              </p>
-            )}
-            {callbackError && (
-              <p className="connection-feedback" role="status">
-                {fromCallback(results.get(callbackError.channel)) === "denied"
-                  ? CHANNEL_LABELS[callbackError.channel] +
-                    " 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다."
-                  : results.get(callbackError.channel) === "unsupported"
-                    ? "Instagram은 프로페셔널(비즈니스·크리에이터) 계정만 연결할 수 있습니다. 개인 계정은 Instagram 설정에서 프로페셔널로 전환한 뒤 다시 연결해 주세요."
-                    : CHANNEL_LABELS[callbackError.channel] +
-                      " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
-              </p>
-            )}
-            {hasLookupError && (
-              <p className="connection-feedback" role="status">
-                일부 연결 상태를 확인하지 못했습니다. 잠시 후 새로고침해 주세요.
-              </p>
-            )}
-            <div className="section-heading">
-              <div>
-                <h2>연결된 계정</h2>
-                <p>연결된 서비스의 대화가 받은편지함에 모입니다.</p>
-              </div>
-              <div className="section-heading-actions">
-                {connectedChannels.length > 0 && (
-                  <span
-                    className="account-count"
-                    aria-label={`연결된 계정 ${String(connectedChannels.length)}개`}
-                  >
-                    {connectedChannels.length}
-                  </span>
-                )}
+      </header>
+      <div className="connect-layout">
+        <section className="connect-intro">
+          <h1>계정 연동</h1>
+        </section>
+        <section className="connect-content" aria-label="연동할 계정">
+          {signOutError && (
+            <p className="connection-feedback" role="alert">
+              {signOutError}
+            </p>
+          )}
+          {callbackError && (
+            <p className="connection-feedback" role="status">
+              {fromCallback(results.get(callbackError.channel)) === "denied"
+                ? CHANNEL_LABELS[callbackError.channel] +
+                  " 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다."
+                : results.get(callbackError.channel) === "unsupported"
+                  ? "Instagram은 프로페셔널(비즈니스·크리에이터) 계정만 연결할 수 있습니다."
+                  : CHANNEL_LABELS[callbackError.channel] +
+                    " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
+            </p>
+          )}
+          {hasLookupError && (
+            <p className="connection-feedback" role="status">
+              일부 연결 상태를 확인하지 못했습니다. 해당 채널에서 다시 확인해 주세요.
+            </p>
+          )}
+          <div className="channel-choices">
+            {CHANNELS.map(({ channel }) => {
+              const connected = stateOf(channel) === "connected";
+              return (
                 <button
-                  className="account-add-quick"
                   type="button"
-                  title="채널 추가"
-                  aria-label="채널 추가"
+                  key={channel}
+                  className={`channel-choice ${connected ? "is-selected" : ""}`}
+                  aria-label={`${CHANNEL_LABELS[channel]}${connected ? " 연결됨" : ""}`}
                   onClick={(event) => {
-                    openPicker(event.currentTarget);
+                    openChannel(channel, event.currentTarget);
                   }}
                 >
-                  ＋
+                  <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
+                    <Image src={`/channel-icons/${channel}.jpg`} alt="" width={64} height={64} />
+                  </span>
+                  <span className="choice-text">
+                    <strong>{CHANNEL_LABELS[channel]}</strong>
+                  </span>
+                  {connected && (
+                    <span className="choice-check" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
                 </button>
-              </div>
-            </div>
-            {connectedChannels.length > 0 ? (
-              <ul className="account-list">
-                {connectedChannels.map(({ channel }) => {
-                  const channelLookup = lookups[channel];
-                  const accountName =
-                    typeof channelLookup === "object" ? channelLookup.account : undefined;
-                  return (
-                    <li key={channel}>
-                      <button
-                        type="button"
-                        className="account-row"
-                        aria-label={CHANNEL_LABELS[channel] + " 계정 관리"}
-                        onClick={(event) => {
-                          openChannel(channel, event.currentTarget);
-                        }}
-                      >
-                        <span className={"account-icon " + channel} aria-hidden="true">
-                          <Image
-                            src={"/channel-icons/" + channel + ".jpg"}
-                            alt=""
-                            width={48}
-                            height={48}
-                          />
-                        </span>
-                        <span className="account-copy">
-                          <strong>{CHANNEL_LABELS[channel]}</strong>
-                          <small>{accountName ?? "연결된 계정"}</small>
-                        </span>
-                        <span className="account-status">
-                          <span className="status-dot" aria-hidden="true" />
-                          연결됨
-                        </span>
-                        <span className="account-manage">
-                          관리 <span aria-hidden="true">›</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div className="account-empty" role="status">
-                <span className="empty-mark" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" focusable="false">
-                    <path d="M4 6.5h16v12H4zM4 12h4l1.5 2h5l1.5-2h4" />
-                  </svg>
-                </span>
-                <strong>
-                  {isLoading ? "연결 계정을 확인하고 있어요" : "아직 연결된 계정이 없어요"}
-                </strong>
-                <p>
-                  {isLoading ? "잠시만 기다려 주세요." : "채널을 연결하면 대화가 여기에 모여요."}
-                </p>
-              </div>
-            )}
-            <div className="connect-add-wrap">
-              <button
-                className="connect-add"
-                type="button"
-                onClick={(event) => {
-                  openPicker(event.currentTarget);
-                }}
-              >
-                <span aria-hidden="true">＋</span> 채널 추가
-              </button>
-            </div>
-          </section>
-        </div>
-      </section>
+              );
+            })}
+          </div>
+          <div className="choose-footer">
+            <Link className="connect-primary" href={destination}>
+              계속
+            </Link>
+          </div>
+        </section>
+      </div>
       <dialog
         ref={dialogRef}
         className="channel-dialog"
         aria-labelledby="channel-dialog-title"
         onClose={() => {
-          setPickerOpen(false);
           setActiveChannel(undefined);
-          setOpenedFromPicker(false);
           setConfirming(false);
           triggerRef.current?.focus();
         }}
@@ -513,14 +396,9 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
       >
-        {pickerOpen && !active && (
-          <section className="channel-picker">
-            <div className="picker-header">
-              <div>
-                <p className="connect-eyebrow">CHANNELS</p>
-                <h2 id="channel-dialog-title">채널 추가</h2>
-                <p>받은편지함에 연결할 서비스를 선택하세요.</p>
-              </div>
+        {active && (
+          <div className="channel-sheet">
+            <div className="sheet-header">
               <button
                 className="sheet-close"
                 type="button"
@@ -529,71 +407,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               >
                 ×
               </button>
-            </div>
-            <div className="picker-grid">
-              {CHANNELS.map(({ channel, blockedReason }) => {
-                const channelState = stateOf(channel);
-                const badge =
-                  channelState === "connected"
-                    ? "연결됨"
-                    : blockedReason
-                      ? "준비 중"
-                      : channelState === "failed" || channelState === "denied"
-                        ? "확인 필요"
-                        : channelState === "unknown" && !preview
-                          ? "확인 중"
-                          : "연결하기";
-                return (
-                  <button
-                    type="button"
-                    key={channel}
-                    className={
-                      "picker-option" +
-                      (channelState === "connected" ? " is-connected" : "") +
-                      (blockedReason ? " is-blocked" : "")
-                    }
-                    aria-label={CHANNEL_LABELS[channel] + ", " + badge}
-                    onClick={(event) => {
-                      selectFromPicker(channel, event.currentTarget);
-                    }}
-                  >
-                    <span className={"picker-icon " + channel} aria-hidden="true">
-                      <Image
-                        src={"/channel-icons/" + channel + ".jpg"}
-                        alt=""
-                        width={56}
-                        height={56}
-                      />
-                    </span>
-                    <strong>{CHANNEL_LABELS[channel]}</strong>
-                    <small>{badge}</small>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        )}
-        {active && (
-          <div className="channel-sheet">
-            <div className="sheet-header">
-              {openedFromPicker ? (
-                <button
-                  className="sheet-back"
-                  type="button"
-                  aria-label="채널 목록으로 돌아가기"
-                  onClick={() => {
-                    setActiveChannel(undefined);
-                    setPickerOpen(true);
-                    setConfirming(false);
-                    window.requestAnimationFrame(() => pickerTriggerRef.current?.focus());
-                  }}
-                  ref={detailBackRef}
-                >
-                  ‹
-                </button>
-              ) : (
-                <span className="sheet-header-spacer" />
-              )}
               <a
                 className="sheet-browser-login"
                 href={active.browserLoginUrl}
@@ -603,41 +416,51 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               >
                 브라우저에서 로그인하기 <span aria-hidden="true">↗</span>
               </a>
-              <button
-                className="sheet-close"
-                type="button"
-                aria-label="닫기"
-                onClick={() => dialogRef.current?.close()}
-              >
-                ×
-              </button>
             </div>
             <div className="sheet-content">
               <span className={"sheet-icon " + active.channel}>
                 <Image src={`/channel-icons/${active.channel}.jpg`} alt="" width={72} height={72} />
               </span>
-              <p className="connect-eyebrow">CHANNEL ACCOUNT</p>
-              <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]}</h2>
+              <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]} 연동</h2>
               {activeState === "connected" ? (
                 <>
                   <p className="sheet-connected">
-                    <span className="status-dot" aria-hidden="true" /> 연결됨
+                    <span
+                      className={`status-dot ${gmail?.failureKind === "reauth_required" ? "needs-attention" : ""}`}
+                      aria-hidden="true"
+                    />
+                    {gmail?.failureKind === "reauth_required" ? "권한 만료" : "연결됨"}
                   </p>
                   <p className="sheet-account">{account ?? "연결된 계정"}</p>
                 </>
               ) : active.blockedReason ? (
                 <p className="sheet-note is-warning">{active.blockedReason}</p>
-              ) : (
-                <p>{active.scope}</p>
-              )}
+              ) : null}
+              <dl className="sheet-details" aria-label="연결 정보">
+                {active.details.map(({ label, value }) => (
+                  <div className="sheet-detail" key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
               {preview && active.startPath && (
                 <p className="sheet-note">연동은 로그인 후 진행할 수 있습니다.</p>
               )}
-              {!preview && (activeState === "failed" || activeState === "denied") && (
+              {!preview && lookup === "failed" && (
                 <p className="sheet-error" role="status">
-                  연결 상태를 확인해 주세요.
+                  연결 상태를 확인하지 못했습니다. 다시 시도해 주세요.
                 </p>
               )}
+              {!preview &&
+                lookup !== "failed" &&
+                (activeState === "failed" || activeState === "denied") && (
+                  <p className="sheet-error" role="status">
+                    {activeState === "denied"
+                      ? "연결을 취소했습니다."
+                      : "연결하지 못했습니다. 다시 시도해 주세요."}
+                  </p>
+                )}
               {disconnectError && (
                 <p className="sheet-error" role="alert">
                   {disconnectError}
@@ -724,6 +547,15 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       연결 해제
                     </button>
                   )}
+                  {!confirming && (
+                    <button
+                      className="sheet-primary sheet-done"
+                      type="button"
+                      onClick={() => dialogRef.current?.close()}
+                    >
+                      완료
+                    </button>
+                  )}
                 </div>
               ) : active.startPath ? (
                 preview ? (
@@ -735,6 +567,20 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                     }}
                   >
                     계속
+                  </button>
+                ) : lookup === "failed" ? (
+                  <button
+                    className="sheet-primary"
+                    type="button"
+                    onClick={() => {
+                      void retryLookup(active.channel);
+                    }}
+                  >
+                    연결 상태 다시 확인
+                  </button>
+                ) : lookup === undefined ? (
+                  <button className="sheet-primary" type="button" disabled>
+                    연결 상태 확인 중…
                   </button>
                 ) : (
                   <a className="sheet-primary" href={active.startPath}>

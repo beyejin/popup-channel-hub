@@ -1,12 +1,12 @@
 .login-page {
-  --ink: #1b1f24;
-  --sub: #6b7480;
-  --line: #e6e8eb;
-  --surface: #f4f5f7;
-  --base: #eceef1;
-  --brand: #1f5fd6;
-  --brand-soft: #e8f0fd;
-  --head-font: "Avenir Next", "Apple SD Gothic Neo", sans-serif;
+  --ink: #f5f7fa;
+  --sub: #aebdc5;
+  --line: #35434a;
+  --surface: #202a30;
+  --base: #121a20;
+  --brand: #d5eaf6;
+  --brand-soft: #35434a;
+  --head-font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   min-height: 100dvh;
   background: var(--base);
   color: var(--ink);
@@ -37,7 +37,7 @@
   display: grid;
   place-items: center;
   background: var(--brand);
-  color: #fff;
+  color: #193345;
   border-radius: 10px;
   font-family: var(--head-font);
   font-weight: 700;
@@ -90,7 +90,7 @@
   border: 0;
   border-radius: 12px;
   background: var(--brand);
-  color: #fff;
+  color: #193345;
   padding: 0 26px;
   font-family: inherit;
   font-size: 15px;
@@ -98,7 +98,7 @@
   cursor: pointer;
 }
 .google-button:hover {
-  background: #1a52b8;
+  background: #bcd9e9;
 }
 .google-button:focus-visible,
 .login-top a:focus-visible {
@@ -116,8 +116,8 @@
   margin-top: 12px;
 }
 .login-visual {
-  background: #fff;
-  border-radius: 16px;
+  background: var(--surface);
+  border-radius: 20px;
   padding: 36px 32px 28px;
   min-height: 480px;
   display: flex;
@@ -129,8 +129,8 @@
   margin-bottom: 20px;
   padding: 8px 20px;
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 12px rgb(20 30 50 / 14%);
+  background: #2a383f;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 15%);
   text-align: center;
 }
 .visual-heading strong,
@@ -174,7 +174,7 @@
   bottom: -3px;
   width: 18px;
   height: 18px;
-  border: 2px solid #fff;
+  border: 2px solid #202a30;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -182,10 +182,10 @@
   min-width: 0;
   padding: 8px 14px;
   border-radius: 18px;
-  background: #eff0f3;
+  background: #35434a;
 }
 .visual-bubble strong {
-  color: #1c7a4d;
+  color: #a7d3eb;
   font-size: 13px;
 }
 .visual-bubble p {
@@ -258,5 +258,27 @@
     align-items: flex-start;
     flex-direction: column;
     padding: 0 22px 25px;
+  }
+}
+
+.login-top > a:hover,
+.login-footer a:hover {
+  color: #f5f7fa;
+}
+@media (max-width: 768px) {
+  .login-copy h1 {
+    font-size: 32px;
+    line-height: 1.3;
+  }
+  .login-copy > p {
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .google-button {
+    height: 52px;
+    border-radius: 14px;
+  }
+  .login-visual {
+    border-radius: 20px;
   }
 }

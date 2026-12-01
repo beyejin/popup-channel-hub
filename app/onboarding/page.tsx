@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppShell, Heading, Stack, Text } from "@astryxdesign/core";
 import { buildDashboardConfig, onboardingQuestions } from "@/lib/onboarding";
 import type { OnboardingAnswers } from "@/lib/types";
+import "./onboarding.css";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -24,7 +25,7 @@ export default function OnboardingPage() {
 
   return (
     <AppShell>
-      <div style={{ maxWidth: 640, margin: "0 auto", padding: "32px 20px" }}>
+      <div className="demo-onboarding">
         <Stack gap={4}>
           <Heading level={1}>대화 확인 방식 알려주기</Heading>
           <Text>최근 경험을 바탕으로 답해 주세요. 답변에 맞춰 대시보드를 구성합니다.</Text>
@@ -59,9 +60,7 @@ export default function OnboardingPage() {
               </fieldset>
             ))}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" style={{ padding: "12px 20px", cursor: "pointer" }}>
-              시작하기
-            </button>
+            <button type="submit">시작하기</button>
           </form>
         </Stack>
       </div>

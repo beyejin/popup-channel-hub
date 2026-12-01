@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { gmailConnectionFrom, gmailStatusLine, isGmailWaiting } from "../app/inbox/gmail";
+import { describe, expect, it, vi } from "vitest";
+import {
+  gmailConnectionFrom,
+  gmailStatusLine,
+  isGmailWaiting,
+  requestGmailRetry,
+} from "../app/inbox/gmail";
 
 const base = { id: "c1", importFailureKind: null, lastSyncedAt: "2026-12-01T00:00:00Z" } as const;
 
@@ -53,5 +58,33 @@ describe("받은편지함 Gmail 가져오기 상태", () => {
     });
     expect(gmailConnectionFrom({ connections: [] })).toBeUndefined();
     expect(gmailConnectionFrom(null)).toBeUndefined();
+  });
+
+  it("TC-S54 수동 재시도 예약 성공과 권한 만료를 구분한다", async () => {
+    const request = vi.fn<typeof fetch>();
+    request.mockResolvedValueOnce(new Response(null, { status: 202 }));
+    expect(await requestGmailRetry("c1", request)).toEqual({ ok: true });
+    expect(request).toHaveBeenCalledWith("/api/connections/gmail", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ connectionId: "c1" }),
+    });
+    request.mockResolvedValueOnce(Response.json({ code: "REAUTH_REQUIRED" }, { status: 409 }));
+    expect(await requestGmailRetry("c1", request)).toMatchObject({
+      ok: false,
+      reauthRequired: true,
+    });
+  });
+
+  it("TC-S54 재시도 실패와 네트워크 오류를 표시할 수 있다", async () => {
+    const request = vi.fn<typeof fetch>();
+    request.mockResolvedValueOnce(Response.json({ code: "NOT_FAILED" }, { status: 409 }));
+    const changed = await requestGmailRetry("c1", request);
+    expect(changed.ok).toBe(false);
+    if (!changed.ok) expect(changed.message).toContain("새로고침");
+    request.mockRejectedValueOnce(new TypeError("network"));
+    const offline = await requestGmailRetry("c1", request);
+    expect(offline.ok).toBe(false);
+    if (!offline.ok) expect(offline.message).toContain("네트워크");
   });
 });
