@@ -229,7 +229,7 @@
 - [ ] **준비:** TC-S09의 슬랙 채널 대화방과 상대 A
 - [ ] **행동:** 채널 대화방을 상대 A 안에 넣은 뒤 상대 목록과 상대 A를 조회한다.
 - [ ] **Expected response:** 상대 목록에 채널 대화방이 따로 나오지 않는다. 상대 A 안에서 채널 대화방 메시지를 볼 수 있다. 채널 메시지 원본은 그대로다.
-- [ ] **검증 범위:** 서버 API는 `tests/room-assign-api.test.ts`, 저장 질의는 `tests/room-assign-db.test.ts`, 목록·묶음 계산은 `tests/conversations.test.ts`가 가짜 데이터로 확인한다. 서버에는 저장된 상대(UUID)에만 넣을 수 있고 슬랙 방은 제목·종류·외부 ID만 가진 행으로 저장한다. 카카오톡 방은 서버로 보내지 않고 이 브라우저(localStorage)에만 둔다. 실제 DB 적용(마이그레이션 0010)과 헤더 선택·정보 패널의 `대화방` 목록·빼기 화면은 수동 확인이 남아 있다.
+- [ ] **검증 범위:** 서버 API는 `tests/room-assign-api.test.ts`, 저장 질의는 `tests/room-assign-db.test.ts`, 목록·묶음 계산은 `tests/conversations.test.ts`가 가짜 데이터로 확인한다. 서버에는 저장된 상대(UUID)에만 넣을 수 있고 슬랙 방은 제목·종류·외부 ID만 가진 행으로 저장한다. 카카오톡 방은 서버로 보내지 않고 이 브라우저(localStorage)에만 둔다. 실제 DB 통합 테스트(`tests/room-assign-db.integration.test.ts`, `npm run test:db`)로 넣기·충돌·사용자 격리·합치기 이동·빼기·외래 키 해제를 확인했다. `/preview`(가짜 데이터, 저장하지 않는 모드)에서 헤더 선택, 목록에서 빠짐, 정보 패널의 `대화방` 목록·빼기, 모바일 폭(390px)을 브라우저로 확인했다. 카카오톡 방의 localStorage 저장은 임시 페이지로 새로고침 유지·서버 호출 없음·깨진 값 복구를 확인했다. 로그인한 `/inbox`의 서버 저장 경로 화면은 확인하지 못했다.
 
 ### TC-S26 — 거절한 저장 상대 후보는 다시 나오지 않음
 

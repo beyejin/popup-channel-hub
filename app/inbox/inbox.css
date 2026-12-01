@@ -485,6 +485,19 @@
   font: inherit;
   cursor: pointer;
 }
+.info-room-link {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.info-room-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .conversation-actions {
   position: absolute;
   right: 16px;
