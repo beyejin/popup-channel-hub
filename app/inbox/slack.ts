@@ -285,8 +285,8 @@ export function useSlackImport(
     };
 
     // 새 메시지가 온 대화만 다시 불러온다. 한도에 걸리면 기다렸다가 이어서 받는다(TC-S69).
-    async function refresh(targets: SlackRefreshTarget[]): Promise<void> {
-      let result = await loadPage(undefined, targets);
+    async function refresh(targets: SlackRefreshTarget[], since?: number): Promise<void> {
+      let result = await loadPage(undefined, targets, since);
       for (;;) {
         if (!isActive) return;
         if (result.batch.messages.length > 0 || result.batch.identities.length > 0) {
@@ -428,6 +428,17 @@ export function useSlackImport(
           (signals) => signals.last,
           () => undefined,
         );
+        // 전체를 훑기 전에, 가장 최근에 메시지가 온 대화방 10개를 저장된 시점 뒤로 먼저 갱신한다.
+        // 전체 조회는 한도에 걸리기 쉬워 오래 걸리므로 자주 오가는 대화를 먼저 최신으로 맞춘다.
+        if (saved && since !== undefined) {
+          const targets = recentSlackTargets(saved.batch);
+          if (targets.length > 0) {
+            await refresh(targets, since).catch((error: unknown) => {
+              if (error instanceof SlackLoadError && error.reason === "reconnect") throw error;
+            });
+            if (stopped()) return;
+          }
+        }
         await run(undefined, since);
       })
       .catch((error: unknown) => {
