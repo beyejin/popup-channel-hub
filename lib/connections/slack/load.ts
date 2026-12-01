@@ -297,27 +297,64 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
   });
 
   while (tasks.length > 0) {
-    const task = tasks[0];
-    try {
-      // 일을 끝낸 뒤에만 큐에서 빼서, 중간에 한도에 걸리면 같은 일을 다음에 다시 한다.
-      const follow = await runTask(api, collector, task, oldest);
-      tasks.shift();
-      if (task.type === "list") {
-        if (follow.cursor) tasks.unshift({ ...task, cursor: follow.cursor });
-        tasks.push(...follow.rooms.map((room): Task => ({ type: "history", room })));
-        total += follow.rooms.length;
+    // 대화 목록은 하나씩, 그 뒤의 대화방 조회는 앞에서부터 몇 개씩 묶어 동시에 부른다.
+    const batchSize = tasks[0].type === "list" ? 1 : countLeadingFetches(tasks);
+    const batch = tasks.slice(0, batchSize);
+    const settled = await Promise.allSettled(
+      batch.map((task) => runTask(api, collector, task, oldest)),
+    );
+
+    // 일을 끝낸 뒤에만 큐에서 빼서, 중간에 한도에 걸리면 같은 일을 다음에 다시 한다.
+    const followUps: Task[] = [];
+    const retry: Task[] = [];
+    const newRooms: Task[] = [];
+    const finished: Exclude<Task, { type: "list" }>[] = [];
+    let rateLimited: SlackRateLimitError | undefined;
+    let failure: Error | undefined;
+    for (const [index, outcome] of settled.entries()) {
+      const task = batch[index];
+      if (outcome.status === "rejected") {
+        retry.push(task);
+        const reason: unknown = outcome.reason;
+        if (reason instanceof SlackRateLimitError) {
+          if (!rateLimited || reason.retryAfterSeconds > rateLimited.retryAfterSeconds) {
+            rateLimited = reason;
+          }
+        } else {
+          failure ??= reason instanceof Error ? reason : new Error(String(reason));
+        }
         continue;
       }
-      // 다음 쪽과 스레드 답글을 앞에 넣어 한 대화방을 끝낸 뒤 다음 대화방으로 간다.
-      tasks.unshift(...follow.next);
-      const channel = channelOf(task);
-      if (!tasks.some((next) => next.type !== "list" && channelOf(next) === channel)) done += 1;
-    } catch (error) {
-      if (error instanceof SlackRateLimitError) return result(error);
-      throw error;
+      const follow = outcome.value;
+      if (task.type === "list") {
+        if (follow.cursor) followUps.push({ ...task, cursor: follow.cursor });
+        total += follow.rooms.length;
+        newRooms.push(...follow.rooms.map((room): Task => ({ type: "history", room })));
+      } else {
+        followUps.push(...follow.next);
+        finished.push(task);
+      }
     }
+    if (failure) throw failure;
+
+    // 다음 쪽과 스레드 답글을 앞에 넣어 한 대화방을 끝낸 뒤 다음 대화방으로 간다.
+    tasks.splice(0, batch.length, ...followUps, ...retry);
+    tasks.push(...newRooms);
+    for (const channel of new Set(finished.map(channelOf))) {
+      if (!tasks.some((next) => next.type !== "list" && channelOf(next) === channel)) done += 1;
+    }
+    if (rateLimited) return result(rateLimited);
   }
   return result();
+}
+
+/** 한 번에 동시에 부르는 슬랙 조회 수. 속도 제한(429)에 걸리면 이어받기로 처리한다 */
+const FETCH_CONCURRENCY = 4;
+
+function countLeadingFetches(tasks: Task[]): number {
+  let count = 0;
+  while (count < tasks.length && count < FETCH_CONCURRENCY && tasks[count].type !== "list") count++;
+  return count;
 }
 
 function channelOf(task: Exclude<Task, { type: "list" }>): string {

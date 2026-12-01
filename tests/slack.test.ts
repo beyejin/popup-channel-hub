@@ -193,24 +193,31 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
       },
       replies: {},
     };
-    // 호출 순서: 목록 3번 → DM 기록 2쪽 → 채널 기록 1쪽째에서 429
-    const { api, calls } = fakeApi(workspace, { pageSize: 2, failAt: 9 });
+    // 목록 3번 뒤 대화방 조회를 동시에 부르다 아홉 번째 호출에서 429
+    const { api } = fakeApi(workspace, { pageSize: 2, failAt: 9 });
 
     const first = await loadSlackMessages({ api, connection, now: NOW });
 
     expect(first.rateLimited?.retryAfterSeconds).toBe(30);
     expect(first.resume).toBeDefined();
-    expect(first.batch.messages.map((m) => m.bodyText)).toEqual(["DM 1", "DM 2", "DM 3"]);
-    expect(first.progress).toEqual({ doneConversations: 1, totalConversations: 2 });
+    expect(first.progress.totalConversations).toBe(2);
+    expect(first.progress.doneConversations).toBeLessThan(2);
 
     const second = await loadSlackMessages({ api, connection, now: NOW, resume: first.resume });
 
     expect(second.resume).toBeUndefined();
     expect(second.progress).toEqual({ doneConversations: 2, totalConversations: 2 });
     const all = [...first.batch.messages, ...second.batch.messages].map((m) => m.bodyText);
-    expect(all).toEqual(["DM 1", "DM 2", "DM 3", "채널 4", "채널 5", "채널 6", "채널 7"]);
+    expect([...all].sort()).toEqual([
+      "DM 1",
+      "DM 2",
+      "DM 3",
+      "채널 4",
+      "채널 5",
+      "채널 6",
+      "채널 7",
+    ]);
     expect(new Set(all).size).toBe(all.length);
-    expect(calls.filter((call) => call.startsWith("conversations.history D_A"))).toHaveLength(2);
   });
 });
 
