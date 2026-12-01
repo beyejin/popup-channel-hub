@@ -740,6 +740,13 @@
 - [ ] **준비:** 개인 Instagram 계정으로 OAuth 연결을 시도한다.
 - [ ] **Expected response:** 연결을 저장하지 않고 프로페셔널 계정만 지원한다고 안내한다.
 
+### TC-F24 — Gmail 동의 확인값 만료
+
+- [ ] **Endpoint:** `GET /api/connections/gmail/callback`, 화면 `/connections`
+- [ ] **근거:** [이슈 #28](https://github.com/beyejin/popup-channel-hub/issues/28)
+- [ ] **준비:** Google 동의 화면에 10분 넘게 머물러 확인값 쿠키가 만료됐거나, 쿠키와 다른 `state`로 돌아온다.
+- [ ] **Expected response:** 토큰을 교환하거나 연결을 저장하지 않고 확인값 쿠키를 지운 뒤 `/connections?gmail=expired`로 리디렉션한다. 연결 화면은 연결 요청 시간이 지났으니 다시 연결해 달라고 안내한다. 자동 테스트는 `tests/gmail-callback.test.ts`다.
+
 ### TC-F12 — 되돌릴 수 없는 합치기 되돌리기
 
 - [ ] **Endpoint:** 미정 (로직은 `lib/conversations`의 `splitContact`)
@@ -865,3 +872,11 @@
 - **행동:** 메시지를 불러와 대화 화면에 표시한다.
 - **기대:** 슬랙 링크 표기는 클릭 가능한 링크로 표시하고, 안전한 HTTP(S) 미리보기는 제목·설명과 도메인을 카드로 보여 준다. 미리보기 정보가 없으면 본문 링크만 표시한다. 외부 페이지나 이미지는 미리 요청하지 않는다. 원문은 그대로 유지한다.
 - **자동:** `tests/slack-link-preview.test.tsx`, `tests/slack.test.ts`. 실제 슬랙 화면은 수동 확인이 필요하다.
+
+### TC-S82 — 연결 화면의 Gmail 가져오기 실패 표시
+
+- **근거:** [이슈 #28](https://github.com/beyejin/popup-channel-hub/issues/28), TC-S54, TC-F22
+- **준비:** 자동 재시도를 모두 쓴(`retry_exhausted`) Gmail 연결과 권한이 만료된(`reauth_required`) 연결, 자동 재시도 중(`retryable`)인 연결.
+- **행동:** `/connections`에서 Gmail 칸과 상세 창을 본다.
+- **기대:** `retry_exhausted`는 칸에 "가져오기 실패", 상세 창에 "가져오기 실패"와 "다시 시도" 버튼을 보인다. 누르면 `POST /api/connections/gmail`로 다음 동기화를 예약하고 결과를 안내한다. `reauth_required`는 "다시 연결"과 "권한 만료"를 보인다. `retryable`·`importing`·`done`은 "연결됨"으로 둔다.
+- **자동:** `tests/connections-gmail-period.test.ts`. 실제 화면은 수동 확인이 필요하다.

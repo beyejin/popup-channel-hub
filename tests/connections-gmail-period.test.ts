@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findGmailConnection,
+  gmailAttention,
   importNotice,
   periodChoices,
   periodLabel,
@@ -51,5 +52,27 @@ describe("TC-S52 Gmail 연결 화면의 가져오기 기간", () => {
     expect(periodSaveResult(409, "IMPORT_IN_PROGRESS").message).toContain("가져오는 중");
     expect(periodSaveResult(409, "REAUTH_REQUIRED").message).toContain("다시 연결");
     expect(periodSaveResult(500, undefined)).toMatchObject({ ok: false });
+  });
+});
+
+describe("TC-S82 연결 화면의 Gmail 가져오기 실패 표시", () => {
+  const base = { id: "c1", periodMonths: 3 };
+
+  it("자동 재시도를 모두 쓴 연결은 다시 시도가 필요하다고 표시한다", () => {
+    expect(gmailAttention({ ...base, status: "failed", failureKind: "retry_exhausted" })).toBe(
+      "retry",
+    );
+  });
+
+  it("권한이 만료된 연결은 다시 연결이 필요하다고 표시한다", () => {
+    expect(gmailAttention({ ...base, status: "failed", failureKind: "reauth_required" })).toBe(
+      "reauth",
+    );
+  });
+
+  it("자동 재시도 중이거나 정상인 연결은 연결됨으로 둔다", () => {
+    expect(gmailAttention({ ...base, status: "failed", failureKind: "retryable" })).toBeUndefined();
+    expect(gmailAttention({ ...base, status: "importing" })).toBeUndefined();
+    expect(gmailAttention({ ...base, status: "done" })).toBeUndefined();
   });
 });

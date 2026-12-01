@@ -7,9 +7,11 @@ import "./connections.css";
 import { authClient } from "@/lib/auth/client";
 import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
+import { requestGmailRetry } from "../inbox/gmail";
 import { KakaoReadiness } from "./KakaoReadiness";
 import {
   findGmailConnection,
+  gmailAttention,
   importNotice,
   periodChoices,
   periodLabel,
@@ -82,8 +84,11 @@ function useCallbackResults(): URLSearchParams {
 function fromCallback(value: string | null): ConnectionState | undefined {
   if (value === "connected") return "connected";
   if (value === "denied") return "denied";
-  // unsupported: 프로페셔널이 아닌 Instagram 계정. 연결 실패로 다루고 문구만 따로 보여 준다.
-  if (value === "failed" || value === "error" || value === "unsupported") return "failed";
+  // unsupported: 프로페셔널이 아닌 Instagram 계정. expired: Gmail 동의 확인값 만료(TC-F24).
+  // 둘 다 연결 실패로 다루고 문구만 따로 보여 준다.
+  if (value === "failed" || value === "error" || value === "unsupported" || value === "expired") {
+    return "failed";
+  }
   return undefined;
 }
 
@@ -174,6 +179,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [periodDraft, setPeriodDraft] = useState<number>();
   const [savingPeriod, setSavingPeriod] = useState(false);
   const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
+  const [retrying, setRetrying] = useState(false);
+  const [retryResult, setRetryResult] = useState<{ ok: boolean; message: string }>();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   function startOAuth(path: string) {
@@ -219,6 +226,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     setDisconnectError("");
     setPeriodDraft(undefined);
     setPeriodResult(undefined);
+    setRetryResult(undefined);
     const target = CHANNELS.find((item) => item.channel === channel);
     const status = lookups[channel];
     if (
@@ -269,6 +277,25 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     } finally {
       setSavingPeriod(false);
     }
+  }
+
+  // 자동 재시도를 모두 쓴 Gmail을 다음 동기화에 다시 가져오도록 예약한다(TC-S54·S82).
+  async function retryImport(connection: GmailConnection) {
+    setRetrying(true);
+    setRetryResult(undefined);
+    const result = await requestGmailRetry(connection.id);
+    setRetryResult(
+      result.ok
+        ? { ok: true, message: "다시 가져오도록 예약했습니다. 잠시 뒤 받은편지함에 반영됩니다." }
+        : { ok: false, message: result.message },
+    );
+    try {
+      const status = await fetchGmailStatus();
+      setLookups((current) => ({ ...current, gmail: status }));
+    } catch {
+      // 예약 결과는 이미 보였으니 상태는 다음에 화면을 열 때 다시 읽는다.
+    }
+    setRetrying(false);
   }
 
   async function disconnect(channel: SourceChannel) {
@@ -335,6 +362,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     typeof lookup === "object" && active?.channel === "gmail" ? lookup.gmail : undefined;
   const selectedPeriod = periodDraft ?? gmail?.periodMonths;
   const notice = gmail ? importNotice(gmail) : undefined;
+  const attention = gmail ? gmailAttention(gmail) : undefined;
   const destination = preview ? "/preview" : "/inbox";
   const hasLookupError = Object.values(lookups).some((status) => status === "failed");
   const callbackSuccess = CHANNELS.find(
@@ -418,8 +446,11 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   " 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다."
                 : results.get(callbackError.channel) === "unsupported"
                   ? "Instagram은 프로페셔널(비즈니스·크리에이터) 계정만 연결할 수 있습니다."
-                  : CHANNEL_LABELS[callbackError.channel] +
-                    " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
+                  : results.get(callbackError.channel) === "expired"
+                    ? CHANNEL_LABELS[callbackError.channel] +
+                      " 연결 요청 시간이 지났습니다. 다시 연결해 주세요."
+                    : CHANNEL_LABELS[callbackError.channel] +
+                      " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
             </p>
           )}
           {hasLookupError && (
@@ -432,30 +463,33 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               const state = stateOf(channel);
               const connected = state === "connected";
               const lookup = lookups[channel];
-              const needsReauth =
-                channel === "gmail" &&
-                typeof lookup === "object" &&
-                lookup.gmail?.failureKind === "reauth_required";
+              const tileAttention =
+                channel === "gmail" && typeof lookup === "object" && lookup.gmail
+                  ? gmailAttention(lookup.gmail)
+                  : undefined;
+              const needsAttention = tileAttention !== undefined;
               const status = preview
                 ? undefined
                 : channel === "kakao"
                   ? "Mac에서 확인"
-                  : needsReauth
+                  : tileAttention === "reauth"
                     ? "다시 연결"
-                    : state === "connected"
-                      ? "연결됨"
-                      : state === "unknown"
-                        ? "확인 중"
-                        : state === "denied"
-                          ? "연결 취소됨"
-                          : state === "failed"
-                            ? "확인 필요"
-                            : "연결하기";
+                    : tileAttention === "retry"
+                      ? "가져오기 실패"
+                      : state === "connected"
+                        ? "연결됨"
+                        : state === "unknown"
+                          ? "확인 중"
+                          : state === "denied"
+                            ? "연결 취소됨"
+                            : state === "failed"
+                              ? "확인 필요"
+                              : "연결하기";
               return (
                 <button
                   type="button"
                   key={channel}
-                  className={`channel-choice ${connected && !needsReauth ? "is-selected" : ""}`}
+                  className={`channel-choice ${connected && !needsAttention ? "is-selected" : ""}`}
                   aria-label={`${CHANNEL_LABELS[channel]}${status ? ` · ${status}` : ""}`}
                   onClick={(event) => {
                     openChannel(channel, event.currentTarget);
@@ -469,12 +503,12 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   </span>
                   {status && (
                     <span
-                      className={`choice-status ${needsReauth || state === "failed" || state === "denied" ? "attention" : connected ? "connected" : ""}`}
+                      className={`choice-status ${needsAttention || state === "failed" || state === "denied" ? "attention" : connected ? "connected" : ""}`}
                     >
                       {status}
                     </span>
                   )}
-                  {connected && !needsReauth && (
+                  {connected && !needsAttention && (
                     <span className="choice-check" aria-hidden="true">
                       ✓
                     </span>
@@ -524,10 +558,14 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 <>
                   <p className="sheet-connected">
                     <span
-                      className={`status-dot ${gmail?.failureKind === "reauth_required" ? "needs-attention" : ""}`}
+                      className={`status-dot ${attention ? "needs-attention" : ""}`}
                       aria-hidden="true"
                     />
-                    {gmail?.failureKind === "reauth_required" ? "권한 만료" : "연결됨"}
+                    {attention === "reauth"
+                      ? "권한 만료"
+                      : attention === "retry"
+                        ? "가져오기 실패"
+                        : "연결됨"}
                   </p>
                   <p className="sheet-account">{account ?? "연결된 계정"}</p>
                 </>
@@ -607,6 +645,14 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       {periodResult.message}
                     </p>
                   )}
+                  {retryResult && (
+                    <p
+                      className={retryResult.ok ? "sheet-note" : "sheet-error"}
+                      role={retryResult.ok ? "status" : "alert"}
+                    >
+                      {retryResult.message}
+                    </p>
+                  )}
                 </div>
               )}
               {activeState === "connected" && disconnectTarget ? (
@@ -646,7 +692,19 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       연결 해제
                     </button>
                   )}
-                  {!confirming && gmail?.failureKind === "reauth_required" && active.startPath && (
+                  {!confirming && gmail && attention === "retry" && (
+                    <button
+                      className="sheet-primary sheet-reconnect"
+                      type="button"
+                      disabled={retrying}
+                      onClick={() => {
+                        void retryImport(gmail);
+                      }}
+                    >
+                      {retrying ? "예약 중…" : "다시 시도"}
+                    </button>
+                  )}
+                  {!confirming && attention === "reauth" && active.startPath && (
                     <button
                       className="sheet-primary sheet-reconnect"
                       type="button"

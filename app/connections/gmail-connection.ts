@@ -46,6 +46,18 @@ export function periodLabel(months: number): string {
   return `${String(months)}개월`;
 }
 
+/**
+ * 연결은 있지만 사용자가 조치해야 하는 상태(TC-S82).
+ * `reauth`는 다시 연결, `retry`는 자동 재시도를 모두 써 다시 시도해야 한다. 자동 재시도 중이면 undefined
+ */
+export function gmailAttention(connection: GmailConnection): "reauth" | "retry" | undefined {
+  if (connection.failureKind === "reauth_required") return "reauth";
+  if (connection.status === "failed" && connection.failureKind === "retry_exhausted") {
+    return "retry";
+  }
+  return undefined;
+}
+
 /** 가져오는 상태에 대한 안내. 안내할 것이 없으면 undefined */
 export function importNotice(connection: GmailConnection): string | undefined {
   if (connection.failureKind === "reauth_required") {

@@ -19,17 +19,18 @@ export async function GET(request: NextRequest) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (session === null) return NextResponse.json({ error: "로그인이 필요합니다" }, { status: 401 });
 
-  const params = request.nextUrl.searchParams;
-  const state = params.get("state");
-  if (state === null || state !== request.cookies.get(STATE_COOKIE)?.value) {
-    return NextResponse.json({ error: "잘못된 연결 요청입니다" }, { status: 400 });
-  }
-
   const back = (result: string) => {
     const response = NextResponse.redirect(new URL(`/connections?gmail=${result}`, request.url));
     response.cookies.delete({ name: STATE_COOKIE, path: "/api/connections/gmail" });
     return response;
   };
+
+  // 동의 화면에 10분 넘게 머물러 확인값 쿠키가 만료됐거나 값이 다르면 다시 시작하게 한다(TC-F24).
+  const params = request.nextUrl.searchParams;
+  const state = params.get("state");
+  if (state === null || state !== request.cookies.get(STATE_COOKIE)?.value) {
+    return back("expired");
+  }
 
   const code = params.get("code");
   if (code === null) return back("denied");
