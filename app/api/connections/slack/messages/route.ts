@@ -2,13 +2,14 @@ import type { NextRequest } from "next/server";
 import {
   SlackApiError,
   createSlackApi,
+  isDeadSlackToken,
   loadSlackMessages,
   slackFailureReason,
   type SlackRefreshTarget,
   type SlackResume,
 } from "@/lib/connections/slack";
 import { auth } from "@/lib/auth";
-import { getSlackForUser } from "@/lib/db/slack";
+import { deleteSlackForUser, getSlackForUser } from "@/lib/db/slack";
 
 function isResume(value: unknown): value is SlackResume {
   if (value === null || typeof value !== "object") return false;
@@ -88,6 +89,18 @@ export async function POST(request: NextRequest) {
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const code = error instanceof SlackApiError ? error.code : "unknown";
+    if (isDeadSlackToken(code)) {
+      // 외부에서 토큰이 철회·만료됐다. 이벤트 구독이 없으므로 여기서 연결과 신호를 지운다(TC-S79).
+      // 지우지 못해도 화면에는 재연결 안내를 돌려주고, 다음 불러오기에서 다시 시도한다.
+      try {
+        await deleteSlackForUser(session.user.id, connection);
+        console.info(`슬랙 ${code}: 연결 삭제`);
+      } catch (deleteError) {
+        console.error(
+          `슬랙 ${code} 연결 삭제 실패: ${deleteError instanceof Error ? deleteError.name : "unknown"}`,
+        );
+      }
+    }
     // reason으로 화면이 재연결 안내와 다시 시도 중 무엇을 보여 줄지 정한다(TC-F21).
     return Response.json(
       { error: "슬랙에서 메시지를 가져오지 못했습니다.", code, reason: slackFailureReason(code) },

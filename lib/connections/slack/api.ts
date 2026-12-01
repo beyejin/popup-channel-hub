@@ -21,16 +21,25 @@ export class SlackApiError extends Error {
   }
 }
 
-/** 사용자가 다시 연결해야 풀리는 슬랙 오류. 토큰이 취소·만료됐거나 권한이 모자란 경우다. */
-const RECONNECT_CODES = new Set([
+/** 토큰 자체가 더는 쓸 수 없는 슬랙 오류. 저장한 연결을 지워도 된다(TC-S79). */
+const DEAD_TOKEN_CODES = new Set([
   "not_authed",
   "invalid_auth",
   "account_inactive",
   "token_revoked",
   "token_expired",
-  "missing_scope",
-  "no_permission",
 ]);
+
+/** 사용자가 다시 연결해야 풀리는 슬랙 오류. 토큰이 취소·만료됐거나 권한이 모자란 경우다. */
+const RECONNECT_CODES = new Set([...DEAD_TOKEN_CODES, "missing_scope", "no_permission"]);
+
+/**
+ * 슬랙 앱에 이벤트 구독이 없어 외부 철회·앱 삭제를 알 수 없으므로,
+ * 불러오기에서 토큰이 죽었다는 답을 받으면 그때 연결을 지운다.
+ */
+export function isDeadSlackToken(code: string): boolean {
+  return DEAD_TOKEN_CODES.has(code);
+}
 
 /** 불러오기 실패를 화면 안내 두 가지로 나눈다. 그 밖의 오류(네트워크·서버)는 다시 시도하면 풀릴 수 있다. */
 export function slackFailureReason(code: string): "reconnect" | "retry" {

@@ -838,3 +838,12 @@
 - **행동:** 각 대화방의 참여자를 계산하고 6명 이상일 때 접는다.
 - **기대:** 구성원이 있는 그룹·채널은 구성원 이름을 전체 구성원으로 표시한다. 구성원이 없거나 카카오톡이면 보이는 발신자만 최신 발언 순으로 중복 없이 표시하고 전체 구성원이 아닐 수 있다고 안내한다. 이름을 모르는 구성원은 건너뛴다. 1:1·메일 대화이거나 이름이 없으면 목록을 표시하지 않는다. 5명을 넘으면 앞 5명과 `외 N명`을 보이고 누르면 모두 펼친다.
 - **검증 범위:** 순수 함수는 `tests/conversations.test.ts`가 확인한다. 헤더 표시·접기·모바일 폭은 수동으로 확인해야 하며 이 시점에는 브라우저로 확인하지 않았다.
+
+### TC-S79 — 슬랙 토큰이 죽었다는 응답을 받으면 연결 삭제
+
+- **Endpoint:** `POST /api/connections/slack/messages` (판정은 `lib/connections/slack/api.ts`의 `isDeadSlackToken`)
+- **근거:** [이슈 #33](https://github.com/beyejin/popup-channel-hub/issues/33), [ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md)
+- **준비:** 슬랙이 연결된 사용자. 배포 Slack 앱은 이벤트 구독을 쓰지 않으므로 외부 철회·앱 삭제 이벤트가 오지 않는다.
+- **행동:** 슬랙이 `token_revoked`·`invalid_auth`·`account_inactive`·`token_expired`·`not_authed`를 돌려주게 한다. 삭제가 실패하는 경우, `missing_scope`와 네트워크 오류도 보낸다.
+- **기대:** 토큰이 죽은 오류면 그 사용자의 연결 행과 신호를 지우고 `502`·`reason: "reconnect"`를 돌려준다. 삭제가 실패해도 응답은 같고 다음 불러오기에서 다시 지운다. `missing_scope`·`no_permission`과 네트워크 오류는 연결을 지우지 않는다.
+- **자동:** `tests/slack-session-api.test.ts`

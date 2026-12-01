@@ -3,6 +3,7 @@ export {
   SlackApiError,
   SlackRateLimitError,
   createSlackApi,
+  isDeadSlackToken,
   slackFailureReason,
   type SlackApi,
 } from "./api";

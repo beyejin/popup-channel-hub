@@ -17,6 +17,7 @@ vi.mock("@/lib/db/slack", () => ({
 vi.mock("@/lib/connections/slack", async () => ({
   SlackApiError: (await import("../lib/connections/slack/api")).SlackApiError,
   slackFailureReason: (await import("../lib/connections/slack/api")).slackFailureReason,
+  isDeadSlackToken: (await import("../lib/connections/slack/api")).isDeadSlackToken,
   createSlackApi: () => vi.fn(),
   exchangeSlackCode: deps.exchange,
   buildSlackAuthorizeUrl: () => "https://slack.com/oauth/v2/authorize",
@@ -156,4 +157,39 @@ it("TC-F21 슬랙 불러오기 실패는 권한 부족이면 재연결, 네트�
   const offline = await load();
   expect(offline.status).toBe(502);
   expect(await offline.json()).toMatchObject({ code: "unknown", reason: "retry" });
+});
+
+it("TC-S79 슬랙이 토큰이 죽었다고 답하면 그 연결을 지우고, 권한 부족·네트워크 오류면 남긴다", async () => {
+  const { SlackApiError } = await import("../lib/connections/slack/api");
+  const connection = { teamId: "T_TEST", userId: "U_TEST", token: "fake-token" };
+  deps.session.mockResolvedValue({ user: { id: "user-a" } });
+  deps.load.mockResolvedValue(connection);
+  const load = () =>
+    messages(
+      new NextRequest("http://localhost/api/connections/slack/messages", { method: "POST" }),
+    );
+
+  for (const code of ["token_revoked", "invalid_auth", "account_inactive", "token_expired"]) {
+    deps.remove.mockReset();
+    deps.loadMessages.mockRejectedValueOnce(new SlackApiError(code));
+    const revoked = await load();
+    expect(revoked.status).toBe(502);
+    expect(await revoked.json()).toMatchObject({ code, reason: "reconnect" });
+    expect(deps.remove).toHaveBeenCalledWith("user-a", connection);
+  }
+
+  // 삭제가 실패해도 화면에는 재연결 안내를 그대로 돌려준다.
+  deps.remove.mockReset();
+  deps.remove.mockRejectedValueOnce(new Error("db down"));
+  deps.loadMessages.mockRejectedValueOnce(new SlackApiError("token_revoked"));
+  const failedDelete = await load();
+  expect(failedDelete.status).toBe(502);
+  expect(await failedDelete.json()).toMatchObject({ reason: "reconnect" });
+
+  deps.remove.mockReset();
+  deps.loadMessages.mockRejectedValueOnce(new SlackApiError("missing_scope"));
+  await load();
+  deps.loadMessages.mockRejectedValueOnce(new TypeError("fetch failed"));
+  await load();
+  expect(deps.remove).not.toHaveBeenCalled();
 });
