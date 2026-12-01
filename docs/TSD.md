@@ -31,16 +31,16 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 
 설정값:
 
-| 이름                                                                                              | 용도                                          | 상태                                       |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ |
-| `ANTHROPIC_API_KEY`                                                                               | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음  | 사용 중                                    |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                        | Google 로그인·Gmail 연결                      | 사용 중                                    |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`                                  | 슬랙 연결·이벤트 검증                         | 코드에서 사용, 실제 워크스페이스 검증 필요 |
-| `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET`, `INSTAGRAM_CONFIG_ID`, `INSTAGRAM_REDIRECT_URI` | Instagram Unified Login(프로페셔널 계정) 연결 | 코드에서 사용, 실계정 검증 필요            |
-| `TOKEN_ENCRYPTION_KEY`                                                                            | 채널 토큰 암호화 (`lib/db/tokens.ts`)         | 사용 중                                    |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                                           | Better Auth 세션 서명과 주소                  | 사용 중                                    |
-| `CRON_SECRET`                                                                                     | 동기화 크론 호출 확인                         | 사용 중                                    |
-| `DATABASE_URL`                                                                                    | Supabase PostgreSQL Session pooler 주소       | 사용 중                                    |
+| 이름                                                                                              | 용도                                              | 상태                                       |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| `ANTHROPIC_API_KEY`                                                                               | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음      | 사용 중                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                        | Google 로그인·Gmail 연결                          | 사용 중                                    |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`                                  | 슬랙 연결·이벤트 검증                             | 코드에서 사용, 실제 워크스페이스 검증 필요 |
+| `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET`, `INSTAGRAM_CONFIG_ID`, `INSTAGRAM_REDIRECT_URI` | Instagram Unified Login(프로페셔널 계정) 연결     | 코드에서 사용, 실계정 검증 필요            |
+| `TOKEN_ENCRYPTION_KEY`                                                                            | 채널 토큰 암호화 (`lib/db/tokens.ts`)             | 사용 중                                    |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                                           | Better Auth 세션 서명과 주소                      | 사용 중                                    |
+| `CRON_SECRET`                                                                                     | 동기화 크론 호출 확인                             | 사용 중                                    |
+| `DATABASE_URL`                                                                                    | Supabase PostgreSQL Transaction pooler 주소(6543) | 사용 중                                    |
 
 ## 3. 구성
 

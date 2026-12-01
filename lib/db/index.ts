@@ -11,3 +11,8 @@ export const pool = new Pool({
   // 풀이 가득 차도 무한정 기다리지 않고 빨리 실패시켜 함수 제한 시간까지 걸리지 않게 한다.
   connectionTimeoutMillis: 5_000,
 });
+
+// 놀고 있는 연결이 서버 쪽에서 끊기면 pg가 오류를 던져 프로세스가 종료된다. 로그만 남기고 풀이 새 연결을 열게 둔다.
+pool.on("error", (error) => {
+  console.error("DB 풀 연결 오류:", error.message);
+});
