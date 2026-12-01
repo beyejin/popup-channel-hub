@@ -475,9 +475,9 @@ export function slackStatusText(state: SlackImportState): string | undefined {
     case "loading":
       return `슬랙 불러오는 중${count(state.progress)}`;
     case "waiting":
-      return `슬랙 사용량 한도로 ${String(state.seconds)}초 뒤 이어서 불러옵니다${count(state.progress)} · 불러온 메시지는 현재 화면에만 표시됩니다`;
+      return `슬랙 사용량 한도로 ${String(state.seconds)}초 뒤 이어서 불러옵니다${count(state.progress)} · 불러온 메시지는 이 브라우저에만 남습니다`;
     case "done":
-      return `슬랙 최근 60일 불러옴${count(state.progress)} · 현재 화면에서만 확인할 수 있습니다`;
+      return `슬랙 최근 60일 불러옴${count(state.progress)} · 이 브라우저에만 남습니다`;
     case "failed":
       return state.reason === "reconnect"
         ? "슬랙 연결이 끊겼거나 권한이 부족해 메시지를 불러오지 못했습니다. 계정 연동에서 다시 연결해 주세요."
