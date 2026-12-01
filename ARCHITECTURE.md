@@ -14,6 +14,7 @@
 | 상대별 대화·검색, API | `lib/conversations/`, `lib/search/`, `app/api/` (슬랙 경로 제외)                                          | 예진 |
 | 슬랙 연결             | `lib/connections/slack/`, `app/api/connections/slack/`                                                    | 태웅 |
 | 화면                  | `app/inbox/`, `app/connections/`, `app/login/`, `lib/quotes/`                                             | 태웅 |
+| 카톡 Mac 읽기         | `lib/connections/kakao/`, `tools/kakao-reader/`, `app/inbox/kakao.ts`                                     | 예진 |
 | 카톡·인스타 조사      | `docs/adr/channels/0001-카톡-데이터-입력-방식.md`, `docs/adr/channels/0006-인스타-DM-데이터-입력-방식.md` | 태웅 |
 
 ## 공통 메시지 형식
