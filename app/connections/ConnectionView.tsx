@@ -52,8 +52,9 @@ const CHANNELS: ChannelInfo[] = [
   {
     channel: "instagram",
     browserLoginUrl: "https://www.instagram.com/accounts/login/",
-    scope: "DM",
-    blockedReason: "화면 직접 읽기 방식을 검증 중입니다 (ADR 0006)",
+    scope:
+      "프로페셔널(비즈니스·크리에이터) 계정의 1:1 DM, 대화별 최신 20개. 저장하지 않고 받은편지함을 열 때 불러옵니다",
+    startPath: "/api/connections/instagram/start",
   },
 ];
 
@@ -71,7 +72,8 @@ function useCallbackResults(): URLSearchParams {
 function fromCallback(value: string | null): ConnectionState | undefined {
   if (value === "connected") return "connected";
   if (value === "denied") return "denied";
-  if (value === "failed" || value === "error") return "failed";
+  // unsupported: 프로페셔널이 아닌 Instagram 계정. 연결 실패로 다루고 문구만 따로 보여 준다.
+  if (value === "failed" || value === "error" || value === "unsupported") return "failed";
   return undefined;
 }
 
@@ -106,6 +108,17 @@ async function fetchSlackStatus(): Promise<ChannelStatus> {
   };
 }
 
+// Instagram도 메시지를 저장하지 않으므로(ADR 0019) 연결 목록 API가 아닌 전용 경로로 상태를 묻는다.
+async function fetchInstagramStatus(): Promise<ChannelStatus> {
+  const body = await fetchJson("/api/connections/instagram");
+  if (!isRecord(body) || typeof body.connected !== "boolean")
+    throw new Error("Instagram 상태 형식 오류");
+  return {
+    connected: body.connected,
+    account: typeof body.username === "string" ? `@${body.username}` : undefined,
+  };
+}
+
 // Gmail은 예진의 연결 목록 API(`GET /api/connections`)에서 읽는다. 토큰은 오지 않는다.
 async function fetchGmailStatus(): Promise<ChannelStatus> {
   const gmail = findGmailConnection(await fetchJson("/api/connections"));
@@ -115,6 +128,7 @@ async function fetchGmailStatus(): Promise<ChannelStatus> {
 const LOOKUPS: Partial<Record<SourceChannel, () => Promise<ChannelStatus>>> = {
   gmail: fetchGmailStatus,
   slack: fetchSlackStatus,
+  instagram: fetchInstagramStatus,
 };
 
 /** 해제 경로와, 해제하면 지워지는 것을 알리는 확인 문구 */
@@ -126,6 +140,11 @@ const DISCONNECT: Partial<Record<SourceChannel, { path: string; warning: string 
   slack: {
     path: "/api/connections/slack",
     warning: "슬랙 연결을 취소합니다. 슬랙 메시지는 저장하지 않아 지울 것이 없습니다.",
+  },
+  instagram: {
+    path: "/api/connections/instagram",
+    warning:
+      "Instagram 연결 정보를 삭제합니다. 메시지는 저장하지 않아 지울 것이 없습니다. Instagram 앱의 연결 권한은 Instagram 설정에서 따로 해제할 수 있습니다.",
   },
 };
 
@@ -372,8 +391,10 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                 {fromCallback(results.get(callbackError.channel)) === "denied"
                   ? CHANNEL_LABELS[callbackError.channel] +
                     " 연결을 취소했습니다. 필요할 때 다시 연결할 수 있습니다."
-                  : CHANNEL_LABELS[callbackError.channel] +
-                    " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
+                  : results.get(callbackError.channel) === "unsupported"
+                    ? "Instagram은 프로페셔널(비즈니스·크리에이터) 계정만 연결할 수 있습니다. 개인 계정은 Instagram 설정에서 프로페셔널로 전환한 뒤 다시 연결해 주세요."
+                    : CHANNEL_LABELS[callbackError.channel] +
+                      " 연결을 완료하지 못했습니다. 다시 시도해 주세요."}
               </p>
             )}
             {hasLookupError && (

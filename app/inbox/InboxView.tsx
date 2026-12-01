@@ -20,8 +20,14 @@ import {
   splitContact,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
-import { mergeImport, type MessageStore, type SourceChannel } from "@/lib/messages";
+import {
+  mergeImport,
+  type ImportBatch,
+  type MessageStore,
+  type SourceChannel,
+} from "@/lib/messages";
 import { parseSearchQuery, searchMessages } from "@/lib/search";
+import { instagramStatusText, useInstagramImport } from "./instagram";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { Avatar } from "./Avatar";
@@ -57,7 +63,12 @@ function withoutBulk(store: MessageStore): MessageStore {
 
 const ALL_CHANNELS = "all";
 const DISPLAY_CHANNELS: SourceChannel[] = ["gmail", "slack", "kakao", "instagram"];
-const UPCOMING_CHANNELS: SourceChannel[] = ["kakao", "instagram"];
+const UPCOMING_CHANNELS: SourceChannel[] = ["kakao"];
+/** 서버에 저장하지 않는 채널의 신원. 상대 연결은 DB에 저장하지 않고 화면에만 둔다 */
+const UNSTORED_IDENTITY_PREFIXES = ["slack:", "instagram:"];
+function isUnstoredIdentity(identityId: string): boolean {
+  return UNSTORED_IDENTITY_PREFIXES.some((prefix) => identityId.startsWith(prefix));
+}
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface InboxData {
@@ -89,7 +100,7 @@ function preserveSlackLinks(
       (contactId) =>
         currentContacts
           .find((current) => current.id === contactId)
-          ?.identityIds.filter((identityId) => identityId.startsWith("slack:")) ?? [],
+          ?.identityIds.filter(isUnstoredIdentity) ?? [],
     ),
   );
   return {
@@ -128,13 +139,19 @@ export function InboxView({
   const [hideBulk, setHideBulk] = useState(true);
   const bulkCount = data.store.messages.filter((message) => message.isBulk === true).length;
   const store = hideBulk ? withoutBulk(data.store) : data.store;
-  const { state: slackState, retry: retrySlack } = useSlackImport((batch) => {
+  const importBatch = (batch: ImportBatch) => {
     setData((current) => {
       const next = mergeImport(current.store, batch);
       return { store: next, contacts: addNewContacts(current.contacts, next) };
     });
-  }, !preview);
+  };
+  const { state: slackState, retry: retrySlack } = useSlackImport(importBatch, !preview);
   const slackStatus = slackStatusText(slackState);
+  const { state: instagramState, retry: retryInstagram } = useInstagramImport(
+    importBatch,
+    !preview,
+  );
+  const instagramStatus = instagramStatusText(instagramState);
   const gmail = useGmailStatus(initialGmail);
   const gmailStatus = gmailStatusLine(gmail.state, gmail.finishedWhileOpen);
   const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
@@ -162,13 +179,17 @@ export function InboxView({
     channelFilter === "slack" &&
     slackState.status === "off" &&
     !storeChannels.includes("slack");
+  const instagramNotConnected =
+    !preview &&
+    channelFilter === "instagram" &&
+    instagramState.status === "off" &&
+    !storeChannels.includes("instagram");
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
   const current = items.find((item) => item.kind === selected?.kind && item.id === selected.id);
   const isSlackOnlyContact = (contactId: string) =>
-    contacts
-      .find((contact) => contact.id === contactId)
-      ?.identityIds.every((identityId) => identityId.startsWith("slack:")) ?? false;
+    contacts.find((contact) => contact.id === contactId)?.identityIds.every(isUnstoredIdentity) ??
+    false;
   const messages: ChatMessageData[] =
     selected?.kind === "contact"
       ? contactMessages(store, contacts, selected.id)
@@ -219,7 +240,7 @@ export function InboxView({
             (identity) =>
               !persistContactChanges ||
               UUID_PATTERN.test(identity.identityId) ||
-              identity.identityId.startsWith("slack:"),
+              isUnstoredIdentity(identity.identityId),
           )
           .map((identity) => ({ value: identity.identityId, label: identity.label }))
       : [];
@@ -304,7 +325,7 @@ export function InboxView({
         contacts: mergeContacts(current.contacts, selected.id, sourceId),
       }));
       if (persistContactChanges && transientLink) {
-        setTransientLinkNotice("Slack 상대 연결은 화면을 닫으면 사라집니다.");
+        setTransientLinkNotice("Slack·Instagram 상대 연결은 화면을 닫으면 사라집니다.");
       }
       return;
     }
@@ -351,7 +372,7 @@ export function InboxView({
         contacts: splitContact(current.store, current.contacts, selected.id, identityId),
       }));
       if (persistContactChanges && transientLink) {
-        setTransientLinkNotice("Slack 상대 연결은 화면을 닫으면 사라집니다.");
+        setTransientLinkNotice("Slack·Instagram 상대 연결은 화면을 닫으면 사라집니다.");
       }
       return;
     }
@@ -570,6 +591,26 @@ export function InboxView({
               ))}
           </p>
         )}
+        {instagramStatus && (
+          <p className="sync-status" role="status">
+            {instagramStatus}
+            {instagramState.status === "failed" &&
+              (instagramState.reason === "reconnect" ? (
+                <Link className="sync-action" href="/connections">
+                  계정 연동으로 이동
+                </Link>
+              ) : (
+                <button className="sync-action" type="button" onClick={retryInstagram}>
+                  다시 시도
+                </button>
+              ))}
+            {instagramState.status === "done" && instagramState.truncated && (
+              <button className="sync-action" type="button" onClick={retryInstagram}>
+                다시 시도
+              </button>
+            )}
+          </p>
+        )}
         <div className="conversation-list">
           {parsed.ok ? (
             results.length ? (
@@ -608,6 +649,13 @@ export function InboxView({
               <strong>Slack 연결이 필요해요</strong>
               <p>Slack을 연결하면 최근 60일 대화를 이곳에서 확인할 수 있어요.</p>
               <Link href="/connections">Slack 연결 관리</Link>
+            </div>
+          ) : instagramNotConnected ? (
+            <div className="channel-placeholder" role="status">
+              <ChannelLogo channel="instagram" size={46} className="channel-placeholder-icon" />
+              <strong>Instagram 연결이 필요해요</strong>
+              <p>프로페셔널 계정을 연결하면 1:1 DM의 대화별 최신 20개를 이곳에서 볼 수 있어요.</p>
+              <Link href="/connections">Instagram 연결 관리</Link>
             </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (
