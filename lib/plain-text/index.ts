@@ -35,8 +35,25 @@ function closingBrace(text: string, open: number): number {
   return -1;
 }
 
-function selectorBefore(text: string, open: number): boolean {
-  return SELECTOR.test(text.slice(text.lastIndexOf("\n", open - 1) + 1, open));
+// 메일 줄바꿈(76자 안팎)으로 선택자가 여러 줄에 걸칠 때 앞줄로 이어 볼 줄. 일반 문장과 헷갈리지 않게
+// `.`·`#`·`:` 등으로 시작하거나 흔한 HTML 태그 이름으로 시작하는 줄만 본다.
+const SELECTOR_LINE =
+  /^[ \t]*(?:[.#:*[>~+@]|(?:a|p|b|i|u|em|strong|td|th|tr|table|tbody|body|html|div|span|li|ul|ol|h[1-6]|pre|code|img)(?=[ \t.#:[,>]|$))[a-z0-9_.#:*[\]="'(),>+~^$| \t-]*$/i;
+
+/** `{` 앞 선택자가 시작하는 위치. 선택자가 아니면 -1. 여는 괄호만 있는 줄이면 앞줄을 선택자로 본다. */
+function selectorStart(text: string, open: number): number {
+  let start = text.lastIndexOf("\n", open - 1) + 1;
+  const first = text.slice(start, open);
+  // `headers: {`, `on('a', {`, `set({`처럼 `:`·`,`·`(`·`=`로 끝나면 코드의 객체로 본다.
+  if (first.trim() !== "" && (!SELECTOR.test(first) || /[:,(=]\s*$/.test(first))) return -1;
+  let found = first.trim() !== "";
+  while (start > 0) {
+    const previous = text.lastIndexOf("\n", start - 2) + 1;
+    if (!SELECTOR_LINE.test(text.slice(previous, start - 1))) break;
+    start = previous;
+    found = true;
+  }
+  return found ? start : -1;
 }
 
 /** 중괄호 안이 CSS 선언이거나, 선언만 담은 규칙들(@media 등)인지 본다. */
@@ -44,9 +61,10 @@ function isCssBody(body: string): boolean {
   let rest = body;
   for (let open = rest.indexOf("{"); open >= 0; open = rest.indexOf("{")) {
     const close = closingBrace(rest, open);
-    if (close < 0 || !selectorBefore(rest, open)) return false;
+    const start = selectorStart(rest, open);
+    if (close < 0 || start < 0) return false;
     if (!isCssBody(rest.slice(open + 1, close))) return false;
-    rest = rest.slice(0, rest.lastIndexOf("\n", open - 1) + 1) + rest.slice(close + 1);
+    rest = rest.slice(0, start) + rest.slice(close + 1);
   }
   return rest.split(";").every((part) => part.trim() === "" || PROPERTY.test(part));
 }
@@ -59,7 +77,7 @@ function isCssBody(body: string): boolean {
 export function stripCssRules(text: string): string {
   let result = text.replace(/\r\n?/g, "\n");
   for (let open = result.indexOf("{"); open >= 0;) {
-    const lineStart = result.lastIndexOf("\n", open - 1) + 1;
+    const lineStart = selectorStart(result, open);
     let close = closingBrace(result, open);
     let body: string;
     if (close >= 0) {
@@ -71,7 +89,7 @@ export function stripCssRules(text: string): string {
       body = tail + "}".repeat(Math.max(0, missing - 1));
       close = result.length - 1;
     }
-    if (selectorBefore(result, open) && body.includes(":") && isCssBody(body)) {
+    if (lineStart >= 0 && body.includes(":") && isCssBody(body)) {
       result = result.slice(0, lineStart) + result.slice(close + 1);
       open = result.indexOf("{", lineStart);
     } else {

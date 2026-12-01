@@ -29,6 +29,40 @@ describe("TC-S84 메일·슬랙 본문 표기 정리", () => {
     );
   });
 
+  it("줄바꿈으로 여러 줄에 걸친 선택자와 다음 줄의 여는 괄호도 지운다", () => {
+    const body = [
+      "Covina, CA 91723",
+      "",
+      ".block-row.block-row--button_set-v1",
+      ".block-button.block-button--solid { color: #fff; }",
+      ".block-row.block-row--markdown-v1 .block-markdown > :first-child",
+      "{ margin-top: 0; }",
+      "@media (prefers-color-scheme: dark) {",
+      ".block-row.block-row--button_set-v1",
+      ".block-button { background-color: #EDEDED; }",
+      'td[bgcolor="#000000"] a,',
+      ".email-cta a { color: #0A0A0A !important; }",
+      "}",
+    ].join("\n");
+    expect(stripCssRules(body).trim()).toBe("Covina, CA 91723");
+  });
+
+  it("메일 안의 코드 객체는 CSS로 보지 않는다", () => {
+    const code = [
+      "export function handler(ctx) {",
+      "  on('request.start', async ($, e, next) => {",
+      "    await $.event.set({",
+      "      headers: { cache: 'auto' },",
+      "    })",
+      "  })",
+      "  on('db.update', { mode: 'replace' }, ($, e, next) => {",
+      "    const { row } = $.db.get(e)",
+      "  })",
+      "}",
+    ].join("\n");
+    expect(stripCssRules(code)).toBe(code);
+  });
+
   it("CSS 선언이 아닌 중괄호 문장은 그대로 둔다", () => {
     const text = "템플릿 {이름} 님께\n코드: function a() { return 1; }\n{ 안내: 내일 회의; }";
     expect(stripCssRules(text)).toBe(text);
