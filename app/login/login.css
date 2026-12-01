@@ -31,16 +31,10 @@
   align-items: center;
   gap: 10px;
 }
-.login-brand > span {
+.login-brand > img {
   width: 36px;
   height: 36px;
-  display: grid;
-  place-items: center;
-  background: var(--brand);
-  color: #193345;
-  border-radius: 10px;
-  font-family: var(--head-font);
-  font-weight: 700;
+  object-fit: contain;
 }
 .login-brand strong {
   font-family: var(--head-font);

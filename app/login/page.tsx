@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
+import danjiMark from "../inbox/danji-mark.png";
 import { authClient } from "@/lib/auth/client";
 import type { SourceChannel } from "@/lib/messages";
 import { ChannelLogo } from "../inbox/ChannelLogo";
@@ -41,8 +43,8 @@ export default function LoginPage() {
     <main className="login-page">
       <header className="login-top">
         <div className="login-brand">
-          <span aria-hidden="true">팝</span>
-          <strong>팝업 채널 허브</strong>
+          <Image src={danjiMark} alt="" width={36} height={36} />
+          <strong>단지</strong>
         </div>
         <Link href="/preview">
           미리 둘러보기 <span aria-hidden="true">↗</span>
