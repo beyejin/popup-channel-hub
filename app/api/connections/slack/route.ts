@@ -24,7 +24,13 @@ export async function DELETE(request: NextRequest) {
     } catch {
       // 취소에 실패해도 우리 쪽 연결은 지운다.
     }
-    await deleteSlackForUser(session.user.id, connection);
+    try {
+      await deleteSlackForUser(session.user.id, connection);
+    } catch (error) {
+      // 연결 행과 신호는 함께 되돌려졌으므로 다시 해제하면 된다.
+      console.error(`슬랙 연결 해제 실패: ${error instanceof Error ? error.name : "unknown"}`);
+      return Response.json({ error: "연결을 해제하지 못했습니다." }, { status: 500 });
+    }
   }
   return new NextResponse(null, { status: 204 });
 }

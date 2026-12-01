@@ -3,15 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const db = vi.hoisted(() => ({
   queries: [] as { sql: string; params?: unknown[] }[],
   rows: [] as Record<string, unknown>[],
-  failSignalDelete: false,
 }));
 vi.mock("../lib/db/index", () => ({
   pool: {
     query: (sql: string, params?: unknown[]) => {
       db.queries.push({ sql, params });
-      if (db.failSignalDelete && sql.includes("delete from slack_signals")) {
-        return Promise.reject(new Error('relation "slack_signals" does not exist'));
-      }
       return Promise.resolve({ rows: db.rows });
     },
     connect: () =>
@@ -37,7 +33,6 @@ import {
 beforeEach(() => {
   db.queries.length = 0;
   db.rows = [];
-  db.failSignalDelete = false;
 });
 
 describe("TC-S67 신호 저장", () => {
@@ -113,10 +108,5 @@ describe("TC-S67 슬랙 연결 해제와 신호", () => {
   it("연결을 해제하면 신호도 지운다", async () => {
     await deleteSlackForUser("user-1", connection);
     expect(db.queries.some((query) => query.sql.includes("delete from slack_signals"))).toBe(true);
-  });
-
-  it("신호 표가 없어도(마이그레이션 전) 연결 해제는 성공한다", async () => {
-    db.failSignalDelete = true;
-    await expect(deleteSlackForUser("user-1", connection)).resolves.toBeUndefined();
   });
 });

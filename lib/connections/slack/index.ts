@@ -20,5 +20,11 @@ export {
   exchangeSlackCode,
   type SlackConnection,
 } from "./oauth";
-export { describeEvent, signalFromEvent, type SlackSignalInput } from "./events";
+export {
+  describeEvent,
+  revocationFromEvent,
+  signalFromEvent,
+  type SlackRevocation,
+  type SlackSignalInput,
+} from "./events";
 export { verifySlackSignature } from "./signature";

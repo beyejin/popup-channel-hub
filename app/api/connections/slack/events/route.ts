@@ -1,4 +1,10 @@
-import { describeEvent, signalFromEvent, verifySlackSignature } from "@/lib/connections/slack";
+import {
+  describeEvent,
+  revocationFromEvent,
+  signalFromEvent,
+  verifySlackSignature,
+} from "@/lib/connections/slack";
+import { deleteSlackByRevocation } from "@/lib/db/slack";
 import { saveSlackSignals, usersForSlack } from "@/lib/db/slack-signals";
 
 /**
@@ -31,6 +37,25 @@ export async function POST(request: Request) {
     typeof payload.challenge === "string"
   ) {
     return Response.json({ challenge: payload.challenge });
+  }
+  const revocation = revocationFromEvent(payload);
+  if (revocation) {
+    // 외부에서 토큰이 철회되거나 앱이 삭제됐다. 연결 행과 신호를 지운다. 실패하면 슬랙이 다시 보내도록 500으로 답한다.
+    try {
+      const { connections, signals } = await deleteSlackByRevocation(
+        revocation.teamId,
+        revocation.kind === "tokens_revoked" ? revocation.slackUserIds : undefined,
+      );
+      console.info(
+        `슬랙 ${revocation.kind} 처리: 연결 ${String(connections)}건·신호 ${String(signals)}건 삭제`,
+      );
+      return new Response(null, { status: 200 });
+    } catch (error) {
+      console.error(
+        `슬랙 ${revocation.kind} 삭제 실패: ${error instanceof Error ? error.name : "unknown"}`,
+      );
+      return Response.json({ error: "삭제하지 못했습니다." }, { status: 500 });
+    }
   }
   const signal = signalFromEvent(payload);
   // 로그에는 이벤트 종류와 건수만 남긴다(본문·ID 제외). 이벤트가 오는지, 왜 신호가 없는지 확인하는 용도다.

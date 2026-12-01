@@ -104,6 +104,8 @@ export async function deleteSlackForUser(userId: string, expected: SlackConnecti
         ]);
       }
     }
+    // 연결이 없으면 새 메시지 신호도 필요 없다(ADR 0018). 같은 트랜잭션에서 지우므로 실패하면 연결도 남아 다시 해제할 수 있다.
+    await client.query(`delete from slack_signals where user_id = $1`, [userId]);
     await client.query("commit");
   } catch (error) {
     await client.query("rollback");
@@ -111,6 +113,30 @@ export async function deleteSlackForUser(userId: string, expected: SlackConnecti
   } finally {
     client.release();
   }
-  // 연결이 없으면 새 메시지 신호도 필요 없다(ADR 0018). 신호 표가 없거나 지우지 못해도 해제는 성공하며, 신호는 10분 뒤 사라진다.
-  await pool.query(`delete from slack_signals where user_id = $1`, [userId]).catch(() => undefined);
+}
+
+/**
+ * 슬랙이 알려 준 외부 토큰 철회·앱 삭제로 연결 행과 그 사용자의 신호를 한 문장으로 함께 지운다.
+ * `slackUserIds`가 있으면 그 `워크스페이스:사용자` 연결만, 없으면 워크스페이스의 모든 연결을 지운다. 지운 건수만 돌려준다.
+ */
+export async function deleteSlackByRevocation(
+  teamId: string,
+  slackUserIds?: string[],
+): Promise<{ connections: number; signals: number }> {
+  if (slackUserIds?.length === 0) return { connections: 0, signals: 0 };
+  const result = await pool.query<{ connections: string; signals: string }>(
+    `with gone as (
+       delete from connections
+       where channel = 'slack' and ${slackUserIds ? "external_account_id = any($1::text[])" : "external_account_id like $1"}
+       returning user_id
+     ), sig as (
+       delete from slack_signals where user_id in (select user_id from gone) returning 1
+     )
+     select (select count(*) from gone) as connections, (select count(*) from sig) as signals`,
+    [slackUserIds ? slackUserIds.map((id) => `${teamId}:${id}`) : `${teamId}:%`],
+  );
+  return {
+    connections: Number(result.rows[0]?.connections ?? 0),
+    signals: Number(result.rows[0]?.signals ?? 0),
+  };
 }

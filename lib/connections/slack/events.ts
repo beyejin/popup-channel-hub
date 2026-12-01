@@ -18,6 +18,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
 }
 
+/** 슬랙이 알려 준 외부 철회. `slackUserIds`가 없으면 워크스페이스 전체다 */
+export type SlackRevocation =
+  | { kind: "tokens_revoked"; teamId: string; slackUserIds: string[] }
+  | { kind: "app_uninstalled"; teamId: string };
+
+/**
+ * `tokens_revoked`(사용자 토큰 철회)와 `app_uninstalled`(앱 삭제) 이벤트에서 지울 대상을 뽑는다.
+ * 이 서비스는 사용자 토큰만 쓰므로 `tokens.oauth`의 사용자만 대상이다. 대상이 없거나 형식이 틀리면 undefined다.
+ */
+export function revocationFromEvent(payload: unknown): SlackRevocation | undefined {
+  if (!isRecord(payload) || payload.type !== "event_callback") return undefined;
+  const { team_id: teamId, event } = payload;
+  if (typeof teamId !== "string" || !SLACK_ID.test(teamId) || !isRecord(event)) return undefined;
+  if (event.type === "app_uninstalled") return { kind: "app_uninstalled", teamId };
+  if (event.type !== "tokens_revoked" || !isRecord(event.tokens)) return undefined;
+  const { oauth } = event.tokens;
+  const slackUserIds = Array.isArray(oauth)
+    ? [...new Set(oauth.filter((id): id is string => typeof id === "string" && SLACK_ID.test(id)))]
+    : [];
+  return slackUserIds.length > 0 ? { kind: "tokens_revoked", teamId, slackUserIds } : undefined;
+}
+
 /**
  * 신호를 만들지 못한 이유를 로그에 남기려고 이벤트의 종류와 건수만 적는다.
  * 본문·대화 ID·사용자 ID는 담지 않는다.

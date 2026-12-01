@@ -74,6 +74,15 @@ export async function readSlackSignals(
   return { last, targets: [...targets.values()].slice(0, MAX_SIGNAL_TARGETS) };
 }
 
+/** 보관 시간이 지난 신호를 요청과 무관하게 지운다(예약 호출용). 지운 건수를 돌려준다 */
+export async function deleteExpiredSlackSignals(): Promise<number> {
+  const result = await pool.query(
+    `delete from "slack_signals" where "created_at" < now() - make_interval(mins => $1)`,
+    [SIGNAL_TTL_MINUTES],
+  );
+  return result.rowCount ?? 0;
+}
+
 export async function deleteSlackSignals(userId: string): Promise<void> {
   await pool.query(`delete from "slack_signals" where "user_id" = $1`, [userId]);
 }

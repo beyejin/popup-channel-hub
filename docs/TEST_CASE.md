@@ -575,7 +575,7 @@
 - [ ] **근거:** [ADR 0018](adr/channels/0018-슬랙-열린-받은편지함-갱신-방식.md), [TSD 슬랙](TSD.md#4-2-슬랙)
 - [ ] **준비:** 본문이 든 메시지 이벤트, 스레드 답글 이벤트, 봇만 대상인 이벤트, `authorizations`가 없는 이벤트, `message_changed`·`channel_join` 이벤트, 연결된 사용자 두 명.
 - [ ] **행동:** 각 이벤트를 보낸다. 신호 저장이 실패하는 상황에서도 보낸다.
-- [ ] **Expected response:** 모두 `200`이다. 연결된 대상 사용자에게만 신호가 생기고, 신호에는 대화 ID와(스레드 답글이면) 원글 시각만 있으며 본문·발신자는 없다. 같은 사용자는 한 번만 들어간다. 봇만 대상이거나 대상을 알 수 없는 이벤트, 화면에 보이지 않는 종류는 신호가 없다. 저장 실패는 `200`으로 답하고, 10분이 지난 신호는 지워진다. 신호가 없거나 저장에 실패하면 이벤트 종류와 건수(본문·ID 제외)만 서버 로그에 남는다. 연결을 해제하면 그 사용자의 신호가 지워진다. 자동 테스트는 `tests/slack-signals*.test.ts`다.
+- [ ] **Expected response:** 모두 `200`이다. 연결된 대상 사용자에게만 신호가 생기고, 신호에는 대화 ID와(스레드 답글이면) 원글 시각만 있으며 본문·발신자는 없다. 같은 사용자는 한 번만 들어간다. 봇만 대상이거나 대상을 알 수 없는 이벤트, 화면에 보이지 않는 종류는 신호가 없다. 저장 실패는 `200`으로 답하고, 10분이 지난 신호는 지워진다. 신호가 없거나 저장에 실패하면 이벤트 종류와 건수(본문·ID 제외)만 서버 로그에 남는다. 연결을 해제하면 그 사용자의 신호가 지워진다(오류는 TC-S76). 자동 테스트는 `tests/slack-signals*.test.ts`다.
 
 ### TC-S68 — 새 메시지 신호 조회
 
@@ -606,6 +606,26 @@
 - [ ] **준비:** 슬랙이 연결된 계정, 슬랙 앱의 이벤트 구독(사용자 이벤트)이 켜진 내부 테스트 워크스페이스, `slack_signals` 마이그레이션(0008) 적용.
 - [ ] **행동:** 받은편지함을 열어 불러오기가 끝난 뒤, 다른 기기에서 DM·채널·스레드에 메시지를 보낸다. 탭을 숨겼다가 다시 연다. 8분 넘게 숨겼다가 다시 연다. 슬랙 연결을 해제한다.
 - [ ] **Expected response:** 약 15초 안에 새 메시지가 해당 대화에 나타나고 화면 상단 상태 문구가 바뀌지 않는다. 숨겨 둔 동안에는 확인하지 않고 다시 열면 바로 확인한다. 8분 넘게 숨겼다면 처음부터 다시 불러온다. 연결이 끊기면 재연결 안내를 보이고 확인을 멈춘다. 신호 응답에는 본문이 없고 새 메시지 본문은 슬랙 API에서만 가져온다. 이 항목은 슬랙 앱의 사용자 이벤트 구독 권한을 확인한 뒤에만 실제 이벤트로 검증할 수 있다.
+
+### TC-S75 — 슬랙 외부 토큰 철회·앱 삭제 이벤트
+
+- [ ] **Endpoint:** `POST /api/connections/slack/events` (로직은 `lib/connections/slack/events.ts`의 `revocationFromEvent`, `lib/db/slack.ts`의 `deleteSlackByRevocation`)
+- [ ] **Request:** 올바른 서명이 붙은 `event_callback`. `event.type`은 `tokens_revoked`(`tokens.oauth`에 사용자 ID)이거나 `app_uninstalled`다.
+
+- [ ] **근거:** [이슈 #33](https://github.com/beyejin/popup-channel-hub/issues/33), [ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md), [TSD 슬랙](TSD.md#4-2-슬랙)
+- [ ] **준비:** 같은 워크스페이스에 연결된 사용자 두 명(각자 신호 있음), 다른 워크스페이스의 연결 한 명, 봇 토큰만 철회된 `tokens_revoked`, 잘못된 서명.
+- [ ] **행동:** 한 사용자의 `tokens_revoked`, 이어서 `app_uninstalled`를 보낸다. 삭제 쿼리가 실패하는 상황에서도 보낸다. 삭제 뒤 `POST /api/connections/slack/messages`를 요청한다.
+- [ ] **Expected response:** 서명이 틀리면 `401`이고 아무것도 지우지 않는다. `tokens_revoked`는 `tokens.oauth`에 든 `워크스페이스:사용자` 연결의 행과 그 사용자의 신호만 지우고 `200`이다. `app_uninstalled`는 그 워크스페이스의 연결과 그 사용자들의 신호를 지운다. 다른 사용자·다른 워크스페이스의 연결과 신호는 그대로다. 봇 토큰만 철회됐으면 지우지 않는다. 서버 로그에는 지운 건수만 남고 본문·ID는 없다. 삭제에 실패하면 `500`으로 답해 슬랙이 다시 보내게 한다. 삭제 뒤 메시지 조회는 `404`이고 화면은 다시 연결을 안내한다. 자동 테스트는 `tests/slack-revocation*.test.ts`이며 실제 DB 검증은 `RUN_DB_INTEGRATION=1`의 `tests/slack-db-integration.test.ts`다.
+
+### TC-S76 — 슬랙 신호 만료 행 주기 삭제와 연결 해제 오류
+
+- [ ] **Endpoint:** `GET /api/cron/slack-signals`, `DELETE /api/connections/slack`
+- [ ] **Request:** 크론은 `Authorization: Bearer CRON_SECRET`. 연결 해제는 로그인한 사용자.
+
+- [ ] **근거:** [이슈 #34](https://github.com/beyejin/popup-channel-hub/issues/34), [이슈 #25](https://github.com/beyejin/popup-channel-hub/issues/25), [ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md), [ADR 0015](adr/channels/0015-Gmail-가져오기-재개와-예약-동기화.md)
+- [ ] **준비:** 만료된 신호와 만료되지 않은 신호가 섞인 `slack_signals`, 신호 삭제가 실패하는 DB.
+- [ ] **행동:** 비밀값 없이, 틀린 비밀값으로, 올바른 비밀값으로 크론을 호출한다. 신호 삭제가 실패하는 상태에서 연결을 해제한다.
+- [ ] **Expected response:** 비밀값이 없거나 틀리면 `401`이고 지우지 않는다. 올바르면 보관 시간(10분)이 지난 행만 사용자와 무관하게 지우고 `{ deleted }`를 돌려준다. 연결 해제는 연결 행과 신호를 한 트랜잭션에서 지우며, 신호 삭제가 실패하면 연결 삭제도 되돌리고 `500`이다. 오류를 무시하고 성공으로 답하지 않는다. 만료 행은 만료 후 최대 약 한 주기(5분) 안에 지워지며 즉시 삭제는 아니다. 예약 호출의 실제 등록(Supabase Cron)은 운영에서 별도로 확인한다.
 
 ### TC-S61 — 광고·알림 메일 숨기기
 
