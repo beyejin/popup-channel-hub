@@ -37,6 +37,7 @@ import { clearKakaoStore } from "./kakaoStore";
 import { useRoomAssignments } from "./rooms";
 import { addNewContacts, recentSlackTargets, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
+import { useFullBodies, useServerSearchIds, withFullBodies } from "./lazy-bodies";
 import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
 import { MailThread } from "./MailThread";
@@ -245,7 +246,9 @@ export function InboxView({
     !storeChannels.includes("instagram");
   const kakaoNotLoaded = !preview && channelFilter === "kakao" && !storeChannels.includes("kakao");
   const parsed = parseSearchQuery(query);
-  const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
+  // 본문 앞부분만 가진 Gmail 메일은 서버가 전체 본문에서 찾은 결과를 더한다.
+  const serverMatches = useServerSearchIds(parsed.ok ? parsed.query : undefined);
+  const results = parsed.ok ? searchMessages(store, contacts, parsed.query, serverMatches) : [];
   const current = allItems.find((item) => item.kind === selected?.kind && item.id === selected.id);
   const assignedTo = roomAssignments.find((item) => item.roomId === selected?.id)?.contactId;
   // 방을 넣을 수 있는 상대. 저장되지 않은 슬랙 상대는 서버에 저장할 수 없어 제외한다.
@@ -277,6 +280,15 @@ export function InboxView({
   const participants = selected?.kind === "room" ? roomParticipants(store, selected.id) : undefined;
   const identityById = new Map(store.identities.map((identity) => [identity.id, identity]));
   const messageById = new Map(store.messages.map((message) => [message.id, message]));
+  // 열려 있는 대화에서 본문이 잘린 메일은 전체 본문을 받아 채운다.
+  useFullBodies(
+    messages
+      .filter((chat) => messageById.get(chat.id)?.bodyTruncated === true)
+      .map((chat) => chat.id),
+    (bodies) => {
+      setData((current) => ({ ...current, store: withFullBodies(current.store, bodies) }));
+    },
+  );
   const avatarOfMessage = (chat: ChatMessageData) => {
     const senderId = messageById.get(chat.id)?.participants.find((p) => p.role === "sender");
     return senderId && identityById.get(senderId.identityId)?.avatarUrl;

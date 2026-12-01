@@ -30,11 +30,15 @@ function includesIgnoringCase(text: string | undefined, query: string): boolean 
   return text?.toLowerCase().includes(query) ?? false;
 }
 
-/** 부분 일치, 영문 대소문자 무시. 결과는 보낸 시각 최신순이다. */
+/**
+ * 부분 일치, 영문 대소문자 무시. 결과는 보낸 시각 최신순이다.
+ * `matchedIds`는 본문을 일부만 가진 메시지를 서버가 전체 본문으로 찾아 준 ID로, 글자가 맞지 않아도 결과에 넣는다.
+ */
 export function searchMessages(
   store: MessageStore,
   contacts: Contact[],
   query: string,
+  matchedIds?: ReadonlySet<string>,
 ): SearchResult[] {
   const needle = query.toLowerCase();
   return [...store.messages].sort(compareLatestFirst).flatMap((message): SearchResult[] => {
@@ -45,9 +49,11 @@ export function searchMessages(
     const contactNames = contacts
       .filter((contact) => locations.some((l) => l.kind === "contact" && l.id === contact.id))
       .map((contact) => contact.displayName);
-    const isMatch = [message.subject, message.bodyText, ...senderNames, ...contactNames].some(
-      (text) => includesIgnoringCase(text, needle),
-    );
+    const isMatch =
+      matchedIds?.has(message.id) === true ||
+      [message.subject, message.bodyText, ...senderNames, ...contactNames].some((text) =>
+        includesIgnoringCase(text, needle),
+      );
     return isMatch
       ? [
           {

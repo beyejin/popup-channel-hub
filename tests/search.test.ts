@@ -79,3 +79,27 @@ describe("검색", () => {
     expect(search("도면")[0]?.locations).toEqual([{ kind: "room", id: "ch-popup" }]);
   });
 });
+
+describe("TC-S12 본문을 일부만 가진 메일 검색", () => {
+  it("서버가 전체 본문에서 찾은 메일은 화면의 본문에 글자가 없어도 결과에 넣는다", () => {
+    const truncated = store(
+      [
+        email({
+          id: "long",
+          conversationId: "t-a",
+          sentAt: "2026-11-28T00:00:00Z",
+          subject: "긴 메일",
+          bodyText: "앞부분만 남은 본문",
+          participants: [sender(i.gmailA.id), to(i.gmailMe.id)],
+        }),
+      ],
+      [],
+    );
+    const people = defaultContacts(truncated);
+
+    expect(searchMessages(truncated, people, "뒤쪽 단어")).toEqual([]);
+    expect(
+      searchMessages(truncated, people, "뒤쪽 단어", new Set(["long"])).map((r) => r.messageId),
+    ).toEqual(["long"]);
+  });
+});

@@ -7,9 +7,12 @@ import { readContacts } from "@/lib/db/contacts";
 import { readMessageStore } from "@/lib/db/read-messages";
 import { readRoomAssignments } from "@/lib/db/rooms";
 import type { Contact, RoomAssignment } from "@/lib/conversations";
-import type { MessageStore } from "@/lib/messages";
+import { truncateBodies, type MessageStore } from "@/lib/messages";
 import { InboxView } from "./InboxView";
 import type { GmailConnectionState } from "./gmail";
+
+/** 처음 보내는 메일 본문 길이. 목록 미리보기와 접힌 메일 한 줄에 충분하다 */
+const INITIAL_BODY_CHARS = 600;
 
 export default async function InboxPage() {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -49,7 +52,11 @@ export default async function InboxPage() {
         conversations: saved.conversations.filter(
           (conversation) => conversation.channel === "gmail",
         ),
-        messages: saved.messages.filter((message) => message.channel === "gmail"),
+        // 본문은 앞부분만 보내고 전체는 대화를 열 때 받는다. 화면 데이터가 커서 첫 화면이 느려지기 때문이다.
+        messages: truncateBodies(
+          saved.messages.filter((message) => message.channel === "gmail"),
+          INITIAL_BODY_CHARS,
+        ),
       },
     };
   } catch {

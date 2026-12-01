@@ -200,6 +200,7 @@ lib/search/             검색
 | `DELETE` | `/api/contacts/{id}/rooms/{roomId}`                                              | 넣은 대화방을 빼서 상대 목록으로 되돌리기                                                                                                                               |
 | `GET`    | `/api/contacts/{id}/messages`                                                    | 상대의 대화, 보낸 시각 최신순                                                                                                                                           |
 | `GET`    | `/api/search?q=&limit=&offset=`                                                  | 검색                                                                                                                                                                    |
+| `POST`   | `/api/messages/bodies`                                                           | 로그인 사용자 Gmail 메일의 전체 본문(`{ ids }` 최대 100개). `/inbox`는 첫 화면에 본문 앞 600자만 보내고 대화를 열 때 받는다                                             |
 
 ### 6-1. 입력 규칙과 오류
 

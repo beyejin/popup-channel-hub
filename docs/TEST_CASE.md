@@ -138,6 +138,7 @@
 - [ ] **준비:** 본문에 "단가 조정"이 있는 메일 하나
 - [ ] **행동:** `GET /api/search?q=%20단가%20`
 - [ ] **Expected response:** `200`. 검색어 앞뒤 공백을 지우고 그 메일이 `items`에 나온다. `coverage`는 `["gmail"]`이다.
+- [ ] **첫 화면 본문 줄이기:** `/inbox`는 Gmail 본문을 앞 600자만 보내고(`bodyTruncated`), 대화를 열면 `POST /api/messages/bodies`로 전체 본문을 받는다. 화면 검색은 서버 검색 결과(`/api/search`)를 더해 잘린 뒷부분의 글자도 찾는다.
 
 ### TC-S13 — 검색 결과에서 대화로 이동
 

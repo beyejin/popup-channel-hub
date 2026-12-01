@@ -60,6 +60,8 @@ export interface Message {
   participants: Participant[];
   subject?: string;
   bodyText?: string;
+  /** 처음 화면을 빨리 열려고 본문 앞부분만 보냈으면 true. 전체 본문은 대화를 열 때 따로 받는다 */
+  bodyTruncated?: boolean;
   attachments?: Attachment[];
   linkPreviews?: LinkPreview[];
   /** 원래 앱에서 이 메시지를 여는 주소 */
@@ -68,6 +70,15 @@ export interface Message {
   sentAt: string;
   /** 광고·알림 메일(Gmail 프로모션·소셜·업데이트 분류 또는 수신 거부 헤더). 없으면 일반 메시지 */
   isBulk?: boolean;
+}
+
+/** 본문이 `limit`자보다 길면 앞부분만 남기고 `bodyTruncated`를 표시한다. 짧은 메시지는 그대로 둔다 */
+export function truncateBodies(messages: Message[], limit: number): Message[] {
+  return messages.map((message) =>
+    message.bodyText !== undefined && message.bodyText.length > limit
+      ? { ...message, bodyText: message.bodyText.slice(0, limit), bodyTruncated: true }
+      : message,
+  );
 }
 
 export interface MessageStore {
