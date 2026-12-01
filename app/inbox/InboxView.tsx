@@ -8,6 +8,7 @@ import type {
   ChatMessage as ChatMessageData,
   Contact,
   ConversationLocation,
+  RoomAssignment,
 } from "@/lib/conversations";
 import {
   CHANNEL_LABELS,
@@ -18,7 +19,9 @@ import {
   mergeContacts,
   roomMessages,
   roomParticipants,
+  roomsOfContact,
   splitContact,
+  withoutAssignedRooms,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
 import {
@@ -30,6 +33,7 @@ import {
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { instagramStatusText, useInstagramImport } from "./instagram";
 import { kakaoStatusText, useKakaoImport } from "./kakao";
+import { useRoomAssignments } from "./rooms";
 import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { Avatar } from "./Avatar";
@@ -78,6 +82,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 interface InboxData {
   store: MessageStore;
   contacts: Contact[];
+  roomAssignments?: RoomAssignment[];
 }
 
 interface ContactResponse {
@@ -164,7 +169,16 @@ export function InboxView({
   // 카카오톡은 미리보기에서만 준비 중이다. 로그인한 화면에서는 사용자가 눌러 읽는다.
   const upcomingChannels = preview ? UPCOMING_CHANNELS : [];
   const kakaoStatus = kakaoStatusText(kakaoState, storeChannels.includes("kakao"));
-  const items = listConversations(store, contacts);
+  const {
+    assignments: roomAssignments,
+    pending: roomPending,
+    error: roomError,
+    assign: assignRoomTo,
+    remove: removeRoomFrom,
+  } = useRoomAssignments(initialData?.roomAssignments ?? [], persistContactChanges);
+  // 상대 안에 넣은 방은 목록에 따로 나오지 않지만, 그 상대 안에서 열 수 있어야 하므로 전체 목록도 둔다.
+  const allItems = listConversations(store, contacts);
+  const items = withoutAssignedRooms(allItems, roomAssignments);
   const [selected, setSelected] = useState<ConversationLocation | undefined>(() => {
     const first = items.at(0);
     return first && { kind: first.kind, id: first.id };
@@ -226,7 +240,25 @@ export function InboxView({
   const kakaoNotLoaded = !preview && channelFilter === "kakao" && !storeChannels.includes("kakao");
   const parsed = parseSearchQuery(query);
   const results = parsed.ok ? searchMessages(store, contacts, parsed.query) : [];
-  const current = items.find((item) => item.kind === selected?.kind && item.id === selected.id);
+  const current = allItems.find((item) => item.kind === selected?.kind && item.id === selected.id);
+  const assignedTo = roomAssignments.find((item) => item.roomId === selected?.id)?.contactId;
+  // 방을 넣을 수 있는 상대. 저장되지 않은 슬랙 상대는 서버에 저장할 수 없어 제외한다.
+  const roomTargets = items.filter(
+    (item) => item.kind === "contact" && (!persistContactChanges || UUID_PATTERN.test(item.id)),
+  );
+  const contactRooms =
+    selected?.kind === "contact" ? roomsOfContact(allItems, roomAssignments, selected.id) : [];
+  const selectedConversation = store.conversations.find((item) => item.id === selected?.id);
+  async function putRoomIn(contactId: string) {
+    if (selected?.kind !== "room" || !current) return;
+    const kind = selectedConversation?.kind === "channel" ? "channel" : "group";
+    if (await assignRoomTo({ id: selected.id, title: current.title, kind }, contactId)) {
+      setSelected({ kind: "contact", id: contactId });
+    }
+  }
+  async function takeRoomOut(roomId: string, contactId: string) {
+    if (await removeRoomFrom(roomId, contactId)) setSelected({ kind: "room", id: roomId });
+  }
   const isSlackOnlyContact = (contactId: string) =>
     contacts.find((contact) => contact.id === contactId)?.identityIds.every(isUnstoredIdentity) ??
     false;
@@ -1099,6 +1131,35 @@ export function InboxView({
               </div>
             </button>
             <div className="conversation-actions">
+              {selected?.kind === "room" && !assignedTo && roomTargets.length > 0 && (
+                <select
+                  aria-label="대화방을 상대 안에 넣기"
+                  value=""
+                  disabled={roomPending}
+                  onChange={(event) => {
+                    if (event.target.value) void putRoomIn(event.target.value);
+                  }}
+                >
+                  <option value="">상대 안에 넣기</option>
+                  {roomTargets.map((target) => (
+                    <option key={target.id} value={target.id}>
+                      {target.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {selected?.kind === "room" && assignedTo && (
+                <button
+                  className="sync-action"
+                  type="button"
+                  disabled={roomPending}
+                  onClick={() => {
+                    void takeRoomOut(selected.id, assignedTo);
+                  }}
+                >
+                  상대 목록으로 빼기
+                </button>
+              )}
               {selected?.kind === "contact" && mergeOptions.length > 0 && (
                 <select
                   aria-label="같은 사람으로 합치기"
@@ -1172,6 +1233,36 @@ export function InboxView({
                   isComplete={participants.isComplete}
                 />
               )}
+              {contactRooms.length > 0 && selected?.kind === "contact" && (
+                <>
+                  <h3>대화방</h3>
+                  {contactRooms.map((room) => (
+                    <p className="info-identity" key={room.id}>
+                      <button
+                        type="button"
+                        className="info-room-link"
+                        onClick={() => {
+                          setSelected({ kind: "room", id: room.id });
+                          setInfoOpen(false);
+                        }}
+                      >
+                        {room.title}
+                      </button>{" "}
+                      <button
+                        type="button"
+                        className="info-room-link"
+                        disabled={roomPending}
+                        onClick={() => {
+                          void takeRoomOut(room.id, selected.id);
+                        }}
+                      >
+                        빼기
+                      </button>
+                    </p>
+                  ))}
+                </>
+              )}
+              {roomError && <p role="alert">{roomError}</p>}
               {selectedIdentities.length > 0 && (
                 <>
                   <h3>채널별 이름</h3>

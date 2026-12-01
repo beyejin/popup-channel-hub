@@ -49,7 +49,7 @@
 - `POST /api/contacts/{id}/merge`: 요청 `{ "contactId": "..." }`, 성공 200 `{ "contact": { "id": "...", "displayName": "...", "identities": [Identity] } }`. 경로의 상대를 유지하고 본문의 상대를 합친다. 자기 자신과 합치면 409다. 현재 DB에 저장된 신원만 합친다. TC-S08, S24, S47.
 - `POST /api/contacts/{id}/split`: 요청 `{ "identityId": "..." }`, 성공 200 `{ "contact": { "id": "...", "displayName": "...", "identities": [Identity] }, "splitContact": { "id": "...", "displayName": "...", "identities": [Identity] } }`. 상대에 속한 신원 하나를 분리한다. 하나뿐인 신원을 분리하거나 그 신원이 해당 상대에 없으면 409다. TC-S29, S48, F12.
 - `POST /api/contacts/{id}/merge-candidates/{candidateId}/reject`: 본문 없음, 성공 204. 두 상대의 신원 쌍을 저장해 다시 제안하지 않는다. 이미 거절한 요청도 204다. TC-S26, S49.
-- `POST /api/contacts/{id}/rooms`: 요청 `{ "roomId": "..." }`, 성공 204. 방 하나는 한 상대에게만 넣을 수 있다. 이미 다른 상대에 있으면 409, 같은 상대에 있으면 204다. TC-S25.
+- `POST /api/contacts/{id}/rooms`: 요청 `{ "roomId": "...", "title"?: "...", "kind"?: "group|channel" }`. 슬랙 방(`slack:팀:conv:채널`)은 저장된 방이 없으므로 `title`(1~200자)과 `kind`가 필요하고, 사용자의 해당 워크스페이스 연결에 제목·종류·외부 ID만 가진 행을 만든다. 저장된 방은 `roomId`(UUID)만 보낸다. 대상은 DB에 저장된 상대(UUID)뿐이다. 성공 204. 방 하나는 한 상대에게만 넣을 수 있다. 이미 다른 상대에 있으면 409, 같은 상대에 있으면 204다. TC-S25.
 - `DELETE /api/contacts/{id}/rooms/{roomId}`: 본문 없음, 성공 204. 해당 상대에 속하지 않는 방은 404다. 방을 상대 목록으로 돌린다. TC-S30.
 
 ## 구현 순서와 검증

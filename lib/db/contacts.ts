@@ -176,6 +176,11 @@ export async function mergeStoredContacts(
       `delete from "message_contacts" where "user_id" = $1 and "contact_id" = $2`,
       [userId, sourceId],
     );
+    await client.query(
+      `update "conversations" set "contact_id" = $2, "updated_at" = now()
+       where "user_id" = $1 and "contact_id" = $3`,
+      [userId, targetId, sourceId],
+    );
     await client.query(`delete from "contacts" where "user_id" = $1 and "id" = $2`, [
       userId,
       sourceId,

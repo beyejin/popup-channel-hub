@@ -315,3 +315,48 @@ export function splitContact(
       : [item],
   );
 }
+
+/** 사용자가 대화방을 넣은 상대. 방 하나는 한 상대에만 속한다. `roomId`는 화면에서 쓰는 방 ID다. */
+export interface RoomAssignment {
+  roomId: string;
+  contactId: string;
+}
+
+/** 상대 안에 넣은 방을 뺀 상대 목록. 넣은 방은 목록에 따로 나오지 않는다(PRD 6-3). */
+export function withoutAssignedRooms(
+  items: ConversationListItem[],
+  assignments: RoomAssignment[],
+): ConversationListItem[] {
+  const assigned = new Set(assignments.map((assignment) => assignment.roomId));
+  return items.filter((item) => item.kind !== "room" || !assigned.has(item.id));
+}
+
+/** 한 상대 안에 넣은 대화방. 1:1 대화와 섞이지 않게 따로 돌려준다. */
+export function roomsOfContact(
+  items: ConversationListItem[],
+  assignments: RoomAssignment[],
+  contactId: string,
+): ConversationListItem[] {
+  const ids = new Set(
+    assignments
+      .filter((assignment) => assignment.contactId === contactId)
+      .map((assignment) => assignment.roomId),
+  );
+  return items.filter((item) => item.kind === "room" && ids.has(item.id));
+}
+
+/** 방을 상대에 넣은 결과를 반영한다. 이미 다른 상대에 있던 방은 새 상대로 옮기지 않고 그대로 둔다. */
+export function assignRoom(
+  assignments: RoomAssignment[],
+  roomId: string,
+  contactId: string,
+): RoomAssignment[] {
+  return assignments.some((assignment) => assignment.roomId === roomId)
+    ? assignments
+    : [...assignments, { roomId, contactId }];
+}
+
+/** 방을 상대에서 뺀 결과를 반영한다. */
+export function unassignRoom(assignments: RoomAssignment[], roomId: string): RoomAssignment[] {
+  return assignments.filter((assignment) => assignment.roomId !== roomId);
+}

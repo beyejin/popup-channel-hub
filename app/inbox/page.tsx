@@ -5,7 +5,8 @@ import { pool } from "@/lib/db";
 import { listConnections } from "@/lib/db/connections";
 import { readContacts } from "@/lib/db/contacts";
 import { readMessageStore } from "@/lib/db/read-messages";
-import type { Contact } from "@/lib/conversations";
+import { readRoomAssignments } from "@/lib/db/rooms";
+import type { Contact, RoomAssignment } from "@/lib/conversations";
 import type { MessageStore } from "@/lib/messages";
 import { InboxView } from "./InboxView";
 import type { GmailConnectionState } from "./gmail";
@@ -14,17 +15,23 @@ export default async function InboxPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");
 
-  let initialData: { store: MessageStore; contacts: Contact[] } = {
+  let initialData: {
+    store: MessageStore;
+    contacts: Contact[];
+    roomAssignments: RoomAssignment[];
+  } = {
     store: { identities: [], conversations: [], messages: [] },
     contacts: [],
+    roomAssignments: [],
   };
   let initialLoadError: string | undefined;
   let gmail: GmailConnectionState | undefined;
   try {
-    const [saved, contacts, connections] = await Promise.all([
+    const [saved, contacts, connections, roomAssignments] = await Promise.all([
       readMessageStore(session.user.id, pool),
       readContacts(session.user.id),
       listConnections(session.user.id),
+      readRoomAssignments(session.user.id),
     ]);
     // 화면 상태에 필요한 값만 넘긴다. 계정 주소 등은 넘기지 않는다.
     const found = connections.find((connection) => connection.channel === "gmail");
@@ -36,6 +43,7 @@ export default async function InboxPage() {
     };
     initialData = {
       contacts,
+      roomAssignments,
       store: {
         identities: saved.identities.filter((identity) => identity.channel === "gmail"),
         conversations: saved.conversations.filter(

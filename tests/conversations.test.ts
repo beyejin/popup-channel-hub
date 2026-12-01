@@ -5,10 +5,14 @@ import {
   listConversations,
   contactIdentities,
   foldNames,
+  assignRoom,
   mergeContacts,
   roomMessages,
+  roomsOfContact,
   roomParticipants,
   splitContact,
+  unassignRoom,
+  withoutAssignedRooms,
 } from "../lib/conversations";
 import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
 
@@ -526,5 +530,66 @@ describe("대화방 참여자 표시", () => {
     expect(foldNames(names, 5)).toEqual({ shown: names.slice(0, 5), hiddenCount: 2 });
     expect(foldNames(names.slice(0, 5), 5)).toEqual({ shown: names.slice(0, 5), hiddenCount: 0 });
     expect(foldNames(names, 5, true)).toEqual({ shown: names, hiddenCount: 0 });
+  });
+});
+
+describe("대화방을 상대 안에 넣고 빼기", () => {
+  const data = store(
+    [
+      slack({
+        id: "r1",
+        conversationId: "ch-popup",
+        sentAt: "2026-11-29T10:00:00+09:00",
+        participants: [sender(i.slackA.id)],
+        bodyText: "채널 이야기",
+      }),
+      slack({
+        id: "r2",
+        conversationId: "ch-other",
+        sentAt: "2026-11-29T09:00:00+09:00",
+        participants: [sender(i.slackD.id)],
+      }),
+      email({
+        id: "m1",
+        conversationId: "t-b",
+        sentAt: "2026-11-29T08:00:00+09:00",
+        participants: [sender(i.gmailB.id), to(i.gmailMe.id)],
+      }),
+    ],
+    [
+      conversation("ch-popup", "channel", "slack"),
+      conversation("ch-other", "channel", "slack"),
+      conversation("t-b", "email_thread", "gmail"),
+    ],
+  );
+  const contact = contactOf(i.gmailB.id);
+  const all = listConversations(data, defaultContacts(data));
+
+  it("TC-S25 넣은 대화방은 상대 목록에 따로 나오지 않고 그 상대 안에서 따로 보인다", () => {
+    const assignments = assignRoom([], "ch-popup", contact);
+    const list = withoutAssignedRooms(all, assignments);
+    expect(list.filter((item) => item.kind === "room").map((item) => item.id)).toEqual([
+      "ch-other",
+    ]);
+    expect(roomsOfContact(all, assignments, contact).map((item) => item.id)).toEqual(["ch-popup"]);
+    // 메시지 원본은 그대로다
+    expect(roomMessages(data, "ch-popup").map((message) => message.id)).toEqual(["r1"]);
+    // 1:1 대화에는 방 메시지가 섞이지 않는다
+    expect(contactMessages(data, defaultContacts(data), contact).map((m) => m.id)).toEqual(["m1"]);
+  });
+
+  it("TC-S25 방 하나는 한 상대에게만 넣을 수 있다", () => {
+    const first = assignRoom([], "ch-popup", contact);
+    expect(assignRoom(first, "ch-popup", "contact:다른-상대")).toEqual(first);
+  });
+
+  it("TC-S30 빼면 상대 목록에 다시 따로 나오고 그 상대 안에서는 사라진다", () => {
+    const assigned = assignRoom([], "ch-popup", contact);
+    const removed = unassignRoom(assigned, "ch-popup");
+    expect(removed).toEqual([]);
+    expect(withoutAssignedRooms(all, removed).map((item) => item.id)).toEqual(
+      all.map((item) => item.id),
+    );
+    expect(roomsOfContact(all, removed, contact)).toEqual([]);
   });
 });
