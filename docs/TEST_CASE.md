@@ -881,3 +881,9 @@
 - **행동:** `/connections`에서 Gmail 칸과 상세 창을 본다.
 - **기대:** `retry_exhausted`는 칸에 "가져오기 실패", 상세 창에 "가져오기 실패"와 "다시 시도" 버튼을 보인다. 누르면 `POST /api/connections/gmail`로 다음 동기화를 예약하고 결과를 안내한다. `reauth_required`는 "다시 연결"과 "권한 만료"를 보인다. `retryable`·`importing`·`done`은 "연결됨"으로 둔다.
 - **자동:** `tests/connections-gmail-period.test.ts`. 실제 화면은 수동 확인이 필요하다.
+
+### TC-S83 — Gmail·Slack 상대 연결의 새로고침 복원
+
+- Gmail 상대와 Slack 상대를 합친 뒤 같은 탭을 새로고침하면 Slack 조회가 끝난 후 두 채널의 대화가 같은 상대에 나타난다.
+- 연결을 나누면 새로고침 후 다시 합쳐지지 않는다. 서로 다른 로그인 사용자의 연결은 섞이지 않는다.
+- 메시지 본문은 세션 저장소에 보관하지 않는다. 탭 종료 후 복원과 다른 기기 동기화는 지원하지 않는다.

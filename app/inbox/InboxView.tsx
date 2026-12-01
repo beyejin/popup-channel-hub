@@ -35,7 +35,14 @@ import { instagramStatusText, useInstagramImport } from "./instagram";
 import { kakaoStatusText, useKakaoImport } from "./kakao";
 import { clearKakaoStore } from "./kakaoStore";
 import { useRoomAssignments } from "./rooms";
-import { addNewContacts, recentSlackTargets, slackStatusText, useSlackImport } from "./slack";
+import {
+  addNewContacts,
+  recentSlackTargets,
+  restoreSlackContactLinks,
+  saveSlackContactLinks,
+  slackStatusText,
+  useSlackImport,
+} from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { useFullBodies, useServerSearchIds, withFullBodies } from "./lazy-bodies";
 import { Avatar } from "./Avatar";
@@ -129,12 +136,14 @@ export function InboxView({
   initialLoadError,
   initialGmail,
   persistContactChanges = false,
+  sessionUserId,
 }: {
   preview?: boolean;
   initialData?: InboxData;
   initialLoadError?: string;
   initialGmail?: GmailConnectionState;
   persistContactChanges?: boolean;
+  sessionUserId?: string;
 }) {
   const now = useNow();
   // 가짜 데이터에 슬랙에서 불러온 메시지를 더한다. 상대 목록은 사용자의 합치기를 지키며 새 상대만 더한다.
@@ -151,10 +160,27 @@ export function InboxView({
   const [hideBulk, setHideBulk] = useState(true);
   const bulkCount = data.store.messages.filter((message) => message.isBulk === true).length;
   const store = hideBulk ? withoutBulk(data.store) : data.store;
+  const restoreLinks = (contacts: Contact[]) => {
+    if (!sessionUserId) return contacts;
+    try {
+      return restoreSlackContactLinks(sessionStorage, sessionUserId, contacts);
+    } catch {
+      return contacts;
+    }
+  };
+  const saveLinks = (contacts: Contact[], changedIds: string[]) => {
+    if (!sessionUserId) return false;
+    try {
+      saveSlackContactLinks(sessionStorage, sessionUserId, contacts, changedIds);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   const importBatch = (batch: ImportBatch) => {
     setData((current) => {
       const next = mergeImport(current.store, batch);
-      return { store: next, contacts: addNewContacts(current.contacts, next) };
+      return { store: next, contacts: restoreLinks(addNewContacts(current.contacts, next)) };
     });
   };
   const {
@@ -422,12 +448,21 @@ export function InboxView({
     setTransientLinkNotice(undefined);
     const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(sourceId);
     if (!persistContactChanges || transientLink) {
-      setData((current) => ({
-        ...current,
-        contacts: mergeContacts(current.contacts, selected.id, sourceId),
-      }));
+      const contacts = mergeContacts(data.contacts, selected.id, sourceId);
+      setData((current) => ({ ...current, contacts }));
       if (persistContactChanges && transientLink) {
-        setTransientLinkNotice("Slack·Instagram 상대 연결은 화면을 닫으면 사라집니다.");
+        const hasSlack = contacts
+          .find((contact) => contact.id === selected.id)
+          ?.identityIds.some((id) => id.startsWith("slack:"));
+        setTransientLinkNotice(
+          hasSlack &&
+            saveLinks(
+              contacts,
+              contacts.find((contact) => contact.id === selected.id)?.identityIds ?? [],
+            )
+            ? "Slack 연결은 이 탭에서 새로고침해도 유지됩니다."
+            : "상대 연결은 화면을 닫으면 사라집니다.",
+        );
       }
       return true;
     }
@@ -471,12 +506,18 @@ export function InboxView({
     setTransientLinkNotice(undefined);
     const transientLink = !UUID_PATTERN.test(selected.id) || !UUID_PATTERN.test(identityId);
     if (!persistContactChanges || transientLink) {
-      setData((current) => ({
-        ...current,
-        contacts: splitContact(current.store, current.contacts, selected.id, identityId),
-      }));
+      const contacts = splitContact(data.store, data.contacts, selected.id, identityId);
+      setData((current) => ({ ...current, contacts }));
       if (persistContactChanges && transientLink) {
-        setTransientLinkNotice("Slack·Instagram 상대 연결은 화면을 닫으면 사라집니다.");
+        const saved = saveLinks(
+          contacts,
+          data.contacts.find((contact) => contact.id === selected.id)?.identityIds ?? [],
+        );
+        setTransientLinkNotice(
+          saved
+            ? "상대 연결을 분리했습니다."
+            : "분리 상태를 저장하지 못했습니다. 새로고침하면 이전 연결이 복원될 수 있습니다.",
+        );
       }
       return;
     }
@@ -1326,7 +1367,7 @@ export function InboxView({
               <span>
                 {persistContactChanges &&
                 (!UUID_PATTERN.test(selected?.id ?? "") || !UUID_PATTERN.test(mergeChoice.id))
-                  ? "Slack·Instagram 상대 연결은 현재 화면에서만 유지됩니다."
+                  ? "Slack 연결은 이 탭에서 새로고침해도 유지됩니다. Instagram 연결은 화면에서만 유지됩니다."
                   : "두 사람의 대화가 한곳에 표시됩니다."}
               </span>
               <div>

@@ -3,7 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { SlackLoadResult, SlackRefreshTarget } from "../../lib/connections/slack";
 import { SLACK_REFRESH_WINDOW_SECONDS } from "../../lib/connections/slack/load";
-import { defaultContacts, type Contact } from "../../lib/conversations";
+import { defaultContacts, mergeContacts, type Contact } from "../../lib/conversations";
 import type { ImportBatch, MessageStore } from "../../lib/messages";
 
 export type SlackImportState =
@@ -42,6 +42,61 @@ export function addNewContacts(contacts: Contact[], store: MessageStore): Contac
     contact.identityIds.every((identityId) => !known.has(identityId)),
   );
   return added.length === 0 ? contacts : [...contacts, ...added];
+}
+
+type LinkStorage = Pick<Storage, "getItem" | "setItem">;
+const linkKey = (userId: string) => `popup-slack-contact-links:${userId}`;
+
+function readLinks(storage: LinkStorage, userId: string): string[][] {
+  try {
+    const value: unknown = JSON.parse(storage.getItem(linkKey(userId)) ?? "[]");
+    if (!Array.isArray(value)) return [];
+    return value.filter(
+      (group): group is string[] =>
+        Array.isArray(group) && group.length > 1 && group.every((id) => typeof id === "string"),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** 메시지 없이 신원 연결만 현재 탭의 세션 저장소에 남긴다. */
+export function saveSlackContactLinks(
+  storage: LinkStorage,
+  userId: string,
+  contacts: Contact[],
+  changedIds = contacts.flatMap((contact) => contact.identityIds),
+) {
+  const known = new Set(changedIds);
+  const unloaded = readLinks(storage, userId).filter((group) =>
+    group.every((id) => !known.has(id)),
+  );
+  const groups = contacts
+    .map((contact) => contact.identityIds)
+    .filter(
+      (ids) =>
+        ids.some((id) => known.has(id)) &&
+        ids.length > 1 &&
+        ids.some((id) => id.startsWith("slack:")),
+    );
+  storage.setItem(linkKey(userId), JSON.stringify([...unloaded, ...groups]));
+}
+
+export function restoreSlackContactLinks(
+  storage: LinkStorage,
+  userId: string,
+  contacts: Contact[],
+) {
+  let result = contacts;
+  for (const group of readLinks(storage, userId)) {
+    const target = result.find((contact) => contact.identityIds.includes(group[0]));
+    if (!target) continue;
+    for (const id of group.slice(1)) {
+      const source = result.find((contact) => contact.identityIds.includes(id));
+      if (source && source.id !== target.id) result = mergeContacts(result, target.id, source.id);
+    }
+  }
+  return result;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

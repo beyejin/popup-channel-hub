@@ -5,6 +5,8 @@ import {
   failureReasonOf,
   isSlackConnected,
   slackStatusText,
+  saveSlackContactLinks,
+  restoreSlackContactLinks,
 } from "../app/inbox/slack";
 import { defaultContacts, mergeContacts } from "../lib/conversations";
 import { mergeImport } from "../lib/messages";
@@ -12,6 +14,57 @@ import { conversation, email, identities as i, slack, store } from "./fixtures/m
 
 const sender = (identityId: string) => ({ identityId, role: "sender" as const });
 const to = (identityId: string) => ({ identityId, role: "to" as const });
+
+it("TC-S83 Slack과 Gmail을 합친 뒤 재조회해도 같은 상대에 표시하고 분리하면 복원하지 않는다", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+  const gmail = { id: "gmail-contact", displayName: "상대", identityIds: ["gmail-identity"] };
+  const slackContact = {
+    id: "contact:slack:T:user:U",
+    displayName: "상대",
+    identityIds: ["slack:T:user:U"],
+  };
+  const merged = mergeContacts([gmail, slackContact], gmail.id, slackContact.id);
+  saveSlackContactLinks(storage, "user-a", merged);
+  expect(restoreSlackContactLinks(storage, "user-a", [gmail, slackContact])).toEqual(merged);
+  expect(restoreSlackContactLinks(storage, "user-b", [gmail, slackContact])).toEqual([
+    gmail,
+    slackContact,
+  ]);
+  saveSlackContactLinks(storage, "user-a", [gmail, slackContact]);
+  expect(restoreSlackContactLinks(storage, "user-a", [gmail, slackContact])).toEqual([
+    gmail,
+    slackContact,
+  ]);
+});
+
+it("TC-S83 아직 불러오지 않은 Slack 연결은 다른 상대를 변경해도 보존한다", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+  const first = { id: "a", displayName: "A", identityIds: ["gmail-a", "slack:T:user:A"] };
+  const second = { id: "b", displayName: "B", identityIds: ["gmail-b", "slack:T:user:B"] };
+  saveSlackContactLinks(storage, "user-a", [first, second]);
+  saveSlackContactLinks(
+    storage,
+    "user-a",
+    [{ ...first, identityIds: ["gmail-a"] }, second],
+    second.identityIds,
+  );
+  expect(
+    restoreSlackContactLinks(storage, "user-a", [
+      { ...first, identityIds: ["gmail-a"] },
+      { id: "sa", displayName: "A", identityIds: ["slack:T:user:A"] },
+      { ...second, identityIds: ["gmail-b"] },
+      { id: "sb", displayName: "B", identityIds: ["slack:T:user:B"] },
+    ]),
+  ).toEqual([first, second]);
+});
 
 afterEach(() => vi.unstubAllGlobals());
 

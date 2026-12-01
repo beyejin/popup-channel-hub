@@ -67,6 +67,7 @@ export default async function InboxPage() {
       initialData={initialData}
       initialLoadError={initialLoadError}
       initialGmail={gmail}
+      sessionUserId={session.user.id}
       persistContactChanges
     />
   );

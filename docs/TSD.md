@@ -103,7 +103,7 @@ lib/search/             검색
 
 - `/connections`는 채널 아이콘별로 연결 상태와 관리 창을 제공한다. Gmail·Slack·Instagram은 권한 동의 뒤 연결 상태와 조회 범위를 표시한다. 카카오톡 창은 확장 설치 표시(`document.documentElement.dataset.popupKakaoBridge`)와 Mac 여부(사용자 에이전트), 설치 절차를 보여 준다. 읽기를 요청하지 않고 앱의 연결 상태도 바꾸지 않으며, KakaoTalk 실행과 손쉬운 사용 권한은 읽을 때만 알 수 있어 `확인 전`으로 둔다. 확장은 `http://localhost:3000`과 `https://localhost:3000`에서만 동작하므로 다른 출처에서는 manifest 수정을 안내한다. 운영 도메인은 카카오 서면 확인 전까지 허용 출처에 넣지 않는다([ADR 0021](adr/channels/0021-카카오톡-보조-프로그램-전달-방식.md)). 정책·권한 게이트에 걸린 연결은 이유를 표시하고 비활성화한다. `/preview/channels`는 실제 연결 없이 창의 흐름을 확인하는 미리보기다.
 - Gmail·Slack·Instagram은 미연결 채널을 선택하면 같은 브라우저에서 기존 OAuth 시작 경로로 바로 이동한다. 콜백은 계정 연동 화면으로 돌아오며 서버에서 조회한 연결 상태를 표시한다. 권한 거부와 오류는 연결 성공으로 표시하지 않는다.
-- 받은편지함은 저장된 상대에 대해 후보 API를 요청하고 일치 근거, 거절과 확인 후 합치기를 제공한다. 후보는 서버에 저장된 다른 채널의 신원에 한정된다. 수동으로 Slack·Instagram 신원을 합치면 현재 화면에서만 유지된다.
+- 받은편지함은 저장된 상대에 대해 후보 API를 요청하고 일치 근거, 거절과 확인 후 합치기를 제공한다. 후보는 서버에 저장된 다른 채널의 신원에 한정된다. Slack 신원을 포함한 수동 연결의 신원 ID만 사용자별 sessionStorage에 저장하고, 재조회할 때 불러온 상대에 복원한다. 메시지 본문은 저장하지 않는다. 탭 종료와 다른 기기에서는 유지되지 않는다.
 
 ### 4-1. Gmail
 
@@ -166,7 +166,7 @@ lib/search/             검색
 
 ## 6. API 설계(초안)
 
-요청·응답 필드와 구현 순서는 [상대와 검색 API 상세 명세](API-상세-명세.md)를 따른다. 현재 상대 목록·대화·검색 API는 로그인 사용자의 저장된 Gmail만 조회해 `coverage: ["gmail"]`을 반환한다. `/inbox`는 DB Gmail 메시지를 보여 주고 Slack이 연결되어 있으면 최근 60일 메시지를 클라이언트 메모리로 가져온다. 제안 경로에서는 Mac 보조 프로그램이 읽은 KakaoTalk 메시지와 Instagram 최신 20개 메시지도 화면 메모리에 합친다. 검색은 저장된 Gmail을 서버에서, 현재 화면의 Slack·Kakao·Instagram 메시지를 브라우저 안에서 검색한다. Gmail 상대끼리의 합치기·나누기는 사용자 범위 DB 트랜잭션으로 저장하고 비저장 채널 신원 연결은 현재 화면 메모리에만 유지한다. 신원이 하나인 상대의 화면에는 나누기 메뉴를 표시하지 않는다. 그룹 DM·채널 헤더의 참여자 목록은 `lib/conversations`의 `roomParticipants`(구성원 `memberIdentityIds`의 이름, 없거나 카카오톡이면 보이는 발신자)와 `foldNames`(5명 초과 접기)로 계산하고 `app/inbox/RoomParticipants.tsx`가 표시한다(TC-S78). 대화방을 상대에게 넣고 빼는 API는 남아 있다.
+요청·응답 필드와 구현 순서는 [상대와 검색 API 상세 명세](API-상세-명세.md)를 따른다. 현재 상대 목록·대화·검색 API는 로그인 사용자의 저장된 Gmail만 조회해 `coverage: ["gmail"]`을 반환한다. `/inbox`는 DB Gmail 메시지를 보여 주고 Slack이 연결되어 있으면 최근 60일 메시지를 클라이언트 메모리로 가져온다. 제안 경로에서는 Mac 보조 프로그램이 읽은 KakaoTalk 메시지와 Instagram 최신 20개 메시지도 화면 메모리에 합친다. 검색은 저장된 Gmail을 서버에서, 현재 화면의 Slack·Kakao·Instagram 메시지를 브라우저 안에서 검색한다. Gmail 상대끼리의 합치기·나누기는 사용자 범위 DB 트랜잭션으로 저장하고 Slack 신원을 포함한 수동 연결은 탭 세션에 유지한다. 신원이 하나인 상대의 화면에는 나누기 메뉴를 표시하지 않는다. 그룹 DM·채널 헤더의 참여자 목록은 `lib/conversations`의 `roomParticipants`(구성원 `memberIdentityIds`의 이름, 없거나 카카오톡이면 보이는 발신자)와 `foldNames`(5명 초과 접기)로 계산하고 `app/inbox/RoomParticipants.tsx`가 표시한다(TC-S78). 대화방을 상대에게 넣고 빼는 API는 남아 있다.
 
 사용자용 API는 로그인한 사용자의 데이터만 다룬다. OAuth 시작·콜백은 브라우저를 리디렉션하고, 연결 해제에 성공하면 `204`를 반환한다. KakaoTalk 메시지 본문은 macOS 로컬 보조 프로그램과 브라우저 사이에서만 전달하며 서버 API를 거치지 않는다. 슬랙 이벤트는 서명, Gmail 크론은 전용 비밀값으로 검증한다.
 
