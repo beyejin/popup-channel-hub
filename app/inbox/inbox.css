@@ -437,6 +437,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  min-width: 0;
   max-width: 60%;
   padding: 10px 20px;
   text-align: center;
@@ -451,6 +452,7 @@
 }
 .conversation-title {
   min-width: 0;
+  max-width: 100%;
 }
 .conversation-title h2 {
   font-family: var(--head-font);
@@ -498,11 +500,25 @@
   opacity: 0.5;
   cursor: default;
 }
+/* 이름 카드와 같은 줄에 두어, 이름이 길어도 선택 상자가 이름을 가리지 않게 한다. */
 .conversation-actions {
-  position: absolute;
-  right: 16px;
+  flex: none;
   display: flex;
   gap: 8px;
+}
+.conversation-actions:empty {
+  display: none;
+}
+/* 헤더가 대화 위에 떠 있으므로 연결 안내는 아래쪽에 띄운다. */
+.conversation-notice {
+  position: absolute;
+  z-index: 3;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
 }
 .conversation-actions select {
   max-width: 140px;

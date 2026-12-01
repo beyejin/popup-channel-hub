@@ -1345,7 +1345,7 @@ export function InboxView({
             </p>
           )}
           {transientLinkNotice && (
-            <p className="sync-status" role="status">
+            <p className="sync-status conversation-notice" role="status">
               {transientLinkNotice}
             </p>
           )}
