@@ -1732,3 +1732,119 @@
 .person-recent-channel img {
   border-radius: 4px;
 }
+
+/* 받은편지함 밝은 테마 */
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 19px;
+}
+.theme-toggle:hover {
+  background: var(--select);
+}
+.hub-conversation .message-card .message-text {
+  color: #20242a;
+}
+.hub-conversation .mine .message-card .message-text {
+  color: #fff;
+}
+.hub-shell.theme-light {
+  --ink: #212630;
+  --sub: #66717f;
+  --line: #dde2e8;
+  --base: #f3f5f8;
+  --select: #e1e8f7;
+  --bubble: #eef0f4;
+  --brand: #205df3;
+  --brand-soft: #e5eaf3;
+  color-scheme: light;
+}
+.theme-light .hub-conversation {
+  background: #fff;
+}
+.theme-light .conversation-card,
+.theme-light .conversation-info,
+.theme-light .merge-confirm,
+.theme-light .project-editor {
+  background: #fff;
+  color: var(--ink);
+}
+.theme-light .hub-search,
+.theme-light .sync-status,
+.theme-light .person-identity,
+.theme-light .person-suggestion,
+.theme-light .person-search-results button,
+.theme-light .date-divider span,
+.theme-light .composer-bar,
+.theme-light .project-members label,
+.theme-light .merge-candidates-content li {
+  background: #eef1f5;
+  color: var(--ink);
+}
+.theme-light .person-search,
+.theme-light .project-editor form input,
+.theme-light .kakao-export input,
+.theme-light .conversation-actions select {
+  background: #fff;
+  color: var(--ink);
+}
+.theme-light .nav-item:hover,
+.theme-light .connect-link:hover,
+.theme-light .list-add:hover,
+.theme-light .conversation-row:hover {
+  background: #e7ebf3;
+}
+.theme-light .conversation-row.current {
+  background: var(--select);
+}
+.theme-light .person-suggestion small,
+.theme-light .person-search-results button span,
+.theme-light .merge-candidates-content,
+.theme-light .merge-candidate-info small,
+.theme-light .person-recent-heading {
+  color: var(--sub);
+}
+.theme-light .merge-candidate-info strong,
+.theme-light .merge-candidate-confirm p {
+  color: var(--ink);
+}
+.theme-light .person-recent-heading button,
+.theme-light .info-room-link,
+.theme-light .room-participants button {
+  color: #2051c4;
+}
+.theme-light .project-editor button,
+.theme-light .merge-candidate-actions button,
+.theme-light .merge-candidate-confirm button,
+.theme-light .merge-candidates-more {
+  background: #e6ebf3;
+  color: var(--ink);
+}
+.theme-light .attachments a,
+.theme-light .attachments span,
+.theme-light .link-chips a {
+  background: #d9e1eb;
+  color: #29384a;
+}
+.theme-light .attachments a > span {
+  background: transparent;
+}
+.theme-light .mine .attachments a,
+.theme-light .mine .attachments span,
+.theme-light .mine .link-chips a {
+  background: #194ccb;
+  color: #fff;
+}
+.theme-light .mine .attachments a > span {
+  background: transparent;
+}
+.theme-light .msg-avatar .avatar-badge {
+  border-color: #fff;
+}

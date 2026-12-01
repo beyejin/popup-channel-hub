@@ -58,6 +58,7 @@ import { AttachmentList } from "./AttachmentList";
 import { MergeCandidates } from "./MergeCandidates";
 import { suggestPeople } from "./person-suggestions";
 import { recentPeople } from "./recent-people";
+import { currentInboxTheme, subscribeInboxTheme, setInboxTheme } from "./theme";
 import { RoomParticipants } from "./RoomParticipants";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
@@ -234,6 +235,10 @@ export function InboxView({
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const theme = useSyncExternalStore(subscribeInboxTheme, currentInboxTheme, () => "dark");
+  function changeTheme() {
+    setInboxTheme(theme === "dark" ? "light" : "dark");
+  }
   const [personSearch, setPersonSearch] = useState("");
   const [showAllPeople, setShowAllPeople] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -604,7 +609,7 @@ export function InboxView({
   }
 
   return (
-    <main className="hub-shell">
+    <main className={`hub-shell ${theme === "light" ? "theme-light" : ""}`}>
       <aside className="hub-nav" aria-label="주 메뉴">
         <div className="hub-brand" title="단지">
           <Image src={danjiMark} alt="단지" width={44} height={44} />
@@ -670,6 +675,14 @@ export function InboxView({
       </aside>
       <section className={`hub-list ${!isListShown ? "mobile-hidden" : ""}`} aria-label="대화 목록">
         <div className="list-head">
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-label={theme === "dark" ? "화이트 모드로 전환" : "다크 모드로 전환"}
+            onClick={changeTheme}
+          >
+            {theme === "dark" ? "☀" : "☾"}
+          </button>
           {folder && (
             <button
               type="button"
