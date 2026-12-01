@@ -1676,3 +1676,59 @@
 .hub-conversation .mine .message-text a {
   color: #fff;
 }
+
+.person-recent-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 16px 0 4px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.person-recent-heading button {
+  border: 0;
+  background: transparent;
+  color: #a7d3eb;
+  cursor: pointer;
+}
+.person-search-results button {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.person-recent-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.person-search-results .person-recent-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.person-recent-info strong {
+  overflow-wrap: anywhere;
+}
+.person-search-results .person-recent-info span {
+  color: var(--sub);
+  font-size: 12px;
+}
+.person-search-results .person-recent-add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--sub);
+  border-radius: 50%;
+  font-size: 20px;
+}
+.person-recent-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+}
+.person-recent-channel img {
+  border-radius: 4px;
+}

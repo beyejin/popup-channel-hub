@@ -57,6 +57,7 @@ import { MessageBody } from "./MessageBody";
 import { AttachmentList } from "./AttachmentList";
 import { MergeCandidates } from "./MergeCandidates";
 import { suggestPeople } from "./person-suggestions";
+import { recentPeople } from "./recent-people";
 import { RoomParticipants } from "./RoomParticipants";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
@@ -234,6 +235,7 @@ export function InboxView({
   const [searchOpen, setSearchOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [personSearch, setPersonSearch] = useState("");
+  const [showAllPeople, setShowAllPeople] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -372,6 +374,11 @@ export function InboxView({
               : UUID_PATTERN.test(item.id) || isSlackOnlyContact(item.id)))),
     )
     .map((item) => ({ value: item.id, label: item.title }));
+  const recentContacts = recentPeople(
+    items,
+    mergeOptions.map((item) => item.value),
+    personSearch,
+  );
   const selectedIdentities =
     selected?.kind === "contact" ? contactIdentities(store, contacts, selected.id) : [];
   // 신원 하나로 된 상대는 나눌 수 없고, 임시 묶음의 원래 신원은 유지한다.
@@ -405,6 +412,7 @@ export function InboxView({
 
   function open(location: ConversationLocation, messageId?: string) {
     setPersonSearch("");
+    setShowAllPeople(false);
     setMergeChoice(undefined);
     setInfoOpen(false);
     setSelected(location);
@@ -1344,7 +1352,7 @@ export function InboxView({
                     disabled={contactChangePending}
                     onMerge={merge}
                   />
-                  <h3>직접 연결</h3>
+                  <h3>사람 추가</h3>
                   <input
                     className="person-search"
                     placeholder="이름으로 검색"
@@ -1352,35 +1360,61 @@ export function InboxView({
                     value={personSearch}
                     onChange={(event) => {
                       setPersonSearch(event.target.value);
+                      setShowAllPeople(false);
                     }}
                   />
+                  <div className="person-recent-heading">
+                    <strong>{personSearch.trim() ? "검색 결과" : "최근 대화 상대"}</strong>
+                    {!showAllPeople && recentContacts.length > 5 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAllPeople(true);
+                        }}
+                      >
+                        더 보기
+                      </button>
+                    )}
+                  </div>
                   <div className="person-search-results">
-                    {personSearch.trim() &&
-                      mergeOptions
-                        .filter((option) =>
-                          option.label
-                            .toLocaleLowerCase()
-                            .includes(personSearch.trim().toLocaleLowerCase()),
-                        )
-                        .slice(0, 20)
-                        .map((option) => (
-                          <button
-                            type="button"
-                            key={option.value}
-                            onClick={() => {
-                              setMergeChoice({ id: option.value, label: option.label });
-                            }}
-                          >
-                            {option.label}
-                            <span>연결</span>
-                          </button>
-                        ))}
-                    {personSearch.trim() &&
-                      !mergeOptions.some((option) =>
-                        option.label
-                          .toLocaleLowerCase()
-                          .includes(personSearch.trim().toLocaleLowerCase()),
-                      ) && <p>검색 결과가 없습니다.</p>}
+                    {recentContacts.slice(0, showAllPeople ? undefined : 5).map((option) => (
+                      <button
+                        type="button"
+                        key={option.id}
+                        disabled={contactChangePending}
+                        onClick={() => {
+                          setMergeChoice({ id: option.id, label: option.title });
+                        }}
+                        aria-label={`${option.title} 연결`}
+                      >
+                        <Avatar
+                          className="person-avatar person-recent-avatar"
+                          name={option.title}
+                          url={avatarOfItem(option)}
+                        />
+                        <span className="person-recent-info">
+                          <strong>{option.title}</strong>
+                          <span>
+                            {option.channels.map((channel) => (
+                              <span className="person-recent-channel" key={channel}>
+                                <ChannelLogo channel={channel} size={14} />{" "}
+                                {CHANNEL_LABELS[channel]}
+                              </span>
+                            ))}
+                          </span>
+                        </span>
+                        <span className="person-recent-add" aria-hidden="true">
+                          +
+                        </span>
+                      </button>
+                    ))}
+                    {recentContacts.length === 0 && (
+                      <p>
+                        {personSearch.trim()
+                          ? "검색 결과가 없습니다."
+                          : "추가할 최근 대화 상대가 없습니다."}
+                      </p>
+                    )}
                   </div>
                 </>
               )}
