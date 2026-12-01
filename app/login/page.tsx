@@ -63,7 +63,7 @@ export default function LoginPage() {
           <button
             className="google-button"
             onClick={() => {
-              void authClient.signIn.social({ provider: "google", callbackURL: "/connections" });
+              void authClient.signIn.social({ provider: "google", callbackURL: "/start" });
             }}
           >
             <span className="google-g">G</span> Google로 계속하기
