@@ -33,6 +33,7 @@ import {
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { instagramStatusText, useInstagramImport } from "./instagram";
 import { kakaoStatusText, useKakaoImport } from "./kakao";
+import { clearKakaoStore } from "./kakaoStore";
 import { useRoomAssignments } from "./rooms";
 import { addNewContacts, recentSlackTargets, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
@@ -927,6 +928,19 @@ export function InboxView({
                   {(kakaoState.status === "failed" || kakaoState.status === "done") && (
                     <button className="sync-action" type="button" onClick={readKakao}>
                       {kakaoState.status === "failed" ? "다시 시도" : "다시 읽기"}
+                    </button>
+                  )}
+                  {storeChannels.includes("kakao") && !preview && (
+                    <button
+                      className="sync-action"
+                      type="button"
+                      onClick={() => {
+                        void clearKakaoStore().then(() => {
+                          window.location.reload();
+                        });
+                      }}
+                    >
+                      저장된 카카오톡 대화 지우기
                     </button>
                   )}
                 </span>
