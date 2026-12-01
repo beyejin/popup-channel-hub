@@ -173,7 +173,19 @@ describe("TC-F23 개인 Instagram 계정 연결 제한", () => {
     clientSecret: "secret",
     configId: "config",
     code: "code",
+    redirectUri: "https://x.example/cb",
   };
+
+  it("TC-S72 토큰 교환 요청에 OAuth 콜백 주소를 보낸다", async () => {
+    const urls: string[] = [];
+    const responses = oauthFetch([{ id: "1000", username: "me.example" }]);
+    const fetchImpl = ((input: RequestInfo | URL) => {
+      urls.push(input instanceof URL ? input.href : typeof input === "string" ? input : input.url);
+      return responses(input);
+    }) as typeof fetch;
+    await exchangeInstagramCode(options, fetchImpl);
+    expect(new URL(urls[0] ?? "").searchParams.get("redirect_uri")).toBe(options.redirectUri);
+  });
 
   it("TC-F23 개인 계정은 연결 정보를 만들지 않고 거절한다", async () => {
     await expect(exchangeInstagramCode(options, oauthFetch([]))).rejects.toBeInstanceOf(

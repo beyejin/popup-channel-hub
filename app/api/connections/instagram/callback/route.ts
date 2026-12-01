@@ -6,7 +6,7 @@ import {
   InstagramUnsupportedAccountError,
   exchangeInstagramCode,
 } from "@/lib/connections/instagram";
-import { STATE_COOKIE, backToConnections, instagramClient } from "../_shared";
+import { STATE_COOKIE, backToConnections, instagramClient, redirectUri } from "../_shared";
 
 /**
  * 동의 결과를 받아 SUAT와 연결 정보를 암호화해 저장한다. 메시지는 여기서 가져오지 않는다(ADR 0019).
@@ -41,6 +41,7 @@ export async function GET(request: NextRequest) {
     const connection = await exchangeInstagramCode({
       ...client,
       code: code.replace(/#_$/, ""),
+      redirectUri: redirectUri(request),
     });
     await saveInstagramForUser(session.user.id, connection);
     return backToConnections(request, "connected");

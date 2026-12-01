@@ -59,7 +59,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Meta 콜백의 code를 SUAT로 바꾸고 연결에 동의한 Instagram 계정을 확인한다. */
 export async function exchangeInstagramCode(
-  options: { clientId: string; clientSecret: string; configId: string; code: string },
+  options: {
+    clientId: string;
+    clientSecret: string;
+    configId: string;
+    code: string;
+    redirectUri: string;
+  },
   fetchImpl: typeof fetch = fetch,
   now: () => Date = () => new Date(),
 ): Promise<InstagramConnection> {
@@ -68,6 +74,7 @@ export async function exchangeInstagramCode(
   );
   tokenUrl.searchParams.set("client_id", options.clientId);
   tokenUrl.searchParams.set("client_secret", options.clientSecret);
+  tokenUrl.searchParams.set("redirect_uri", options.redirectUri);
   tokenUrl.searchParams.set("code", options.code);
   const tokenResponse = await fetchImpl(tokenUrl, { cache: "no-store" });
   if (!tokenResponse.ok) throw new InstagramApiError(`http_${String(tokenResponse.status)}`);
