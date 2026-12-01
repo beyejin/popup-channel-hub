@@ -616,9 +616,9 @@
 - [ ] **Request:** 올바른 서명이 붙은 `event_callback`. `event.type`은 `tokens_revoked`(`tokens.oauth`에 사용자 ID)이거나 `app_uninstalled`다.
 
 - [ ] **근거:** [이슈 #33](https://github.com/beyejin/popup-channel-hub/issues/33), [ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md), [TSD 슬랙](TSD.md#4-2-슬랙)
-- [ ] **준비:** 같은 워크스페이스에 연결된 사용자 두 명(각자 신호 있음), 다른 워크스페이스의 연결 한 명, 봇 토큰만 철회된 `tokens_revoked`, 잘못된 서명.
+- [ ] **준비:** 같은 워크스페이스에 연결된 사용자 두 명(각자 신호와 제목·종류·채널 ID가 저장된 대화방이 있음), 다른 워크스페이스의 연결 한 명, 봇 토큰만 철회된 `tokens_revoked`, 잘못된 서명.
 - [ ] **행동:** 한 사용자의 `tokens_revoked`, 이어서 `app_uninstalled`를 보낸다. 삭제 쿼리가 실패하는 상황에서도 보낸다. 삭제 뒤 `POST /api/connections/slack/messages`를 요청한다.
-- [ ] **Expected response:** 서명이 틀리면 `401`이고 아무것도 지우지 않는다. `tokens_revoked`는 `tokens.oauth`에 든 `워크스페이스:사용자` 연결의 행과 그 사용자의 신호만 지우고 `200`이다. `app_uninstalled`는 그 워크스페이스의 연결과 그 사용자들의 신호를 지운다. 다른 사용자·다른 워크스페이스의 연결과 신호는 그대로다. 봇 토큰만 철회됐으면 지우지 않는다. 서버 로그에는 지운 건수만 남고 본문·ID는 없다. 삭제에 실패하면 `500`으로 답해 슬랙이 다시 보내게 한다. 삭제 뒤 메시지 조회는 `404`이고 화면은 다시 연결을 안내한다. 자동 테스트는 `tests/slack-revocation*.test.ts`이며 실제 DB 검증은 `RUN_DB_INTEGRATION=1`의 `tests/slack-db-integration.test.ts`다.
+- [ ] **Expected response:** 서명이 틀리면 `401`이고 아무것도 지우지 않는다. `tokens_revoked`는 `tokens.oauth`에 든 `워크스페이스:사용자` 연결의 행과 그 사용자의 신호·대화방 메타데이터만 지우고 `200`이다. 같은 워크스페이스의 다른 사용자와 다른 워크스페이스의 연결·신호·대화방 정보는 그대로다. 이후 `app_uninstalled`는 해당 워크스페이스에 남은 연결·신호·대화방 메타데이터를 지운다. 봇 토큰만 철회됐으면 지우지 않는다. 서버 로그에는 지운 건수만 남고 본문·ID는 없다. 삭제에 실패하면 `500`으로 답해 슬랙이 다시 보내게 한다. 삭제 뒤 메시지 조회는 `404`이고 화면은 다시 연결을 안내한다. 자동 테스트는 `tests/slack-revocation*.test.ts`이며 실제 DB 검증은 `RUN_DB_INTEGRATION=1`의 `tests/slack-db-integration.test.ts`다.
 
 ### TC-S76 — 슬랙 신호 만료 행 주기 삭제와 연결 해제 오류
 
@@ -845,5 +845,5 @@
 - **근거:** [이슈 #33](https://github.com/beyejin/popup-channel-hub/issues/33), [ADR 0005](adr/channels/0005-슬랙-데이터-입력-방식.md)
 - **준비:** 슬랙이 연결된 사용자. 배포 Slack 앱은 이벤트 구독을 쓰지 않으므로 외부 철회·앱 삭제 이벤트가 오지 않는다.
 - **행동:** 슬랙이 `token_revoked`·`invalid_auth`·`account_inactive`·`token_expired`·`not_authed`를 돌려주게 한다. 삭제가 실패하는 경우, `missing_scope`와 네트워크 오류도 보낸다.
-- **기대:** 토큰이 죽은 오류면 그 사용자의 연결 행과 신호를 지우고 `502`·`reason: "reconnect"`를 돌려준다. 삭제가 실패해도 응답은 같고 다음 불러오기에서 다시 지운다. `missing_scope`·`no_permission`과 네트워크 오류는 연결을 지우지 않는다.
+- **기대:** 토큰이 죽은 오류면 그 사용자의 연결 행과 신호를 지우고, 연결 삭제에 따라 대화방 메타데이터도 지운 뒤 `502`·`reason: "reconnect"`를 돌려준다. 삭제가 실패해도 응답은 같고 다음 불러오기에서 다시 지운다. `missing_scope`·`no_permission`과 네트워크 오류는 연결을 지우지 않는다.
 - **자동:** `tests/slack-session-api.test.ts`
