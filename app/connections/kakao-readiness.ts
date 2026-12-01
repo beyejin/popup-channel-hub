@@ -13,6 +13,8 @@ export interface ReadinessItem {
 export interface ReadinessInput {
   bridgeInstalled: boolean | undefined;
   isMac: boolean | undefined;
+  /** 이 창에서 읽어 본 결과. 읽기 전에는 undefined */
+  lastRead?: "done" | "not_running" | "no_permission" | "other_failure";
 }
 
 /**
@@ -38,7 +40,11 @@ function statusOf(value: boolean | undefined): ReadinessStatus {
   return value ? "ready" : "missing";
 }
 
-export function kakaoReadiness({ bridgeInstalled, isMac }: ReadinessInput): ReadinessItem[] {
+export function kakaoReadiness({
+  bridgeInstalled,
+  isMac,
+  lastRead,
+}: ReadinessInput): ReadinessItem[] {
   return [
     {
       id: "extension",
@@ -62,8 +68,31 @@ export function kakaoReadiness({ bridgeInstalled, isMac }: ReadinessInput): Read
             ? "Mac입니다."
             : "Mac에서만 읽을 수 있습니다.",
     },
-    { id: "running", label: "KakaoTalk 실행", status: "unchecked", text: NOT_CHECKED },
-    { id: "accessibility", label: "손쉬운 사용 권한", status: "unchecked", text: NOT_CHECKED },
+    lastRead === undefined || lastRead === "other_failure"
+      ? { id: "running", label: "KakaoTalk 실행", status: "unchecked", text: NOT_CHECKED }
+      : lastRead === "not_running"
+        ? {
+            id: "running",
+            label: "KakaoTalk 실행",
+            status: "missing",
+            text: "KakaoTalk이 실행 중이 아닙니다. 실행하고 대화방을 연 뒤 다시 읽어 주세요.",
+          }
+        : { id: "running", label: "KakaoTalk 실행", status: "ready", text: "실행 중입니다." },
+    lastRead === undefined || lastRead === "other_failure" || lastRead === "not_running"
+      ? { id: "accessibility", label: "손쉬운 사용 권한", status: "unchecked", text: NOT_CHECKED }
+      : lastRead === "no_permission"
+        ? {
+            id: "accessibility",
+            label: "손쉬운 사용 권한",
+            status: "missing",
+            text: "권한이 없습니다. 시스템 설정 > 손쉬운 사용에서 kakao-reader를 허용해 주세요.",
+          }
+        : {
+            id: "accessibility",
+            label: "손쉬운 사용 권한",
+            status: "ready",
+            text: "허용되어 있습니다.",
+          },
   ];
 }
 

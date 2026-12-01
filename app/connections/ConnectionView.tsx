@@ -57,7 +57,7 @@ const CHANNELS: ChannelInfo[] = [
       { label: "보관", value: "메시지 본문을 서버로 보내지 않음" },
     ],
     blockedReason:
-      "카카오 서면 확인 전에는 공개·유료 배포를 보류합니다. 여기서는 준비 상태만 확인하며 연결은 시작하지 않습니다.",
+      "카카오 서면 확인 전에는 공개·유료 배포를 보류합니다. 여기서 열려 있는 KakaoTalk 대화방을 한 번 읽을 수 있으며 연결 상태는 바꾸지 않습니다.",
   },
   {
     channel: "instagram",
@@ -580,7 +580,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   </div>
                 ))}
               </dl>
-              {active.channel === "kakao" && <KakaoReadiness />}
+              {active.channel === "kakao" && <KakaoReadiness canRead={!preview} />}
               {preview && active.startPath && (
                 <p className="sheet-note">연동은 로그인 후 진행할 수 있습니다.</p>
               )}

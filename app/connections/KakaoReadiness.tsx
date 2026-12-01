@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { pingKakaoHelper } from "../inbox/kakao";
+import { useRouter } from "next/navigation";
+import {
+  kakaoStatusText,
+  pingKakaoHelper,
+  requestKakaoRead,
+  type KakaoImportState,
+} from "../inbox/kakao";
+import { saveKakaoBatch } from "../inbox/kakaoStore";
+import { convertKakaoRead } from "../../lib/connections/kakao";
 import {
   KAKAO_SETUP_STEPS,
   isMacUserAgent,
@@ -37,9 +45,37 @@ function useBrowserReadiness() {
   return { bridgeInstalled, isMac, origin };
 }
 
-export function KakaoReadiness() {
+function lastReadOf(state: KakaoImportState) {
+  if (state.status === "done") return "done";
+  if (state.status !== "failed") return undefined;
+  if (state.reason === "not_running" || state.reason === "no_permission") return state.reason;
+  return "other_failure";
+}
+
+/** `canRead`가 true면 이 창에서 KakaoTalk을 한 번 읽어 이 브라우저에 저장하고 받은편지함으로 이동한다 */
+export function KakaoReadiness({ canRead = false }: { canRead?: boolean }) {
+  const router = useRouter();
   const { bridgeInstalled, isMac, origin } = useBrowserReadiness();
-  const items = kakaoReadiness({ bridgeInstalled, isMac });
+  const [read, setRead] = useState<KakaoImportState>({ status: "idle" });
+  const items = kakaoReadiness({ bridgeInstalled, isMac, lastRead: lastReadOf(read) });
+  const readStatus = kakaoStatusText(read, false);
+  const readNow = async () => {
+    setRead({ status: "loading" });
+    const outcome = await requestKakaoRead();
+    if (!outcome.ok) {
+      setRead({ status: "failed", reason: outcome.reason });
+      return;
+    }
+    const { batch, skipped } = convertKakaoRead(outcome.read);
+    if (batch.messages.length > 0) await saveKakaoBatch(batch);
+    setRead({
+      status: "done",
+      roomTitle: outcome.read.roomTitle,
+      count: batch.messages.length,
+      skipped,
+    });
+    if (batch.messages.length > 0) router.push("/inbox");
+  };
   const originNote = origin === undefined ? undefined : kakaoOriginNote(origin);
   return (
     <div className="kakao-readiness">
@@ -55,6 +91,25 @@ export function KakaoReadiness() {
         ))}
       </dl>
       {originNote && <p className="sheet-note is-warning">{originNote}</p>}
+      {canRead && (
+        <>
+          <button
+            className="sync-action"
+            type="button"
+            disabled={read.status === "loading"}
+            onClick={() => {
+              void readNow();
+            }}
+          >
+            {read.status === "loading" ? "읽는 중" : "열려 있는 KakaoTalk 대화방 읽기"}
+          </button>
+          {readStatus && (
+            <p className="sheet-note" role={read.status === "failed" ? "alert" : "status"}>
+              {readStatus}
+            </p>
+          )}
+        </>
+      )}
       <details className="kakao-setup">
         <summary>설치 절차</summary>
         <ol>

@@ -35,6 +35,14 @@ describe("TC-S44 카카오톡 연동 창의 설치·준비 상태", () => {
     }
   });
 
+  it("이 창에서 읽어 본 결과가 있으면 실행·권한 항목에 반영한다", () => {
+    const status = (lastRead: "done" | "not_running" | "no_permission") =>
+      kakaoReadiness({ bridgeInstalled: true, isMac: true, lastRead }).map((item) => item.status);
+    expect(status("done")).toEqual(["ready", "ready", "ready", "ready"]);
+    expect(status("not_running")).toEqual(["ready", "ready", "missing", "unchecked"]);
+    expect(status("no_permission")).toEqual(["ready", "ready", "ready", "missing"]);
+  });
+
   it("Mac 여부는 사용자 에이전트로만 판단한다", () => {
     expect(isMacUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130")).toBe(true);
     expect(isMacUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130")).toBe(false);
