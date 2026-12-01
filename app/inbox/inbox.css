@@ -420,33 +420,28 @@
   background: #19232a;
 }
 .conversation-head {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex-shrink: 0;
   z-index: 2;
   padding: 12px 16px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 12px;
-  pointer-events: none;
-}
-.conversation-head > * {
-  pointer-events: auto;
+  border-bottom: 1px solid var(--line);
 }
 .conversation-card {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 4px;
+  gap: 12px;
   min-width: 0;
-  max-width: 60%;
-  padding: 10px 20px;
-  text-align: center;
-  border-radius: 14px;
-  background: #25313a;
-  box-shadow: 0 2px 12px rgb(0 0 0 / 18%);
+  max-width: 100%;
+  padding: 4px;
+  text-align: left;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
 }
 .header-avatar {
   width: 40px;
@@ -512,7 +507,7 @@
 .conversation-actions:empty {
   display: none;
 }
-/* 헤더가 대화 위에 떠 있으므로 연결 안내는 아래쪽에 띄운다. */
+/* 연결 안내는 대화 아래쪽에 표시한다. */
 .conversation-notice {
   position: absolute;
   z-index: 3;
@@ -582,12 +577,13 @@
   flex-direction: column;
   overflow-y: auto;
   flex: 1;
-  padding-top: 112px;
+  min-height: 0;
+  padding-top: 0;
 }
 .candidate-panel-wrap {
   flex: none;
   max-height: 40%;
-  margin-top: 112px;
+  margin-top: 0;
   overflow-y: auto;
 }
 .has-candidate-panel .conversation-scroll {
@@ -865,6 +861,7 @@
     background: var(--base);
   }
   .conversation-card {
+    margin-left: 44px;
     max-width: calc(100% - 80px);
   }
   .conversation-head {
@@ -1847,4 +1844,30 @@
 }
 .theme-light .msg-avatar .avatar-badge {
   border-color: #fff;
+}
+
+/* 다크 모드의 말풍선과 내용은 밝은 모드와 별도로 표시한다. */
+.hub-shell:not(.theme-light) .hub-conversation .message-card {
+  background: #2b3943;
+  color: #f5f7fa;
+}
+.hub-shell:not(.theme-light) .hub-conversation .message-card .message-text {
+  color: #f5f7fa;
+}
+.hub-shell:not(.theme-light) .hub-conversation .message-meta strong {
+  color: #b8d5f0;
+}
+.hub-shell:not(.theme-light) .hub-conversation .message-time,
+.hub-shell:not(.theme-light) .hub-conversation .message-card .quoted {
+  color: #c1ccd5;
+}
+.hub-shell:not(.theme-light) .hub-conversation .message-text a,
+.hub-shell:not(.theme-light) .hub-conversation .slack-preview strong {
+  color: #a9cfff;
+}
+.hub-shell:not(.theme-light) .hub-conversation .mine .message-card {
+  background: #315980;
+}
+.hub-shell:not(.theme-light) .hub-conversation .mine .message-text a {
+  color: #e1efff;
 }
