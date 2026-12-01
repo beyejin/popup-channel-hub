@@ -43,6 +43,13 @@ export interface SlackResume {
   tasks: Task[];
   doneConversations: number;
   totalConversations: number;
+  /** 앞 응답에서 알아낸 이름·사진. 이어받을 때 `users.info`를 다시 부르지 않는다. 브라우저 메모리에만 있다 */
+  profiles?: Record<string, SlackProfile>;
+}
+
+export interface SlackProfile {
+  name: string;
+  avatarUrl?: string;
 }
 
 export interface SlackLoadResult {
@@ -60,6 +67,25 @@ export interface LoadOptions {
   resume?: SlackResume;
   /** 있으면 전체 목록 대신 이 대화들만 최근 `SLACK_REFRESH_WINDOW_SECONDS` 동안 다시 조회한다 */
   refresh?: SlackRefreshTarget[];
+  /** 이 시간(밀리초)이 지나면 받은 데까지 먼저 돌려주고 `resume`으로 이어받게 한다(TC-S85) */
+  timeBudgetMs?: number;
+  /** 시험용 시계 */
+  clock?: () => number;
+}
+
+/** 이어받기 값의 이름·사진 중 형식이 맞는 것만 남긴다. 사진은 https 주소만 받는다 */
+function cleanProfiles(value: unknown): Map<string, SlackProfile> {
+  const profiles = new Map<string, SlackProfile>();
+  if (!isRecord(value)) return profiles;
+  for (const [userId, item] of Object.entries(value)) {
+    if (!isRecord(item) || typeof item.name !== "string") continue;
+    const avatarUrl =
+      typeof item.avatarUrl === "string" && item.avatarUrl.startsWith("https://")
+        ? item.avatarUrl
+        : undefined;
+    profiles.set(userId, { name: item.name, ...(avatarUrl !== undefined && { avatarUrl }) });
+  }
+  return profiles;
 }
 
 // DM → 그룹 DM → 채널 순으로 가져온다(ADR 0005 중요한 것부터)
@@ -148,12 +174,14 @@ class Collector {
   readonly identities = new Map<string, Identity>();
   readonly conversations = new Map<string, Conversation>();
   readonly messages = new Map<string, Message>();
-  private readonly profiles = new Map<string, { name: string; avatarUrl?: string }>();
+  // 동시에 여러 대화방을 불러오므로, 묻는 중인 이름은 같은 요청을 함께 기다린다.
+  private readonly pendingProfiles = new Map<string, Promise<SlackProfile>>();
 
   constructor(
     private readonly api: SlackApi,
     private readonly teamId: string,
     private readonly meId: string,
+    readonly profiles = new Map<string, SlackProfile>(),
   ) {}
 
   identityId(userId: string): string {
@@ -170,27 +198,16 @@ class Collector {
     if (this.identities.has(id)) return id;
     let profileInfo = this.profiles.get(userId);
     if (profileInfo === undefined) {
-      let name: string | undefined;
-      let avatarUrl: string | undefined;
-      try {
-        const response = await this.api("users.info", { user: userId });
-        const user = isRecord(response) && response.ok === true ? response.user : undefined;
-        const profile = isRecord(user) && isRecord(user.profile) ? user.profile : {};
-        const candidates = [
-          profile.display_name,
-          profile.real_name,
-          isRecord(user) ? user.real_name : undefined,
-        ];
-        name = candidates.find(
-          (value): value is string => typeof value === "string" && value !== "",
-        );
-        // 프로필 사진은 https 주소만 받는다. 화면에서도 한 번 더 걸러 쓴다.
-        const image = profile.image_72;
-        if (typeof image === "string" && image.startsWith("https://")) avatarUrl = image;
-      } catch (error) {
-        if (error instanceof SlackRateLimitError) throw error;
+      let pending = this.pendingProfiles.get(userId);
+      if (pending === undefined) {
+        pending = this.fetchProfile(userId);
+        this.pendingProfiles.set(userId, pending);
       }
-      profileInfo = { name: name ?? userId, ...(avatarUrl !== undefined && { avatarUrl }) };
+      try {
+        profileInfo = await pending;
+      } finally {
+        this.pendingProfiles.delete(userId);
+      }
       this.profiles.set(userId, profileInfo);
     }
     this.identities.set(id, {
@@ -202,6 +219,28 @@ class Collector {
       ...(profileInfo.avatarUrl !== undefined && { avatarUrl: profileInfo.avatarUrl }),
     });
     return id;
+  }
+
+  private async fetchProfile(userId: string): Promise<SlackProfile> {
+    let name: string | undefined;
+    let avatarUrl: string | undefined;
+    try {
+      const response = await this.api("users.info", { user: userId });
+      const user = isRecord(response) && response.ok === true ? response.user : undefined;
+      const profile = isRecord(user) && isRecord(user.profile) ? user.profile : {};
+      const candidates = [
+        profile.display_name,
+        profile.real_name,
+        isRecord(user) ? user.real_name : undefined,
+      ];
+      name = candidates.find((value): value is string => typeof value === "string" && value !== "");
+      // 프로필 사진은 https 주소만 받는다. 화면에서도 한 번 더 걸러 쓴다.
+      const image = profile.image_72;
+      if (typeof image === "string" && image.startsWith("https://")) avatarUrl = image;
+    } catch (error) {
+      if (error instanceof SlackRateLimitError) throw error;
+    }
+    return { name: name ?? userId, ...(avatarUrl !== undefined && { avatarUrl }) };
   }
 
   async addRoom(room: RoomInfo): Promise<string> {
@@ -278,7 +317,14 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
       : LIST_ORDER.map((types) => ({ type: "list", types }));
   let done = options.resume?.doneConversations ?? 0;
   let total = options.resume?.totalConversations ?? options.refresh?.length ?? 0;
-  const collector = new Collector(api, connection.teamId, connection.userId);
+  const collector = new Collector(
+    api,
+    connection.teamId,
+    connection.userId,
+    cleanProfiles(options.resume?.profiles),
+  );
+  const clock = options.clock ?? Date.now;
+  const startedAt = clock();
 
   const result = (rateLimited?: SlackRateLimitError): SlackLoadResult => ({
     batch: collector.batch(),
@@ -289,6 +335,7 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
             tasks,
             doneConversations: done,
             totalConversations: total,
+            profiles: Object.fromEntries(collector.profiles),
           },
         }
       : {}),
@@ -344,6 +391,10 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
       if (!tasks.some((next) => next.type !== "list" && channelOf(next) === channel)) done += 1;
     }
     if (rateLimited) return result(rateLimited);
+    // 한 응답이 너무 오래 걸리지 않게, 정해 둔 시간이 지나면 받은 대화방부터 화면에 보이게 한다.
+    if (options.timeBudgetMs !== undefined && clock() - startedAt >= options.timeBudgetMs) {
+      return result();
+    }
   }
   return result();
 }

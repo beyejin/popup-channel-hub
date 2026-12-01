@@ -219,6 +219,95 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
     ]);
     expect(new Set(all).size).toBe(all.length);
   });
+
+  it("TC-S85 정해 둔 시간이 지나면 받은 데까지 먼저 돌려주고, 이어받을 때 아는 이름은 다시 묻지 않는다", async () => {
+    const workspace: FakeWorkspace = {
+      conversations: {
+        im: [{ id: "D_A", is_im: true, user: "U_A" }],
+        mpim: [],
+        "public_channel,private_channel": [
+          { id: "C_ONE", name: "one" },
+          { id: "C_TWO", name: "two" },
+          { id: "C_THREE", name: "three" },
+          { id: "C_FOUR", name: "four" },
+          { id: "C_FIVE", name: "five" },
+        ],
+      },
+      history: {
+        D_A: [{ ts: ts(1), user: "U_A", text: "DM" }],
+        C_ONE: [{ ts: ts(2), user: "U_A", text: "채널 1" }],
+        C_TWO: [{ ts: ts(3), user: "U_D", text: "채널 2" }],
+        C_THREE: [{ ts: ts(4), user: "U_A", text: "채널 3" }],
+        C_FOUR: [{ ts: ts(5), user: "U_A", text: "채널 4" }],
+        C_FIVE: [{ ts: ts(6), user: "U_D", text: "채널 5" }],
+      },
+      replies: {},
+    };
+    const { api: rawApi, calls } = fakeApi(workspace);
+    // 슬랙 호출 한 번에 1초가 걸린다고 본다.
+    let clock = 0;
+    const api: SlackApi = (method, params) => {
+      clock += 1000;
+      return rawApi(method, params);
+    };
+
+    const first = await loadSlackMessages({
+      api,
+      connection,
+      now: NOW,
+      timeBudgetMs: 4500,
+      clock: () => clock,
+    });
+
+    expect(first.rateLimited).toBeUndefined();
+    expect(first.resume).toBeDefined();
+    expect(first.batch.messages.map((m) => m.bodyText)).toContain("DM");
+    expect(first.progress.doneConversations).toBeLessThan(6);
+
+    const before = calls.length;
+    let result = first;
+    const all = [...first.batch.messages];
+    while (result.resume) {
+      result = await loadSlackMessages({ api, connection, now: NOW, resume: result.resume });
+      all.push(...result.batch.messages);
+    }
+    expect(all.map((m) => m.bodyText).sort()).toEqual([
+      "DM",
+      "채널 1",
+      "채널 2",
+      "채널 3",
+      "채널 4",
+      "채널 5",
+    ]);
+    expect(new Set(all.map((m) => m.id)).size).toBe(all.length);
+    expect(result.progress).toEqual({ doneConversations: 6, totalConversations: 6 });
+    // 첫 응답에서 이름을 알아낸 사람은 다시 묻지 않고, 이어받은 응답에도 같은 이름을 쓴다.
+    const later = calls.slice(before).filter((call) => call.startsWith("users.info"));
+    expect(later).toEqual([]);
+    const names = result.batch.identities.map((identity) => identity.displayName).sort();
+    expect(names).toEqual(["다른 사람 D", "상대 A"].filter((name) => names.includes(name)));
+    expect(names.length).toBeGreaterThan(0);
+  });
+
+  it("TC-S85 여러 대화방을 동시에 불러와도 같은 사람의 이름은 한 번만 묻는다", async () => {
+    const { api, calls } = fakeApi({
+      conversations: {
+        "public_channel,private_channel": [
+          { id: "C_ONE", name: "one" },
+          { id: "C_TWO", name: "two" },
+          { id: "C_THREE", name: "three" },
+        ],
+      },
+      history: {
+        C_ONE: [{ ts: ts(1), user: "U_A", text: "1" }],
+        C_TWO: [{ ts: ts(2), user: "U_A", text: "2" }],
+        C_THREE: [{ ts: ts(3), user: "U_A", text: "3" }],
+      },
+      replies: {},
+    });
+    await loadSlackMessages({ api, connection, now: NOW });
+    expect(calls.filter((call) => call === "users.info U_A")).toHaveLength(1);
+  });
 });
 
 describe("슬랙 이벤트 서명 검증", () => {

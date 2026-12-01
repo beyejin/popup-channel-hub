@@ -264,7 +264,8 @@ export function useSlackImport(
         }
         if (result.resume === undefined) return;
         await new Promise((resolve) => {
-          pollTimer = setTimeout(resolve, (result.rateLimited?.retryAfterSeconds ?? 1) * 1000);
+          // 한도에 걸렸으면 알려 준 만큼 기다리고, 시간이 다 돼 끊긴 것이면 바로 이어받는다(TC-S85).
+          pollTimer = setTimeout(resolve, (result.rateLimited?.retryAfterSeconds ?? 0) * 1000);
         });
         if (stopped()) return;
         result = await loadPage(result.resume);
@@ -348,8 +349,10 @@ export function useSlackImport(
         scheduleCheck();
         return;
       }
-      const seconds = result.rateLimited?.retryAfterSeconds ?? 1;
-      setState({ status: "waiting", seconds, progress: result.progress });
+      // 서버가 정해 둔 시간이 다 돼 받은 데까지 먼저 보냈으면 기다리지 않고 바로 이어받는다(TC-S85).
+      const seconds = result.rateLimited?.retryAfterSeconds ?? 0;
+      if (seconds > 0) setState({ status: "waiting", seconds, progress: result.progress });
+      else setState({ status: "loading", progress: result.progress });
       timer = setTimeout(() => {
         setState({ status: "loading", progress: result.progress });
         run(next).catch((error: unknown) => {

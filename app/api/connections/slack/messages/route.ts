@@ -15,6 +15,10 @@ function isResume(value: unknown): value is SlackResume {
   if (value === null || typeof value !== "object") return false;
   return (
     (!("lookbackSeconds" in value) || typeof value.lookbackSeconds === "number") &&
+    (!("profiles" in value) ||
+      (value.profiles !== null &&
+        typeof value.profiles === "object" &&
+        !Array.isArray(value.profiles))) &&
     "tasks" in value &&
     Array.isArray(value.tasks) &&
     "doneConversations" in value &&
@@ -25,6 +29,8 @@ function isResume(value: unknown): value is SlackResume {
 }
 
 const MAX_REFRESH_TARGETS = 10;
+/** 한 응답에서 슬랙을 조회하는 시간. 지나면 받은 대화방부터 먼저 돌려주고 화면이 바로 이어받는다(TC-S85) */
+const TIME_BUDGET_MS = 3000;
 
 function isRefresh(value: unknown): value is SlackRefreshTarget[] {
   return (
@@ -46,7 +52,7 @@ function isRefresh(value: unknown): value is SlackRefreshTarget[] {
 
 /**
  * 화면을 열 때 슬랙에서 최근 60일을 가져와 응답으로만 돌려준다. 서버에 저장하지 않는다(ADR 0005).
- * 본문에 이전 응답의 `resume`을 넣으면 한도에 걸린 위치부터 이어서 가져온다(TC-S31).
+ * 본문에 이전 응답의 `resume`을 넣으면 한도에 걸리거나 시간이 다 된 위치부터 이어서 가져온다(TC-S31·S85).
  * 본문에 `refresh`(대화 목록)를 넣으면 그 대화만 최근 30분을 다시 가져온다(TC-S69).
  */
 export async function POST(request: NextRequest) {
@@ -85,6 +91,7 @@ export async function POST(request: NextRequest) {
       connection,
       resume,
       refresh,
+      timeBudgetMs: TIME_BUDGET_MS,
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
