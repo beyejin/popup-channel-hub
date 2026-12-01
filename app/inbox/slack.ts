@@ -47,6 +47,19 @@ export function addNewContacts(contacts: Contact[], store: MessageStore): Contac
 type LinkStorage = Pick<Storage, "getItem" | "setItem">;
 const linkKey = (userId: string) => `popup-slack-contact-links:${userId}`;
 
+export function migrateSlackContactLinks(
+  browser: LinkStorage,
+  tab: LinkStorage & Pick<Storage, "removeItem">,
+  userId: string,
+) {
+  const key = linkKey(userId);
+  if (tab.getItem(key) === null) return;
+  if (browser.getItem(key) === null) {
+    browser.setItem(key, JSON.stringify(readLinks(tab, userId)));
+  }
+  tab.removeItem(key);
+}
+
 function readLinks(storage: LinkStorage, userId: string): string[][] {
   try {
     const value: unknown = JSON.parse(storage.getItem(linkKey(userId)) ?? "[]");
@@ -60,7 +73,7 @@ function readLinks(storage: LinkStorage, userId: string): string[][] {
   }
 }
 
-/** 메시지 없이 신원 연결만 현재 탭의 세션 저장소에 남긴다. */
+/** 메시지 없이 신원 연결만 브라우저 저장소에 남긴다. */
 export function saveSlackContactLinks(
   storage: LinkStorage,
   userId: string,

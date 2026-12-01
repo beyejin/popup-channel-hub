@@ -38,6 +38,7 @@ import { clearKakaoStore } from "./kakaoStore";
 import { useRoomAssignments } from "./rooms";
 import {
   addNewContacts,
+  migrateSlackContactLinks,
   recentSlackTargets,
   restoreSlackContactLinks,
   saveSlackContactLinks,
@@ -164,7 +165,8 @@ export function InboxView({
   const restoreLinks = (contacts: Contact[]) => {
     if (!sessionUserId) return contacts;
     try {
-      return restoreSlackContactLinks(sessionStorage, sessionUserId, contacts);
+      migrateSlackContactLinks(localStorage, sessionStorage, sessionUserId);
+      return restoreSlackContactLinks(localStorage, sessionUserId, contacts);
     } catch {
       return contacts;
     }
@@ -172,7 +174,8 @@ export function InboxView({
   const saveLinks = (contacts: Contact[], changedIds: string[]) => {
     if (!sessionUserId) return false;
     try {
-      saveSlackContactLinks(sessionStorage, sessionUserId, contacts, changedIds);
+      migrateSlackContactLinks(localStorage, sessionStorage, sessionUserId);
+      saveSlackContactLinks(localStorage, sessionUserId, contacts, changedIds);
       return true;
     } catch {
       return false;
@@ -466,7 +469,7 @@ export function InboxView({
               contacts,
               contacts.find((contact) => contact.id === selected.id)?.identityIds ?? [],
             )
-            ? "Slack 연결은 이 탭에서 새로고침해도 유지됩니다."
+            ? "Slack 연결은 이 브라우저에서 유지됩니다."
             : "상대 연결은 화면을 닫으면 사라집니다.",
         );
       }
@@ -1373,7 +1376,7 @@ export function InboxView({
               <span>
                 {persistContactChanges &&
                 (!UUID_PATTERN.test(selected?.id ?? "") || !UUID_PATTERN.test(mergeChoice.id))
-                  ? "Slack 연결은 이 탭에서 새로고침해도 유지됩니다. Instagram 연결은 화면에서만 유지됩니다."
+                  ? "Slack 연결은 이 브라우저에서 유지됩니다. Instagram 연결은 화면에서만 유지됩니다."
                   : "두 사람의 대화가 한곳에 표시됩니다."}
               </span>
               <div>

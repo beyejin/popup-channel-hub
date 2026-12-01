@@ -7,6 +7,7 @@ import {
   slackStatusText,
   saveSlackContactLinks,
   restoreSlackContactLinks,
+  migrateSlackContactLinks,
 } from "../app/inbox/slack";
 import { defaultContacts, mergeContacts } from "../lib/conversations";
 import { mergeImport } from "../lib/messages";
@@ -14,6 +15,29 @@ import { conversation, email, identities as i, slack, store } from "./fixtures/m
 
 const sender = (identityId: string) => ({ identityId, role: "sender" as const });
 const to = (identityId: string) => ({ identityId, role: "to" as const });
+
+it("TC-S83 기존 탭 연결을 브라우저 저장소로 옮기고 새 탭에서 복원한다", () => {
+  const makeStorage = () => {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+      removeItem: (key: string) => void map.delete(key),
+    };
+  };
+  const oldTab = makeStorage();
+  const browser = makeStorage();
+  const gmail = { id: "a", displayName: "상대", identityIds: ["gmail-a"] };
+  const slack = { id: "s", displayName: "상대", identityIds: ["slack:T:user:A"] };
+  saveSlackContactLinks(oldTab, "user-a", mergeContacts([gmail, slack], "a", "s"));
+  migrateSlackContactLinks(browser, oldTab, "user-a");
+  expect(restoreSlackContactLinks(browser, "user-a", [gmail, slack])).toEqual([
+    { ...gmail, identityIds: ["gmail-a", "slack:T:user:A"] },
+  ]);
+  saveSlackContactLinks(browser, "user-a", [gmail, slack]);
+  migrateSlackContactLinks(browser, oldTab, "user-a");
+  expect(restoreSlackContactLinks(browser, "user-a", [gmail, slack])).toEqual([gmail, slack]);
+});
 
 it("TC-S83 Slack과 Gmail을 합친 뒤 재조회해도 같은 상대에 표시하고 분리하면 복원하지 않는다", () => {
   const values = new Map<string, string>();
