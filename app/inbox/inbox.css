@@ -598,6 +598,7 @@
 }
 .timeline-message.mine {
   margin-left: auto;
+  justify-content: flex-end;
 }
 .msg-col {
   min-width: 0;
@@ -631,7 +632,6 @@
 }
 .timeline-message.thread-reply.mine {
   margin-left: auto;
-  margin-right: 28px;
 }
 .thread-tag {
   color: var(--sub);
