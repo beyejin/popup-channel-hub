@@ -34,7 +34,7 @@ import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { instagramStatusText, useInstagramImport } from "./instagram";
 import { kakaoStatusText, useKakaoImport } from "./kakao";
 import { useRoomAssignments } from "./rooms";
-import { addNewContacts, slackStatusText, useSlackImport } from "./slack";
+import { addNewContacts, recentSlackTargets, slackStatusText, useSlackImport } from "./slack";
 import { gmailStatusLine, useGmailStatus, type GmailConnectionState } from "./gmail";
 import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
@@ -155,7 +155,12 @@ export function InboxView({
       return { store: next, contacts: addNewContacts(current.contacts, next) };
     });
   };
-  const { state: slackState, retry: retrySlack } = useSlackImport(importBatch, !preview);
+  const {
+    state: slackState,
+    retry: retrySlack,
+    refreshing: slackRefreshing,
+    refreshRecent: refreshSlack,
+  } = useSlackImport(importBatch, !preview);
   const slackStatus = slackStatusText(slackState);
   const { state: instagramState, retry: retryInstagram } = useInstagramImport(
     importBatch,
@@ -866,6 +871,18 @@ export function InboxView({
                 <ChannelLogo channel="slack" size={20} className="sync-channel-logo" />
                 <span>
                   {slackStatus}
+                  {slackState.status === "done" && (
+                    <button
+                      className="sync-action"
+                      type="button"
+                      disabled={slackRefreshing}
+                      onClick={() => {
+                        refreshSlack(recentSlackTargets(data.store));
+                      }}
+                    >
+                      {slackRefreshing ? "새로고침 중" : "새로고침"}
+                    </button>
+                  )}
                   {slackState.status === "failed" &&
                     (slackState.reason === "reconnect" ? (
                       <Link className="sync-action" href="/connections">

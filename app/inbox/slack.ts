@@ -1,7 +1,8 @@
 // 받은편지함을 열 때 슬랙 메시지를 불러온다. 슬랙 메시지는 서버에 저장하지 않으므로(ADR 0005)
 // 화면이 열려 있는 동안만 브라우저 메모리에 둔다. 한도에 걸리면 기다렸다가 이어서 불러온다(TC-S31).
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { SlackLoadResult, SlackRefreshTarget } from "../../lib/connections/slack";
+import { SLACK_REFRESH_WINDOW_SECONDS } from "../../lib/connections/slack/load";
 import { defaultContacts, type Contact } from "../../lib/conversations";
 import type { ImportBatch, MessageStore } from "../../lib/messages";
 
@@ -88,6 +89,49 @@ async function loadPage(
   return body;
 }
 
+/** 수동 새로고침 한 번에 다시 불러올 대화방 수. 서버의 `refresh` 최대값과 같다(TC-S80) */
+export const MANUAL_REFRESH_TARGETS = 10;
+/** 재조회 창 끝에 걸치지 않도록 남겨 두는 여유(밀리초) */
+const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+const CHANNEL_ID = /^[A-Z0-9]{2,32}$/;
+
+/**
+ * 가장 최근 메시지가 온 슬랙 대화방부터 최대 10개를 고른다(TC-S80).
+ * 배포 슬랙 앱에는 이벤트 구독이 없어 새 메시지 신호가 오지 않으므로, 사용자가 누를 때 이 방들만 다시 불러온다.
+ */
+export function recentSlackTargets(
+  store: MessageStore,
+  limit = MANUAL_REFRESH_TARGETS,
+): SlackRefreshTarget[] {
+  const latest = new Map<string, number>();
+  for (const message of store.messages) {
+    if (message.channel !== "slack") continue;
+    const time = Date.parse(message.sentAt);
+    if (time > (latest.get(message.conversationId) ?? -Infinity)) {
+      latest.set(message.conversationId, time);
+    }
+  }
+  return store.conversations
+    .filter(
+      (conversation) =>
+        conversation.channel === "slack" &&
+        latest.has(conversation.id) &&
+        CHANNEL_ID.test(conversation.externalId),
+    )
+    .sort((a, b) => (latest.get(b.id) ?? 0) - (latest.get(a.id) ?? 0))
+    .slice(0, limit)
+    .map((conversation) => ({ channel: conversation.externalId }));
+}
+
+/**
+ * 서버의 대화별 재조회는 최근 30분만 되짚는다. 마지막으로 불러온 지 그보다 오래되면(여유 5분)
+ * 사이에 온 메시지를 놓치므로 전체를 다시 불러온다(TC-S80).
+ */
+export function needsFullReload(lastLoadedAt: number | undefined, now = Date.now()): boolean {
+  if (lastLoadedAt === undefined) return true;
+  return now - lastLoadedAt > SLACK_REFRESH_WINDOW_SECONDS * 1000 - REFRESH_MARGIN_MS;
+}
+
 /** 새 메시지 신호를 확인하는 간격. 화면이 보이는 동안만 확인한다(ADR 0018) */
 export const SIGNAL_POLL_MS = 15_000;
 /** 이 시간 넘게 확인하지 못했으면 신호가 지워졌을 수 있어 처음부터 다시 불러온다 */
@@ -125,11 +169,21 @@ async function fetchSignals(after?: number) {
 export function useSlackImport(
   onBatch: (batch: ImportBatch) => void,
   enabled = true,
-): { state: SlackImportState; retry: () => void } {
+): {
+  state: SlackImportState;
+  retry: () => void;
+  refreshing: boolean;
+  refreshRecent: (targets: SlackRefreshTarget[]) => void;
+} {
   const [state, setState] = useState<SlackImportState>(
     enabled ? { status: "checking" } : { status: "off" },
   );
   const [attempt, setAttempt] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  // 효과 안의 재조회 함수를 화면의 새로고침 버튼에서 부를 수 있게 담아 둔다.
+  const manualRefresh = useRef<((targets: SlackRefreshTarget[]) => Promise<void>) | undefined>(
+    undefined,
+  );
   const handleBatch = useEffectEvent(onBatch);
 
   useEffect(() => {
@@ -139,6 +193,8 @@ export function useSlackImport(
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
     let after: number | undefined;
     let lastChecked = Date.now();
+    // 마지막으로 빠짐없이 불러온 시점. 요청을 보내기 전 시각으로 잡아 그사이 온 메시지를 놓치지 않는다.
+    let lastLoaded: number | undefined;
     let polling = false;
     // 정리 함수가 바꾸는 값이라 await 뒤에도 최신 값을 읽도록 함수로 확인한다.
     const stopped = () => !isActive;
@@ -159,6 +215,26 @@ export function useSlackImport(
         result = await loadPage(result.resume);
       }
     }
+
+    // 사용자가 누른 새로고침. 최근 대화방만 다시 불러오고, 오래됐으면 전체를 다시 불러온다(TC-S80).
+    manualRefresh.current = async (targets) => {
+      if (!isActive || polling) return;
+      if (targets.length === 0 || needsFullReload(lastLoaded)) {
+        setState({ status: "checking" });
+        setAttempt((count) => count + 1);
+        return;
+      }
+      polling = true;
+      const startedAt = Date.now();
+      try {
+        await refresh(targets);
+        if (!stopped()) lastLoaded = startedAt;
+      } catch (error) {
+        if (!stopped()) setState({ status: "failed", reason: failureReasonOf(error) });
+      } finally {
+        polling = false;
+      }
+    };
 
     function scheduleCheck(delay = SIGNAL_POLL_MS) {
       clearTimeout(pollTimer);
@@ -202,6 +278,7 @@ export function useSlackImport(
     }
     document.addEventListener("visibilitychange", onVisible);
 
+    const loadStartedAt = Date.now();
     async function run(resume?: SlackLoadResult["resume"]): Promise<void> {
       const result = await loadPage(resume);
       if (!isActive) return;
@@ -211,6 +288,7 @@ export function useSlackImport(
       const next = result.resume;
       if (next === undefined) {
         setState({ status: "done", progress: result.progress });
+        lastLoaded = loadStartedAt;
         lastChecked = Date.now();
         scheduleCheck();
         return;
@@ -246,6 +324,7 @@ export function useSlackImport(
 
     return () => {
       isActive = false;
+      manualRefresh.current = undefined;
       clearTimeout(timer);
       clearTimeout(pollTimer);
       document.removeEventListener("visibilitychange", onVisible);
@@ -257,6 +336,15 @@ export function useSlackImport(
     retry: () => {
       setState({ status: "checking" });
       setAttempt((count) => count + 1);
+    },
+    refreshing,
+    refreshRecent: (targets) => {
+      const run = manualRefresh.current;
+      if (!run || refreshing) return;
+      setRefreshing(true);
+      void run(targets).finally(() => {
+        setRefreshing(false);
+      });
     },
   };
 }

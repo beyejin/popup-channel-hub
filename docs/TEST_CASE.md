@@ -847,3 +847,12 @@
 - **행동:** 슬랙이 `token_revoked`·`invalid_auth`·`account_inactive`·`token_expired`·`not_authed`를 돌려주게 한다. 삭제가 실패하는 경우, `missing_scope`와 네트워크 오류도 보낸다.
 - **기대:** 토큰이 죽은 오류면 그 사용자의 연결 행과 신호를 지우고, 연결 삭제에 따라 대화방 메타데이터도 지운 뒤 `502`·`reason: "reconnect"`를 돌려준다. 삭제가 실패해도 응답은 같고 다음 불러오기에서 다시 지운다. `missing_scope`·`no_permission`과 네트워크 오류는 연결을 지우지 않는다.
 - **자동:** `tests/slack-session-api.test.ts`
+
+### TC-S80 — 슬랙 수동 새로고침
+
+- **Endpoint:** 받은편지함 `/inbox`의 슬랙 상태 줄 `새로고침`, `POST /api/connections/slack/messages`의 `refresh` (대상 선택은 `app/inbox/slack.ts`의 `recentSlackTargets`·`needsFullReload`)
+- **근거:** [ADR 0018](adr/channels/0018-슬랙-열린-받은편지함-갱신-방식.md), [이슈 #33](https://github.com/beyejin/popup-channel-hub/issues/33)
+- **준비:** 슬랙 대화방 12개와 Gmail 대화가 섞인 가짜 저장소, 채널 ID 형식이 아닌 방과 메시지가 없는 방. 배포 슬랙 앱은 이벤트 구독이 없어 새 메시지 신호가 오지 않는다.
+- **행동:** 대상 대화방을 고르고, 마지막 전체 조회 뒤 경과 시간을 바꿔 가며 전체 재조회 여부를 판단한다. 배포 화면에서 슬랙 메시지를 받은 뒤 `새로고침`을 누른다.
+- **기대:** 가장 최근 메시지가 온 슬랙 대화방부터 최대 10개만 고르고 Gmail·형식이 틀린 방·빈 방은 뺀다. 마지막 전체 조회 뒤 25분(재조회 창 30분 − 여유 5분)이 지났거나 대상이 없으면 전체를 다시 불러온다. 누르는 동안 버튼은 `새로고침 중`으로 바뀌고 다시 누를 수 없다. 자동 주기 조회는 없다.
+- **자동:** `tests/slack-manual-refresh.test.ts`(대상 선택·전체 재조회 판단). 버튼 동작은 배포 화면에서 수동으로 확인한다.
