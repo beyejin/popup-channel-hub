@@ -40,7 +40,7 @@ npm run dev
 - Vercel 배포용 커밋은 연결된 GitHub 계정의 인증된 이메일 또는 그 계정의 GitHub `noreply` 주소를 사용합니다([상세 규칙](AGENTS.md)).
 - [구조와 담당 범위](ARCHITECTURE.md) · [담당 브리프](docs/BRIEFS.md): 1차 MVP 폴더별 담당(예진·태웅)과 기존 데모 구조
 - [설계 결정](docs/adr/): 현재 제품 범위는 대화 이력 보기·검색이며 AI 기능과 공급자는 정하지 않음. 사용자 AI·MCP는 채택되지 않은 이전 제안([ADR 0002](docs/adr/product/0002-사용자-AI와-MCP-기반-구조.md))
-- [Vercel Hobby 배포 운영 제안](docs/adr/operations/0016-비공개저장소-Vercel-Hobby-배포운영.md): 비공개 저장소를 유지하고 소유자 작성 통합 커밋으로 배포하는 흐름(팀 합의 전)
+- [Vercel Hobby 배포 운영 제안](docs/adr/operations/0016-비공개저장소-Vercel-Hobby-배포운영.md): 협업자 커밋 차단 원인과 팀 배포 절차 제안(팀 합의 전)
 
 ## 작업 추적
 
