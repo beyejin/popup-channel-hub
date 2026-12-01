@@ -168,11 +168,18 @@ export function InboxView({
     return first && { kind: first.kind, id: first.id };
   });
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
   const [highlightId, setHighlightId] = useState<string>();
   const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
   // 반응형 약속: 768px 이하에서는 목록과 대화를 한 화면씩 보여 준다. 더 넓으면 나란히 둔다.
   const [isListShown, setIsListShown] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [awayFromLatest, setAwayFromLatest] = useState(false);
   const visibleItems = items.filter(
     (item) =>
       channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
@@ -216,13 +223,17 @@ export function InboxView({
     const senderId = messageById.get(chat.id)?.participants.find((p) => p.role === "sender");
     return senderId && identityById.get(senderId.identityId)?.avatarUrl;
   };
-  const avatarOfItem = (item: { kind: string; id: string }) =>
-    item.kind === "contact"
-      ? contacts
-          .find((contact) => contact.id === item.id)
-          ?.identityIds.map((identityId) => identityById.get(identityId)?.avatarUrl)
-          .find((url) => url !== undefined)
-      : undefined;
+  const avatarOfItem = (item: { kind: string; id: string }) => {
+    if (item.kind === "contact") {
+      return contacts
+        .find((contact) => contact.id === item.id)
+        ?.identityIds.map((identityId) => identityById.get(identityId)?.avatarUrl);
+    }
+    // 대화방 이미지를 제공하지 않는 경우 최근 상대 발신자의 사진을 사용한다.
+    return roomMessages(store, item.id)
+      .filter((message) => !message.isMine)
+      .map(avatarOfMessage);
+  };
   // Gmail 메일은 스레드 카드로 묶고, 슬랙 등은 말풍선으로 보여 준다.
   const timelineSource = groupMailThreads(
     messages,
@@ -263,6 +274,7 @@ export function InboxView({
 
   function open(location: ConversationLocation, messageId?: string) {
     setMergeChoice(undefined);
+    setInfoOpen(false);
     setSelected(location);
     setHighlightId(messageId);
     setIsListShown(false);
@@ -315,7 +327,8 @@ export function InboxView({
       keys: "mod+k",
       allowInInputs: true,
       onPress: () => {
-        document.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+        setSearchOpen(true);
+        requestAnimationFrame(() => searchRef.current?.focus());
       },
     },
     {
@@ -440,6 +453,7 @@ export function InboxView({
           className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
           title={`전체 채널 (${String(items.length)})`}
           aria-label="전체 채널"
+          aria-pressed={channelFilter === ALL_CHANNELS}
           onClick={() => {
             selectChannel(ALL_CHANNELS);
           }}
@@ -456,11 +470,12 @@ export function InboxView({
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" />
-              <path d="m3.5 7.5 8.5 4.5 8.5-4.5M12 12v9" />
+              <path d="M4 12 6.5 5h11L20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6Z" />
+              <path d="M4 12h5l1.5 2h3L15 12h5" />
             </svg>
           </span>
         </button>
+        <div className="rail-divider" aria-hidden="true" />
         {DISPLAY_CHANNELS.map((channel) => {
           const upcoming = upcomingChannels.includes(channel) && !storeChannels.includes(channel);
           return (
@@ -469,6 +484,7 @@ export function InboxView({
               className={`nav-item ${channelFilter === channel ? "channel-selected" : ""}`}
               title={`${CHANNEL_LABELS[channel]}${upcoming ? " (준비 중)" : ""}`}
               aria-label={`${CHANNEL_LABELS[channel]}${upcoming ? " 준비 중" : ""}`}
+              aria-pressed={channelFilter === channel}
               onClick={() => {
                 selectChannel(channel);
               }}
@@ -494,28 +510,77 @@ export function InboxView({
       </aside>
       <section className={`hub-list ${!isListShown ? "mobile-hidden" : ""}`} aria-label="대화 목록">
         <div className="list-head">
-          <h1>받은편지함</h1>
-          <Link
-            className="list-add"
-            href={preview ? "/preview/channels" : "/connections"}
-            aria-label="채널 연결"
-          >
-            ＋
-          </Link>
+          <h1>
+            {channelFilter === ALL_CHANNELS
+              ? "받은편지함"
+              : CHANNEL_LABELS[channelFilter as SourceChannel]}
+          </h1>
+          <div className="list-tools">
+            <button
+              className="icon-button"
+              type="button"
+              aria-label="대화 검색"
+              onClick={() => {
+                setSearchOpen(true);
+              }}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m16 16 5 5" />
+              </svg>
+            </button>
+            <Link
+              className="list-add"
+              href={preview ? "/preview/channels" : "/connections"}
+              aria-label="채널 연결"
+            >
+              ＋
+            </Link>
+          </div>
         </div>
-        <label className="hub-search">
-          <span aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            aria-label="대화 검색"
-            placeholder="이름, 메시지 검색"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-            }}
-          />
-          <kbd>⌘ K</kbd>
-        </label>
+        {searchOpen && (
+          <div className="search-panel" role="search">
+            <label className="hub-search">
+              <span aria-hidden="true">⌕</span>
+              <input
+                ref={searchRef}
+                type="search"
+                aria-label="대화 검색"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setSearchOpen(false);
+                    setQuery("");
+                  }
+                }}
+                placeholder="이름, 메시지 검색"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                }}
+              />
+              <kbd>⌘ K</kbd>
+            </label>
+            <button
+              type="button"
+              className="search-close"
+              onClick={() => {
+                setSearchOpen(false);
+                setQuery("");
+              }}
+              aria-label="검색 닫기"
+            >
+              취소
+            </button>
+          </div>
+        )}
         <div className="mobile-channels" aria-label="채널 필터" hidden={parsed.ok}>
           <button
             className={channelFilter === ALL_CHANNELS ? "active" : ""}
@@ -800,21 +865,32 @@ export function InboxView({
             >
               ‹
             </button>
-            <div className="conversation-card">
+            <button
+              className="conversation-card"
+              type="button"
+              disabled={!current}
+              aria-expanded={infoOpen}
+              aria-controls="conversation-info"
+              onClick={() => {
+                setInfoOpen((value) => !value);
+              }}
+            >
               <Avatar
                 className="person-avatar header-avatar"
                 name={current?.title ?? "·"}
                 url={current && avatarOfItem(current)}
               />
               <div className="conversation-title">
-                <h2>{current?.title ?? "대화를 선택해 주세요"}</h2>
+                <h2>
+                  {current?.title ?? "대화를 선택해 주세요"} <span aria-hidden="true">›</span>
+                </h2>
                 <p>
                   {current
                     ? current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")
                     : ""}
                 </p>
               </div>
-            </div>
+            </button>
             <div className="conversation-actions">
               {selected?.kind === "contact" && mergeOptions.length > 0 && (
                 <select
@@ -853,6 +929,47 @@ export function InboxView({
               )}
             </div>
           </header>
+          {infoOpen && current && (
+            <aside className="conversation-info" id="conversation-info" aria-label="대화 정보">
+              <div className="info-heading">
+                <strong>대화 정보</strong>
+                <button
+                  type="button"
+                  aria-label="대화 정보 닫기"
+                  onClick={() => {
+                    setInfoOpen(false);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+              <Avatar
+                className="person-avatar info-avatar"
+                name={current.title}
+                url={avatarOfItem(current)}
+              />
+              <h2>{current.title}</h2>
+              <p className="info-caption">
+                {current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
+              </p>
+              <h3>연결된 채널</h3>
+              {current.channels.map((channel) => (
+                <div className="info-channel" key={channel}>
+                  <ChannelLogo channel={channel} size={28} /> <span>{CHANNEL_LABELS[channel]}</span>
+                </div>
+              ))}
+              {selectedIdentities.length > 0 && (
+                <>
+                  <h3>상대 정보</h3>
+                  {selectedIdentities.map((identity) => (
+                    <p className="info-identity" key={identity.identityId}>
+                      {identity.label}
+                    </p>
+                  ))}
+                </>
+              )}
+            </aside>
+          )}
           {mergeChoice && (
             <div className="merge-confirm" role="group" aria-label="사람 합치기 확인">
               <p>
@@ -907,7 +1024,14 @@ export function InboxView({
                 />
               </div>
             )}
-          <div className="conversation-scroll" ref={scrollRef}>
+          <div
+            className="conversation-scroll"
+            ref={scrollRef}
+            onScroll={(event) => {
+              const el = event.currentTarget;
+              setAwayFromLatest(el.scrollHeight - el.scrollTop - el.clientHeight > 100);
+            }}
+          >
             {messages.length === 0 ? (
               <div className="empty-conversation">
                 <strong>대화를 선택해 주세요</strong>
@@ -992,6 +1116,21 @@ export function InboxView({
               </div>
             )}
           </div>
+          {awayFromLatest && (
+            <button
+              className="jump-latest"
+              type="button"
+              aria-label="최신 메시지로 이동"
+              onClick={() =>
+                scrollRef.current?.scrollTo({
+                  top: scrollRef.current.scrollHeight,
+                  behavior: "smooth",
+                })
+              }
+            >
+              ⌄
+            </button>
+          )}
           <footer className="conversation-footer">
             <div className="composer-bar">대화는 각 채널에서 이어갈 수 있어요.</div>
           </footer>

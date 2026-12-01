@@ -65,14 +65,12 @@
   letter-spacing: -0.04em;
 }
 .channel-choices {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 24px 12px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
 }
 .channel-choice {
   position: relative;
-  flex: 0 0 110px;
   min-width: 0;
   padding: 8px 4px;
   border: 0;
@@ -286,23 +284,18 @@
     font-size: 24px;
     text-align: center;
   }
-  .channel-choices {
-    gap: 18px 8px;
-  }
-  .channel-choice {
-    flex: 0 0 clamp(58px, 20%, 72px);
-  }
   .channel-choice:hover {
     background: rgb(255 255 255 / 5%);
   }
   .connect-channel-icon {
-    width: 54px;
-    height: 54px;
+    width: min(54px, 100%);
+    height: auto;
+    aspect-ratio: 1;
     border-radius: 13px;
   }
   .choice-text strong {
-    font-size: 13px;
-    word-break: keep-all;
+    font-size: clamp(10px, 3.2vw, 13px);
+    white-space: nowrap;
   }
   .channel-choice.is-selected .connect-channel-icon {
     outline-color: #a7d3eb;

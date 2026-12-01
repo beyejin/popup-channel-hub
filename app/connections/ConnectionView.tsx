@@ -307,7 +307,19 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     <main className="connect-page">
       <header className="connect-top">
         <Link className="connect-back" href={destination} aria-label="받은편지함으로 이동">
-          ‹
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m14 5-7 7 7 7" />
+          </svg>
         </Link>
         {!preview && (
           <button

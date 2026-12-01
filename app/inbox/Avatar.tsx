@@ -12,15 +12,18 @@ export function Avatar({
   children,
 }: {
   name: string;
-  url?: string;
+  url?: string | (string | undefined)[];
   className: string;
   children?: ReactNode;
 }) {
-  const [failedUrl, setFailedUrl] = useState<string>();
-  const src = safeAvatarUrl(url);
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  const urls = Array.isArray(url) ? url : [url];
+  const src = urls
+    .map(safeAvatarUrl)
+    .find((candidate) => candidate && !failedUrls.includes(candidate));
   return (
     <span className={className} aria-hidden="true">
-      {src !== undefined && src !== failedUrl ? (
+      {src !== undefined ? (
         // eslint-disable-next-line @next/next/no-img-element -- 외부 프로필 사진은 최적화 대상이 아니다
         <img
           src={src}
@@ -28,7 +31,7 @@ export function Avatar({
           loading="lazy"
           referrerPolicy="no-referrer"
           onError={() => {
-            setFailedUrl(src);
+            setFailedUrls((previous) => [...previous, src]);
           }}
         />
       ) : (
