@@ -14,7 +14,7 @@ import { loadKakaoStore, saveKakaoBatch } from "./kakaoStore";
 export type KakaoImportState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "done"; roomTitle: string; count: number; skipped: number }
+  | { status: "done"; roomTitle: string; count: number; skipped: number; assumedToday?: boolean }
   | { status: "failed"; reason: KakaoFailureReason };
 
 /** 보조 프로그램(kakao-reader --serve)이 이 Mac의 127.0.0.1에서만 받는 주소. 브라우저 확장은 쓰지 않는다(ADR 0021) */
@@ -87,7 +87,7 @@ export function useKakaoImport(
         setState({ status: "failed", reason: outcome.reason });
         return;
       }
-      const { batch, skipped } = convertKakaoRead(outcome.read);
+      const { batch, skipped, assumedToday } = convertKakaoRead(outcome.read);
       if (batch.messages.length > 0) {
         onBatch(batch);
         if (persist) void saveKakaoBatch(batch);
@@ -97,6 +97,7 @@ export function useKakaoImport(
         roomTitle: outcome.read.roomTitle,
         count: batch.messages.length,
         skipped,
+        ...(assumedToday ? { assumedToday } : {}),
       });
     });
   };
@@ -133,7 +134,10 @@ export function kakaoStatusText(state: KakaoImportState, hasMessages: boolean): 
         state.skipped > 0
           ? ` 날짜나 시각을 알 수 없는 ${String(state.skipped)}개는 제외했습니다.`
           : "";
-      return `KakaoTalk '${state.roomTitle}' 대화 ${String(state.count)}개를 읽었습니다.${skipped} 서버로 보내지 않고 이 브라우저에만 저장합니다.`;
+      const assumed = state.assumedToday
+        ? " 화면에 날짜 구분선이 없어 오늘 대화로 표시했습니다."
+        : "";
+      return `KakaoTalk '${state.roomTitle}' 대화 ${String(state.count)}개를 읽었습니다.${skipped}${assumed} 서버로 보내지 않고 이 브라우저에만 저장합니다.`;
     }
     case "failed":
       return `${kakaoFailureText(state.reason)}${hasMessages ? " 이미 읽은 메시지는 그대로 볼 수 있습니다." : ""}`;

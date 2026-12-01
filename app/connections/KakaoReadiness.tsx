@@ -66,13 +66,14 @@ export function KakaoReadiness({ canRead = false }: { canRead?: boolean }) {
       setRead({ status: "failed", reason: outcome.reason });
       return;
     }
-    const { batch, skipped } = convertKakaoRead(outcome.read);
+    const { batch, skipped, assumedToday } = convertKakaoRead(outcome.read);
     if (batch.messages.length > 0) await saveKakaoBatch(batch);
     setRead({
       status: "done",
       roomTitle: outcome.read.roomTitle,
       count: batch.messages.length,
       skipped,
+      ...(assumedToday ? { assumedToday } : {}),
     });
     if (batch.messages.length > 0) router.push("/inbox");
   };

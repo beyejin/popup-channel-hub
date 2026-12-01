@@ -212,6 +212,8 @@ export function InboxView({
   // 카카오톡은 미리보기에서만 준비 중이다. 로그인한 화면에서는 사용자가 눌러 읽는다.
   const upcomingChannels = preview ? UPCOMING_CHANNELS : [];
   const kakaoStatus = kakaoStatusText(kakaoState, storeChannels.includes("kakao"));
+  // 저장해 둔 카카오톡 대화가 있으면 읽은 직후가 아니어도 상태 줄과 지우기 버튼을 보여 준다.
+  const kakaoStored = !preview && storeChannels.includes("kakao");
   const {
     assignments: roomAssignments,
     pending: roomPending,
@@ -912,7 +914,8 @@ export function InboxView({
           gmail.retryError !== undefined ||
           slackStatus !== undefined ||
           instagramStatus !== undefined ||
-          kakaoStatus !== undefined) && (
+          kakaoStatus !== undefined ||
+          kakaoStored) && (
           <div className="sync-status-list" aria-label="채널 가져오기 상태">
             {gmailStatus && (
               <p className="sync-status" role="status">
@@ -1009,17 +1012,19 @@ export function InboxView({
                 </span>
               </p>
             )}
-            {kakaoStatus && (
+            {(kakaoStatus !== undefined || kakaoStored) && (
               <p className="sync-status" role={kakaoState.status === "failed" ? "alert" : "status"}>
                 <ChannelLogo channel="kakao" size={20} className="sync-channel-logo" />
                 <span>
-                  {kakaoStatus}
-                  {(kakaoState.status === "failed" || kakaoState.status === "done") && (
+                  {kakaoStatus ?? "이 브라우저에 저장된 KakaoTalk 대화를 불러왔습니다."}
+                  {(kakaoState.status === "failed" ||
+                    kakaoState.status === "done" ||
+                    kakaoState.status === "idle") && (
                     <button className="sync-action" type="button" onClick={readKakao}>
                       {kakaoState.status === "failed" ? "다시 시도" : "다시 읽기"}
                     </button>
                   )}
-                  {storeChannels.includes("kakao") && !preview && (
+                  {kakaoStored && (
                     <button
                       className="sync-action"
                       type="button"

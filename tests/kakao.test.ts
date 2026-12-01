@@ -269,3 +269,37 @@ describe("TC-S71 받은편지함의 KakaoTalk 상태 문구", () => {
     expect(text).toContain("날짜");
   });
 });
+
+describe("TC-S71 날짜 구분선이 없는 화면", () => {
+  const rows = [
+    { texts: ["오전 9:00", "상대", "안녕하세요"], x: 16, width: 240 },
+    { texts: ["오전 9:01", "답장"], x: 340, width: 240 },
+  ];
+  const now = new Date("2026-12-02T03:00:00Z");
+
+  it("TC-S71 날짜 구분선이 하나도 없으면 오늘 날짜로 추정하고 알린다", () => {
+    const { batch, assumedToday } = convertKakaoRead(
+      { roomTitle: "상대", areaWidth: 600, rows },
+      now,
+    );
+    expect(batch.messages).toHaveLength(2);
+    expect(batch.messages.every((message) => message.sentAt.startsWith("2026-12-02"))).toBe(true);
+    expect(assumedToday).toBe(true);
+    expect(
+      kakaoStatusText(
+        { status: "done", roomTitle: "상대", count: 2, skipped: 0, assumedToday: true },
+        true,
+      ),
+    ).toContain("오늘 대화");
+  });
+
+  it("TC-S71 날짜 구분선이 있으면 추정하지 않는다", () => {
+    const dated = [{ texts: ["2026년 11월 30일 월요일"], x: 200, width: 200 }, ...rows];
+    const { batch, assumedToday } = convertKakaoRead(
+      { roomTitle: "상대", areaWidth: 600, rows: dated },
+      now,
+    );
+    expect(assumedToday).toBeUndefined();
+    expect(batch.messages.every((message) => message.sentAt.startsWith("2026-11-30"))).toBe(true);
+  });
+});

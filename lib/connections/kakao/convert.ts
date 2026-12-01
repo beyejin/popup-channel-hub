@@ -8,6 +8,8 @@ export interface KakaoLoadResult {
   batch: ImportBatch;
   /** 날짜나 시각을 알 수 없어 넣지 못한 메시지 수 */
   skipped: number;
+  /** 화면에 날짜 구분선이 없어 오늘 날짜로 추정했는지 */
+  assumedToday?: boolean;
 }
 
 const CONNECTION_ID = "kakao:local";
@@ -123,10 +125,21 @@ function sentAtOf(date: string, minutes: number, order: number): string {
   return `${date}T${hour}:${minute}:00.${millis}+09:00`;
 }
 
-export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
+const seoulDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+
+/**
+ * 화면에 날짜 구분선이 하나도 없으면(그날 대화만 보이는 경우) 보이는 메시지를 모두 오늘 것으로 본다.
+ * 구분선이 하나라도 있으면 그 앞 메시지의 날짜는 알 수 없으므로 추정하지 않는다.
+ */
+export function convertKakaoRead(read: KakaoRawRead, now: Date = new Date()): KakaoLoadResult {
   const drafts = toDrafts(read);
+  const assumedToday = drafts.length > 0 && drafts.every((draft) => draft.date === undefined);
+  if (assumedToday) {
+    const today = seoulDate.format(now);
+    for (const draft of drafts) draft.date = today;
+  }
   fillMinutes(drafts);
-  return convertDrafts(drafts, read.roomTitle);
+  return { ...convertDrafts(drafts, read.roomTitle), ...(assumedToday ? { assumedToday } : {}) };
 }
 
 /** 이미 날짜·시각·방향이 정해진 메시지 초안을 공통 형식으로 바꾼다. 접근성 읽기와 내보내기 파일이 함께 쓴다. */
