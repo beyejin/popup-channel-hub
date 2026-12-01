@@ -51,12 +51,12 @@
   display: grid;
   place-items: center;
   margin-bottom: 12px;
-  border-radius: 12px;
-  background: var(--brand);
-  color: #193345;
-  font-family: var(--head-font);
-  font-weight: 700;
-  font-size: 17px;
+  background: transparent;
+}
+.hub-brand img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
 }
 .nav-item {
   width: 48px;

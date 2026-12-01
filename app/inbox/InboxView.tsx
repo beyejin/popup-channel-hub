@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHotkeys } from "@astryxdesign/core/hooks";
 import Link from "next/link";
+import Image from "next/image";
+import danjiMark from "./danji-mark.png";
 import "./inbox.css";
 import type {
   ChatMessage as ChatMessageData,
@@ -596,8 +598,8 @@ export function InboxView({
   return (
     <main className="hub-shell">
       <aside className="hub-nav" aria-label="주 메뉴">
-        <div className="hub-brand" title="팝업 채널 허브">
-          팝
+        <div className="hub-brand" title="단지">
+          <Image src={danjiMark} alt="단지" width={44} height={44} />
         </div>
         <button
           className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
