@@ -53,6 +53,7 @@
 }
 .login-copy h1 {
   margin: 0 0 20px;
+  color: var(--ink);
   font-size: clamp(26px, 2.4vw, 36px);
   line-height: 1.4;
   letter-spacing: -0.04em;
@@ -247,6 +248,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: #f1ebe5;
+  color: var(--ink);
   font-size: 12px;
   line-height: 1.5;
 }
