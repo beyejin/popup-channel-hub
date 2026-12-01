@@ -532,10 +532,10 @@
 ### TC-S72 — Instagram 프로페셔널 계정 Unified Login 읽기 (수동)
 
 - [ ] **Endpoint:** `/api/connections/instagram/start`, `/callback`, `/messages`
-- [ ] **준비:** Meta 앱의 개발자·테스터 역할로 등록된 Instagram 프로페셔널 시험 계정, `instagram_basic`·`instagram_manage_messages` 권한이 있는 Unified Login 구성, 메시지가 21개 이상 있는 시험 대화 하나
-- [ ] **행동:** Meta 동의 화면에서 Instagram 계정 하나를 선택해 연결한 뒤 시험 대화를 요청한다.
+- [ ] **준비:** Meta 앱의 Instagram Tester 초대를 수락한 실제 프로페셔널 시험 계정, `instagram_basic`·`instagram_manage_messages` 권한이 있는 Unified Login 구성, 합성 메시지가 21개 이상 있는 수락된 1:1 시험 대화 하나.
+- [ ] **행동:** Meta 동의 화면에서 Instagram 시험 계정 하나를 연결한다. Unified Login의 SUAT로 시험 자산, 대화 목록, 메시지 상세를 확인하고 받은편지함에서 새로고침한다. 결과에는 상태·코드, 개수와 필요한 필드의 존재 여부만 남긴다.
 - [ ] **Expected response:** 계정 이름과 그 대화의 최신 메시지 20개만 표시된다. 21번째보다 오래된 메시지의 본문은 조회하지 않고 이전 페이지도 제공하지 않는다. 검색은 현재 불러온 최신 20개에서만 된다. 메시지 본문은 DB에 저장되지 않는다. 개인 계정은 지원하지 않는다고 안내한다.
-- [ ] **검증 범위:** 앱 검토 전 역할이 없는 계정의 연결과 공개 배포는 이 케이스로 검증하지 않는다.
+- [ ] **검증 범위:** 모의 응답으로 최신 20개 제한과 상태 처리를 확인했다. 비즈니스·크리에이터 계정의 실측과 수락 전 요청의 동작은 확인이 남아 있다. 앱 검토 전 역할이 없는 계정과 공개 배포는 별도 출시 조건이다. [ADR 0019 검증](adr/channels/0019-카카오톡-인스타-연결-경로.md#instagram-개발-모드-검증-이슈-18)
 
 ### TC-S56 — 슬랙 연결 상태에 워크스페이스 이름 표시
 
