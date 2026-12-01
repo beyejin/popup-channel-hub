@@ -170,6 +170,25 @@ function toRoom(channel: Record<string, unknown>): RoomInfo | undefined {
   return { channel: channel.id, kind: "channel", title: name ? `#${name}` : undefined };
 }
 
+/** users.list 한 번에 1000명. 이 쪽수까지만 받고, 넘는 사용자는 users.info로 묻는다 */
+const PRELOAD_MAX_PAGES = 3;
+
+function profileOf(user: unknown, userId: string): SlackProfile {
+  const profile = isRecord(user) && isRecord(user.profile) ? user.profile : {};
+  const candidates = [
+    profile.display_name,
+    profile.real_name,
+    isRecord(user) ? user.real_name : undefined,
+  ];
+  const name = candidates.find(
+    (value): value is string => typeof value === "string" && value !== "",
+  );
+  // 프로필 사진은 https 주소만 받는다. 화면에서도 한 번 더 걸러 쓴다.
+  const image = profile.image_72;
+  const avatarUrl = typeof image === "string" && image.startsWith("https://") ? image : undefined;
+  return { name: name ?? userId, ...(avatarUrl !== undefined && { avatarUrl }) };
+}
+
 class Collector {
   readonly identities = new Map<string, Identity>();
   readonly conversations = new Map<string, Conversation>();
@@ -222,25 +241,45 @@ class Collector {
   }
 
   private async fetchProfile(userId: string): Promise<SlackProfile> {
-    let name: string | undefined;
-    let avatarUrl: string | undefined;
     try {
       const response = await this.api("users.info", { user: userId });
-      const user = isRecord(response) && response.ok === true ? response.user : undefined;
-      const profile = isRecord(user) && isRecord(user.profile) ? user.profile : {};
-      const candidates = [
-        profile.display_name,
-        profile.real_name,
-        isRecord(user) ? user.real_name : undefined,
-      ];
-      name = candidates.find((value): value is string => typeof value === "string" && value !== "");
-      // 프로필 사진은 https 주소만 받는다. 화면에서도 한 번 더 걸러 쓴다.
-      const image = profile.image_72;
-      if (typeof image === "string" && image.startsWith("https://")) avatarUrl = image;
+      return profileOf(
+        isRecord(response) && response.ok === true ? response.user : undefined,
+        userId,
+      );
     } catch (error) {
       if (error instanceof SlackRateLimitError) throw error;
+      return { name: userId };
     }
-    return { name: name ?? userId, ...(avatarUrl !== undefined && { avatarUrl }) };
+  }
+
+  /**
+   * 워크스페이스 사용자를 users.list로 한 번에 받아 이름·사진을 채운다. 사용자마다 users.info를 부르는 것보다
+   * 호출이 훨씬 적다. 실패하거나 목록에 없는 사용자는 users.info로 이어서 묻는다.
+   */
+  async preloadProfiles(): Promise<void> {
+    let cursor: string | undefined;
+    try {
+      for (let page = 0; page < PRELOAD_MAX_PAGES; page += 1) {
+        const response = await this.api("users.list", {
+          limit: "1000",
+          ...(cursor ? { cursor } : {}),
+        });
+        if (!isRecord(response) || response.ok !== true) return;
+        for (const member of Array.isArray(response.members) ? response.members : []) {
+          if (!isRecord(member) || typeof member.id !== "string") continue;
+          if (!this.profiles.has(member.id))
+            this.profiles.set(member.id, profileOf(member, member.id));
+        }
+        const next = isRecord(response.response_metadata)
+          ? response.response_metadata.next_cursor
+          : "";
+        if (typeof next !== "string" || next === "") return;
+        cursor = next;
+      }
+    } catch {
+      // 한도에 걸리거나 실패해도 users.info로 하나씩 묻는다.
+    }
   }
 
   async addRoom(room: RoomInfo): Promise<string> {
@@ -342,6 +381,9 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
     ...(rateLimited ? { rateLimited: { retryAfterSeconds: rateLimited.retryAfterSeconds } } : {}),
     progress: { doneConversations: done, totalConversations: total },
   });
+
+  // 처음 불러올 때만 사용자 목록을 한 번에 받는다. 이어받기에는 앞에서 알아낸 이름이 들어 있다.
+  if (!options.resume && !options.refresh) await collector.preloadProfiles();
 
   while (tasks.length > 0) {
     // 대화 목록은 하나씩, 그 뒤의 대화방 조회는 앞에서부터 몇 개씩 묶어 동시에 부른다.

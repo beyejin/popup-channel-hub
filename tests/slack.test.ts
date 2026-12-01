@@ -43,7 +43,10 @@ interface FakeWorkspace {
 }
 
 /** 실제 슬랙처럼 oldest와 cursor를 처리하고, 정해 둔 호출 번호에서 한 번 429를 낸다. */
-function fakeApi(workspace: FakeWorkspace, options: { pageSize?: number; failAt?: number } = {}) {
+function fakeApi(
+  workspace: FakeWorkspace,
+  options: { pageSize?: number; failAt?: number; noUserList?: boolean } = {},
+) {
   const pageSize = options.pageSize ?? 100;
   const calls: string[] = [];
   let failed = false;
@@ -73,6 +76,18 @@ function fakeApi(workspace: FakeWorkspace, options: { pageSize?: number; failAt?
           ? { ok: true, user: { id: params.user, real_name: user.real_name, profile: user } }
           : { ok: false, error: "user_not_found" },
       );
+    }
+    if (method === "users.list" && options.noUserList) {
+      return Promise.resolve({ ok: false, error: "missing_scope" });
+    }
+    if (method === "users.list") {
+      const members = Object.entries(USERS).map(([id, user]) => ({
+        id,
+        real_name: user?.real_name,
+        profile: user,
+      }));
+      const { items, ...rest } = page(members, params.cursor);
+      return Promise.resolve({ ...rest, members: items });
     }
     if (method === "conversations.list") {
       const { items, ...rest } = page(
@@ -176,6 +191,18 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
     expect(identityA?.displayName).toBe("상대 A");
   });
 
+  it("TC-S86 사용자 이름은 users.list로 한 번에 받고 users.info는 부르지 않는다", async () => {
+    const { api, calls } = fakeApi({
+      conversations: { im: [{ id: "D_A", is_im: true, user: "U_A" }] },
+      history: { D_A: [{ ts: ts(1), user: "U_A", text: "안녕" }] },
+      replies: {},
+    });
+    const { batch } = await loadSlackMessages({ api, connection, now: NOW });
+    expect(calls.filter((call) => call.startsWith("users.list"))).toHaveLength(1);
+    expect(calls.some((call) => call.startsWith("users.info"))).toBe(false);
+    expect(batch.identities.find((i) => i.externalId === "U_A")?.displayName).toBe("상대 A");
+  });
+
   it("TC-S31 한도에 걸리면 받은 데까지 돌려주고, 이어서 가져와도 같은 메시지가 두 번 나오지 않는다", async () => {
     const workspace: FakeWorkspace = {
       conversations: {
@@ -193,8 +220,8 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
       },
       replies: {},
     };
-    // 목록 3번 뒤 대화방 조회를 동시에 부르다 아홉 번째 호출에서 429
-    const { api } = fakeApi(workspace, { pageSize: 2, failAt: 9 });
+    // 사용자 목록 2쪽, 대화 목록 3번 뒤 대화방 조회를 동시에 부르다 여덟 번째 호출에서 429
+    const { api } = fakeApi(workspace, { pageSize: 2, failAt: 8 });
 
     const first = await loadSlackMessages({ api, connection, now: NOW });
 
@@ -290,21 +317,24 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
   });
 
   it("TC-S85 여러 대화방을 동시에 불러와도 같은 사람의 이름은 한 번만 묻는다", async () => {
-    const { api, calls } = fakeApi({
-      conversations: {
-        "public_channel,private_channel": [
-          { id: "C_ONE", name: "one" },
-          { id: "C_TWO", name: "two" },
-          { id: "C_THREE", name: "three" },
-        ],
+    const { api, calls } = fakeApi(
+      {
+        conversations: {
+          "public_channel,private_channel": [
+            { id: "C_ONE", name: "one" },
+            { id: "C_TWO", name: "two" },
+            { id: "C_THREE", name: "three" },
+          ],
+        },
+        history: {
+          C_ONE: [{ ts: ts(1), user: "U_A", text: "1" }],
+          C_TWO: [{ ts: ts(2), user: "U_A", text: "2" }],
+          C_THREE: [{ ts: ts(3), user: "U_A", text: "3" }],
+        },
+        replies: {},
       },
-      history: {
-        C_ONE: [{ ts: ts(1), user: "U_A", text: "1" }],
-        C_TWO: [{ ts: ts(2), user: "U_A", text: "2" }],
-        C_THREE: [{ ts: ts(3), user: "U_A", text: "3" }],
-      },
-      replies: {},
-    });
+      { noUserList: true },
+    );
     await loadSlackMessages({ api, connection, now: NOW });
     expect(calls.filter((call) => call === "users.info U_A")).toHaveLength(1);
   });

@@ -198,7 +198,7 @@ describe("TC-S69 신호를 받은 대화만 다시 불러오기", () => {
   it("지정하지 않으면 기존처럼 목록을 조회하고 60일을 가져온다", async () => {
     const { api, calls } = fakeApi();
     await loadSlackMessages({ api, connection, now: NOW });
-    expect(calls[0]?.method).toBe("conversations.list");
+    expect(calls.map((call) => call.method)).toContain("conversations.list");
   });
 });
 
