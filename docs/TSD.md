@@ -31,15 +31,16 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 
 설정값:
 
-| 이름                                                             | 용도                                         | 상태                                       |
-| ---------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
-| `ANTHROPIC_API_KEY`                                              | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음 | 사용 중                                    |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                       | Google 로그인·Gmail 연결                     | 사용 중                                    |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` | 슬랙 연결·이벤트 검증                        | 코드에서 사용, 실제 워크스페이스 검증 필요 |
-| `TOKEN_ENCRYPTION_KEY`                                           | 채널 토큰 암호화 (`lib/db/tokens.ts`)        | 사용 중                                    |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                          | Better Auth 세션 서명과 주소                 | 사용 중                                    |
-| `CRON_SECRET`                                                    | 동기화 크론 호출 확인                        | 사용 중                                    |
-| `DATABASE_URL`                                                   | Supabase PostgreSQL Session pooler 주소      | 사용 중                                    |
+| 이름                                                                       | 용도                                         | 상태                                       |
+| -------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
+| `ANTHROPIC_API_KEY`                                                        | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음 | 사용 중                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                 | Google 로그인·Gmail 연결                     | 사용 중                                    |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`           | 슬랙 연결·이벤트 검증                        | 코드에서 사용, 실제 워크스페이스 검증 필요 |
+| `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET`, `INSTAGRAM_REDIRECT_URI` | Instagram 로그인(프로페셔널 계정) 연결       | 코드에서 사용, 실계정 검증 필요            |
+| `TOKEN_ENCRYPTION_KEY`                                                     | 채널 토큰 암호화 (`lib/db/tokens.ts`)        | 사용 중                                    |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                    | Better Auth 세션 서명과 주소                 | 사용 중                                    |
+| `CRON_SECRET`                                                              | 동기화 크론 호출 확인                        | 사용 중                                    |
+| `DATABASE_URL`                                                             | Supabase PostgreSQL Session pooler 주소      | 사용 중                                    |
 
 ## 3. 구성
 
@@ -139,7 +140,7 @@ lib/search/             검색
 - 내 신원을 알 수 없는 메시지는 `direction: "unknown"`으로 둔다. 받은 메시지로 단정하지 않는다.
 - Gmail 저장 상태는 `connected`, `importing`, `done`, `failed`다. 연결 목록 API는 기간과 실패 종류·횟수를 함께 반환한다. 연결 화면에서 진행·완료·실패 안내를 연결하는 작업은 화면 담당 범위다. 슬랙 메시지 불러오기 진행률과 실패는 받은편지함에서 표시한다.
 
-아래 표에는 현재 Gmail·슬랙 경로와 [카카오톡·인스타그램 경로 제안](#4-3-카카오톡과-인스타그램-dm)을 함께 적었다. API 명세는 설계 상태이며 구현된 API 범위는 Gmail·슬랙이다. 카카오톡 본문은 Mac 로컬 보조 프로그램에서 브라우저 메모리로 전달하며 서버 API를 거치지 않는다.
+아래 표에는 현재 Gmail·슬랙 경로와 [카카오톡·인스타그램 경로 제안](#4-3-카카오톡과-인스타그램-dm)을 함께 적었다. API 명세는 설계 상태이며 구현된 API 범위는 Gmail·슬랙과 Instagram 서버 경로(OAuth, 연결 상태·해제, 최신 20개 읽기)이며 Instagram은 화면 연결과 실제 계정 검증이 남아 있다. 카카오톡 본문은 Mac 로컬 보조 프로그램에서 브라우저 메모리로 전달하며 서버 API를 거치지 않는다.
 
 ## 5. 데이터 모델(개념)
 
