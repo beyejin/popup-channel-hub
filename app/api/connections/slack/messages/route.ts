@@ -80,12 +80,33 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const real = createSlackApi(connection.token);
+    const stats = new Map<string, { n: number; ms: number }>();
+    let inflight = 0;
+    let peak = 0;
+    const started = Date.now();
+    const api: typeof real = async (method, params) => {
+      const t = Date.now();
+      inflight += 1;
+      peak = Math.max(peak, inflight);
+      try {
+        return await real(method, params);
+      } finally {
+        inflight -= 1;
+        const s = stats.get(method) ?? { n: 0, ms: 0 };
+        stats.set(method, { n: s.n + 1, ms: s.ms + Date.now() - t });
+      }
+    };
     const result = await loadSlackMessages({
-      api: createSlackApi(connection.token),
+      api,
       connection,
       resume,
       refresh,
     });
+    console.info(
+      "slack-timing",
+      JSON.stringify({ total: Date.now() - started, peak, stats: Object.fromEntries(stats) }),
+    );
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const code = error instanceof SlackApiError ? error.code : "unknown";
