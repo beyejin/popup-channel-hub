@@ -219,6 +219,46 @@ export function roomMessages(store: MessageStore, conversationId: string): ChatM
     .map((message) => toChatMessage(store, message));
 }
 
+/**
+ * 그룹 DM·채널 헤더에 보여 줄 참여자 이름. 그룹·채널이 아니거나 보여 줄 이름이 없으면 undefined다.
+ * 구성원 정보(`memberIdentityIds`)가 있으면 그 이름들이고 `isComplete`가 true다.
+ * 없으면(카카오톡 등) 불러온 메시지의 발신자만 최신 발언 순으로 돌려주고 `isComplete`는 false다.
+ */
+export function roomParticipants(
+  store: MessageStore,
+  conversationId: string,
+): { names: string[]; isComplete: boolean } | undefined {
+  const conversation = store.conversations.find((item) => item.id === conversationId);
+  if (conversation?.kind !== "group" && conversation?.kind !== "channel") return undefined;
+  const nameOf = (id: string) => store.identities.find((item) => item.id === id)?.displayName;
+  const unique = (ids: string[]) =>
+    [...new Set(ids)].flatMap((id) => {
+      const name = nameOf(id);
+      return name ? [name] : [];
+    });
+  // 카카오톡은 접근성 트리에서 보인 발신자만 memberIdentityIds에 넣으므로 전체 구성원으로 보지 않는다.
+  const members =
+    conversation.channel === "kakao" ? [] : unique(conversation.memberIdentityIds ?? []);
+  if (members.length > 0) return { names: members, isComplete: true };
+  const senders = unique(
+    store.messages
+      .filter((message) => message.conversationId === conversationId)
+      .sort(compareLatestFirst)
+      .flatMap((message) => idsWithRole(message, "sender")),
+  );
+  return senders.length > 0 ? { names: senders, isComplete: false } : undefined;
+}
+
+/** 이름이 많을 때 앞의 `limit`개만 보이고 나머지 수를 알려 준다. `expanded`면 모두 보인다. */
+export function foldNames(
+  names: string[],
+  limit: number,
+  expanded = false,
+): { shown: string[]; hiddenCount: number } {
+  if (expanded || names.length <= limit) return { shown: names, hiddenCount: 0 };
+  return { shown: names.slice(0, limit), hiddenCount: names.length - limit };
+}
+
 /** 사용자가 같은 사람이라고 고른 두 상대를 합친다. 이름은 대상 상대의 것을 유지한다. */
 export function mergeContacts(contacts: Contact[], targetId: string, sourceId: string): Contact[] {
   const target = contacts.find((contact) => contact.id === targetId);

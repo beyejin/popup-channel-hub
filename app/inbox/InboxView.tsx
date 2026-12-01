@@ -17,6 +17,7 @@ import {
   listConversations,
   mergeContacts,
   roomMessages,
+  roomParticipants,
   splitContact,
 } from "@/lib/conversations";
 import { sampleMessageStore } from "@/lib/fixtures/messages";
@@ -37,6 +38,7 @@ import { MailThread } from "./MailThread";
 import { MessageBody } from "./MessageBody";
 import { AttachmentList } from "./AttachmentList";
 import { MergeCandidates } from "./MergeCandidates";
+import { RoomParticipants } from "./RoomParticipants";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
 import {
@@ -217,6 +219,7 @@ export function InboxView({
       : selected
         ? roomMessages(store, selected.id)
         : [];
+  const participants = selected?.kind === "room" ? roomParticipants(store, selected.id) : undefined;
   const identityById = new Map(store.identities.map((identity) => [identity.id, identity]));
   const messageById = new Map(store.messages.map((message) => [message.id, message]));
   const avatarOfMessage = (chat: ChatMessageData) => {
@@ -958,6 +961,13 @@ export function InboxView({
                   <ChannelLogo channel={channel} size={28} /> <span>{CHANNEL_LABELS[channel]}</span>
                 </div>
               ))}
+              {participants && selected && (
+                <RoomParticipants
+                  key={selected.id}
+                  names={participants.names}
+                  isComplete={participants.isComplete}
+                />
+              )}
               {selectedIdentities.length > 0 && (
                 <>
                   <h3>상대 정보</h3>

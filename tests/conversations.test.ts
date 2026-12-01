@@ -4,8 +4,10 @@ import {
   defaultContacts,
   listConversations,
   contactIdentities,
+  foldNames,
   mergeContacts,
   roomMessages,
+  roomParticipants,
   splitContact,
 } from "../lib/conversations";
 import { conversation, email, identities as i, slack, store } from "./fixtures/mvp";
@@ -441,5 +443,88 @@ describe("대화방", () => {
       ["reply", true],
       ["root", false],
     ]);
+  });
+});
+
+describe("대화방 참여자 표시", () => {
+  const room = (kind: "group" | "channel", memberIdentityIds?: string[]) => ({
+    ...conversation("room-1", kind, "slack"),
+    memberIdentityIds,
+  });
+  const said = (id: string, identityId: string, sentAt: string) =>
+    slack({ id, conversationId: "room-1", sentAt, participants: [sender(identityId)] });
+
+  it("TC-S78 구성원이 있는 그룹·채널은 구성원 이름을 전체 구성원으로 돌려준다", () => {
+    for (const kind of ["group", "channel"] as const) {
+      const data = store(
+        [said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00")],
+        [room(kind, [i.slackMe.id, i.slackA.id, i.slackD.id])],
+      );
+      expect(roomParticipants(data, "room-1")).toEqual({
+        names: ["나", "상대 A", "다른 사람 D"],
+        isComplete: true,
+      });
+    }
+  });
+
+  it("TC-S78 구성원 정보가 없으면 보이는 발신자만 최신 발언 순으로 중복 없이 돌려주고 전체가 아니라고 표시한다", () => {
+    const data = store(
+      [
+        said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00"),
+        said("m2", i.slackD.id, "2026-11-29T10:00:00+09:00"),
+        said("m3", i.slackA.id, "2026-11-29T11:00:00+09:00"),
+      ],
+      [room("group")],
+    );
+    expect(roomParticipants(data, "room-1")).toEqual({
+      names: ["상대 A", "다른 사람 D"],
+      isComplete: false,
+    });
+  });
+
+  it("TC-S78 카카오톡은 memberIdentityIds가 있어도 보이는 발신자만 돌려주고 전체가 아니라고 표시한다", () => {
+    const data = store(
+      [{ ...said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00"), channel: "kakao" }],
+      [
+        {
+          ...conversation("room-1", "group", "kakao"),
+          memberIdentityIds: [i.slackA.id, i.slackD.id],
+        },
+      ],
+    );
+    expect(roomParticipants(data, "room-1")).toEqual({ names: ["상대 A"], isComplete: false });
+  });
+
+  it("TC-S78 이름을 알 수 없는 구성원은 건너뛰고, 모두 모르면 발신자로 대신한다", () => {
+    const partial = store(
+      [said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00")],
+      [room("channel", ["i-unknown", i.slackD.id])],
+    );
+    expect(roomParticipants(partial, "room-1")).toEqual({
+      names: ["다른 사람 D"],
+      isComplete: true,
+    });
+    const none = store(
+      [said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00")],
+      [room("channel", ["i-unknown"])],
+    );
+    expect(roomParticipants(none, "room-1")).toEqual({ names: ["상대 A"], isComplete: false });
+  });
+
+  it("TC-S78 그룹·채널이 아니거나 보여 줄 이름이 없으면 표시하지 않는다", () => {
+    const direct = store(
+      [said("m1", i.slackA.id, "2026-11-29T09:00:00+09:00")],
+      [{ ...conversation("room-1", "direct", "slack"), memberIdentityIds: [i.slackA.id] }],
+    );
+    expect(roomParticipants(direct, "room-1")).toBeUndefined();
+    expect(roomParticipants(store([], [room("group")]), "room-1")).toBeUndefined();
+    expect(roomParticipants(store([], []), "missing")).toBeUndefined();
+  });
+
+  it("TC-S78 이름이 많으면 앞의 일부만 보이고 나머지는 접는다", () => {
+    const names = ["가", "나", "다", "라", "마", "바", "사"];
+    expect(foldNames(names, 5)).toEqual({ shown: names.slice(0, 5), hiddenCount: 2 });
+    expect(foldNames(names.slice(0, 5), 5)).toEqual({ shown: names.slice(0, 5), hiddenCount: 0 });
+    expect(foldNames(names, 5, true)).toEqual({ shown: names, hiddenCount: 0 });
   });
 });
