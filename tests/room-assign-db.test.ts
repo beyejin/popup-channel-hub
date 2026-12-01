@@ -130,6 +130,14 @@ describe("TC-S30 대화방 빼기", () => {
     expect(update?.params).toEqual(["user-a", stored]);
   });
 
+  it("슬랙 방은 메시지 행이 있어도 상대 연결을 풀 때 대화방 행을 삭제한다", async () => {
+    db.results.push({ rows: [{ id: "conv-1" }] }, { rows: [] });
+    await removeRoomFromContact("user-a", contact, slack);
+    const remove = db.queries.find((query) => query.sql.includes('delete from "conversations"'));
+    expect(remove?.sql).not.toContain("not exists");
+    expect(sqls().some((sql) => sql.includes('set "contact_id" = null'))).toBe(false);
+  });
+
   it("이 상대에 속하지 않은 방은 찾을 수 없다", async () => {
     await expect(removeRoomFromContact("user-a", contact, stored)).rejects.toBeInstanceOf(
       ContactNotFoundError,

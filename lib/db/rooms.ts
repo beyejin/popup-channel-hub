@@ -117,7 +117,7 @@ export async function assignRoomToContact(
 
 /**
  * 상대 안에 넣은 대화방을 뺀다. 이 상대에 속하지 않은 방이면 ContactNotFoundError다.
- * 넣을 때 만든 슬랙 방 행은 메시지가 없으면 지우고, 메시지가 있는 방은 상대 연결만 푼다.
+ * 슬랙 방은 상대 연결을 풀 때 매핑 메타데이터 행을 지운다. 저장 메시지가 있는 방은 상대 연결만 푼다.
  */
 export async function removeRoomFromContact(
   userId: string,
@@ -142,6 +142,13 @@ export async function removeRoomFromContact(
           );
     const id = found.rows.at(0)?.id;
     if (typeof id !== "string") throw new ContactNotFoundError();
+    if (key.type === "slack") {
+      await db.query(`delete from "conversations" where "user_id" = $1 and "id" = $2`, [
+        userId,
+        id,
+      ]);
+      return;
+    }
     const removed = await db.query(
       `delete from "conversations" t where t."user_id" = $1 and t."id" = $2
          and not exists (select 1 from "messages" m where m."conversation_id" = t."id")
