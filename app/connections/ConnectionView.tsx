@@ -23,7 +23,6 @@ type ConnectionState = "unknown" | "disconnected" | "connected" | "denied" | "fa
 interface ChannelInfo {
   channel: SourceChannel;
   details: { label: string; value: string }[];
-  browserLoginUrl: string;
   /** 연결을 시작하는 경로 */
   startPath?: string;
   /** 아직 연결 기능을 사용할 수 없는 이유 */
@@ -33,7 +32,6 @@ interface ChannelInfo {
 const CHANNELS: ChannelInfo[] = [
   {
     channel: "gmail",
-    browserLoginUrl: "https://mail.google.com/",
     details: [
       { label: "메일", value: "받은 메일과 보낸 메일" },
       { label: "가져오기", value: "처음 연결 시 최근 3개월 · 이후 자동 반영" },
@@ -43,7 +41,6 @@ const CHANNELS: ChannelInfo[] = [
   },
   {
     channel: "slack",
-    browserLoginUrl: "/api/connections/slack/start",
     details: [
       { label: "대화", value: "DM · 그룹 DM · 채널 · 스레드 답글" },
       { label: "가져오기", value: "최근 60일 · 받은편지함을 열 때" },
@@ -53,7 +50,6 @@ const CHANNELS: ChannelInfo[] = [
   },
   {
     channel: "kakao",
-    browserLoginUrl: "https://accounts.kakao.com/",
     details: [
       { label: "연결 방식", value: "Mac 보조 프로그램과 브라우저 확장 · 손쉬운 사용 권한" },
       { label: "보관", value: "메시지 본문을 서버로 보내지 않음" },
@@ -63,7 +59,6 @@ const CHANNELS: ChannelInfo[] = [
   },
   {
     channel: "instagram",
-    browserLoginUrl: "https://www.instagram.com/accounts/login/",
     details: [
       { label: "계정", value: "프로페셔널 계정 · 등록된 테스트 계정" },
       { label: "대화", value: "1:1 DM · 대화별 최신 20개" },
@@ -181,6 +176,9 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  function startOAuth(path: string) {
+    window.location.assign(path);
+  }
 
   useEffect(() => {
     if (preview) return;
@@ -221,6 +219,19 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     setDisconnectError("");
     setPeriodDraft(undefined);
     setPeriodResult(undefined);
+    const target = CHANNELS.find((item) => item.channel === channel);
+    const status = lookups[channel];
+    if (
+      !preview &&
+      target?.startPath &&
+      (status === undefined ||
+        (typeof status === "object" &&
+          (!status.connected ||
+            (channel === "gmail" && status.gmail?.failureKind === "reauth_required"))))
+    ) {
+      window.location.assign(target.startPath);
+      return;
+    }
     setActiveChannel(channel);
   }
 
@@ -326,6 +337,16 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const notice = gmail ? importNotice(gmail) : undefined;
   const destination = preview ? "/preview" : "/inbox";
   const hasLookupError = Object.values(lookups).some((status) => status === "failed");
+  const callbackSuccess = CHANNELS.find(
+    ({ channel }) =>
+      results.get(channel) === "connected" &&
+      stateOf(channel) === "connected" &&
+      !(
+        channel === "gmail" &&
+        typeof lookups.gmail === "object" &&
+        lookups.gmail.gmail?.failureKind === "reauth_required"
+      ),
+  );
   const callbackError = CHANNELS.find(({ channel }) => {
     const result = fromCallback(results.get(channel));
     return result === "failed" || result === "denied";
@@ -350,29 +371,29 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           </svg>
         </Link>
         {!preview && (
-          <button
-            className="connect-logout"
-            type="button"
-            disabled={signingOut}
-            onClick={() => {
-              void signOut();
-            }}
-          >
-            {signingOut ? "로그아웃 중…" : "로그아웃"}
-          </button>
-        )}
-        {!preview && (
-          <button
-            className="connect-logout"
-            type="button"
-            onClick={() => {
-              setWithdrawText("");
-              setWithdrawError("");
-              withdrawRef.current?.showModal();
-            }}
-          >
-            계정 탈퇴
-          </button>
+          <div className="connect-account-actions">
+            <button
+              className="connect-logout"
+              type="button"
+              disabled={signingOut}
+              onClick={() => {
+                void signOut();
+              }}
+            >
+              {signingOut ? "로그아웃 중…" : "로그아웃"}
+            </button>
+            <button
+              className="connect-logout"
+              type="button"
+              onClick={() => {
+                setWithdrawText("");
+                setWithdrawError("");
+                withdrawRef.current?.showModal();
+              }}
+            >
+              계정 탈퇴
+            </button>
+          </div>
         )}
       </header>
       <div className="connect-layout">
@@ -383,6 +404,11 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           {signOutError && (
             <p className="connection-feedback" role="alert">
               {signOutError}
+            </p>
+          )}
+          {callbackSuccess && (
+            <p className="connection-success" role="status">
+              {CHANNEL_LABELS[callbackSuccess.channel]} 계정이 연동되었습니다.
             </p>
           )}
           {callbackError && (
@@ -403,13 +429,34 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           )}
           <div className="channel-choices">
             {CHANNELS.map(({ channel }) => {
-              const connected = stateOf(channel) === "connected";
+              const state = stateOf(channel);
+              const connected = state === "connected";
+              const lookup = lookups[channel];
+              const needsReauth =
+                channel === "gmail" &&
+                typeof lookup === "object" &&
+                lookup.gmail?.failureKind === "reauth_required";
+              const status = preview
+                ? undefined
+                : channel === "kakao"
+                  ? "Mac에서 확인"
+                  : needsReauth
+                    ? "다시 연결"
+                    : state === "connected"
+                      ? "연결됨"
+                      : state === "unknown"
+                        ? "확인 중"
+                        : state === "denied"
+                          ? "연결 취소됨"
+                          : state === "failed"
+                            ? "확인 필요"
+                            : "연결하기";
               return (
                 <button
                   type="button"
                   key={channel}
-                  className={`channel-choice ${connected ? "is-selected" : ""}`}
-                  aria-label={`${CHANNEL_LABELS[channel]}${connected ? " 연결됨" : ""}`}
+                  className={`channel-choice ${connected && !needsReauth ? "is-selected" : ""}`}
+                  aria-label={`${CHANNEL_LABELS[channel]}${status ? ` · ${status}` : ""}`}
                   onClick={(event) => {
                     openChannel(channel, event.currentTarget);
                   }}
@@ -420,7 +467,14 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   <span className="choice-text">
                     <strong>{CHANNEL_LABELS[channel]}</strong>
                   </span>
-                  {connected && (
+                  {status && (
+                    <span
+                      className={`choice-status ${needsReauth || state === "failed" || state === "denied" ? "attention" : connected ? "connected" : ""}`}
+                    >
+                      {status}
+                    </span>
+                  )}
+                  {connected && !needsReauth && (
                     <span className="choice-check" aria-hidden="true">
                       ✓
                     </span>
@@ -431,7 +485,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
           </div>
           <div className="choose-footer">
             <Link className="connect-primary" href={destination}>
-              계속
+              받은편지함으로 이동
             </Link>
           </div>
         </section>
@@ -460,15 +514,6 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
               >
                 ×
               </button>
-              <a
-                className="sheet-browser-login"
-                href={active.browserLoginUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${CHANNEL_LABELS[active.channel]} 브라우저에서 로그인하기 (새 탭)`}
-              >
-                브라우저에서 로그인하기 <span aria-hidden="true">↗</span>
-              </a>
             </div>
             <div className="sheet-content">
               <span className={"sheet-icon " + active.channel}>
@@ -601,6 +646,17 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                       연결 해제
                     </button>
                   )}
+                  {!confirming && gmail?.failureKind === "reauth_required" && active.startPath && (
+                    <button
+                      className="sheet-primary sheet-reconnect"
+                      type="button"
+                      onClick={() => {
+                        if (active.startPath) startOAuth(active.startPath);
+                      }}
+                    >
+                      다시 연결하기
+                    </button>
+                  )}
                   {!confirming && (
                     <button
                       className="sheet-primary sheet-done"
@@ -611,18 +667,8 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                     </button>
                   )}
                 </div>
-              ) : active.startPath ? (
-                preview ? (
-                  <button
-                    className="sheet-primary"
-                    type="button"
-                    onClick={() => {
-                      dialogRef.current?.close();
-                    }}
-                  >
-                    계속
-                  </button>
-                ) : lookup === "failed" ? (
+              ) : active.startPath && !preview ? (
+                lookup === "failed" ? (
                   <button
                     className="sheet-primary"
                     type="button"
@@ -633,19 +679,21 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                     연결 상태 다시 확인
                   </button>
                 ) : lookup === undefined ? (
-                  <button className="sheet-primary" type="button" disabled>
+                  <p className="sheet-note" role="status">
                     연결 상태 확인 중…
-                  </button>
+                  </p>
                 ) : (
-                  <a className="sheet-primary" href={active.startPath}>
-                    계속
-                  </a>
+                  <button
+                    className="sheet-primary"
+                    type="button"
+                    onClick={() => {
+                      if (active.startPath) startOAuth(active.startPath);
+                    }}
+                  >
+                    다시 시도
+                  </button>
                 )
-              ) : (
-                <button className="sheet-primary" type="button" disabled>
-                  계속
-                </button>
-              )}
+              ) : null}
             </div>
           </div>
         )}
