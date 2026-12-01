@@ -20,7 +20,8 @@ export type KakaoImportState =
 /** 보조 프로그램(kakao-reader --serve)이 이 Mac의 127.0.0.1에서만 받는 주소. 브라우저 확장은 쓰지 않는다(ADR 0021) */
 const HELPER_URL = "http://127.0.0.1:47831";
 const HELPER_HEADERS = { "X-Popup-Read": "1" };
-const READ_TIMEOUT_MS = 10_000;
+// 단체방처럼 행이 많으면 읽는 데 10초를 넘는다(행 98개에 13초). 여유를 둔다.
+const READ_TIMEOUT_MS = 60_000;
 
 type ReadOutcome =
   | { ok: true; read: Parameters<typeof convertKakaoRead>[0] }
