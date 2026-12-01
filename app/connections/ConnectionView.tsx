@@ -7,6 +7,7 @@ import "./connections.css";
 import { authClient } from "@/lib/auth/client";
 import { CHANNEL_LABELS } from "@/lib/conversations";
 import type { SourceChannel } from "@/lib/messages";
+import { KakaoReadiness } from "./KakaoReadiness";
 import {
   findGmailConnection,
   importNotice,
@@ -53,8 +54,12 @@ const CHANNELS: ChannelInfo[] = [
   {
     channel: "kakao",
     browserLoginUrl: "https://accounts.kakao.com/",
-    details: [{ label: "연결 방식", value: "Mac 보조 프로그램을 통한 연결 검토 중" }],
-    blockedReason: "카카오톡 연결은 아직 사용할 수 없습니다.",
+    details: [
+      { label: "연결 방식", value: "Mac 보조 프로그램과 브라우저 확장 · 손쉬운 사용 권한" },
+      { label: "보관", value: "메시지 본문을 서버로 보내지 않음" },
+    ],
+    blockedReason:
+      "카카오 서면 확인 전에는 공개·유료 배포를 보류합니다. 여기서는 준비 상태만 확인하며 연결은 시작하지 않습니다.",
   },
   {
     channel: "instagram",
@@ -492,6 +497,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   </div>
                 ))}
               </dl>
+              {active.channel === "kakao" && <KakaoReadiness />}
               {preview && active.startPath && (
                 <p className="sheet-note">연동은 로그인 후 진행할 수 있습니다.</p>
               )}

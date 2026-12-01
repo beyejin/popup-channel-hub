@@ -29,9 +29,14 @@ type ReadOutcome =
   | { ok: true; read: Parameters<typeof convertKakaoRead>[0] }
   | { ok: false; reason: KakaoFailureReason };
 
+/** 확장이 이 페이지에 설치되어 있는지. 읽기를 요청하지 않고 표시만 확인한다 */
+export function isKakaoBridgeInstalled(): boolean {
+  return document.documentElement.dataset[BRIDGE_ATTRIBUTE] === "1";
+}
+
 /** 확장에 읽기를 요청하고 응답을 기다린다. 확장이 없거나 응답이 없으면 사유와 함께 실패한다 */
 export function requestKakaoRead(timeoutMs = READ_TIMEOUT_MS): Promise<ReadOutcome> {
-  if (document.documentElement.dataset[BRIDGE_ATTRIBUTE] !== "1") {
+  if (!isKakaoBridgeInstalled()) {
     return Promise.resolve({ ok: false, reason: "no_extension" });
   }
   const requestId = crypto.randomUUID();

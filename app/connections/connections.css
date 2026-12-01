@@ -581,3 +581,40 @@
   background: transparent;
   color: inherit;
 }
+.kakao-readiness {
+  width: 100%;
+}
+.kakao-readiness .sheet-details {
+  margin-bottom: 12px;
+}
+.kakao-check dd strong {
+  margin-right: 4px;
+}
+.kakao-check-ready {
+  color: #9fd8b5;
+}
+.kakao-check-missing {
+  color: #ffc3b7;
+}
+.kakao-check-unchecked {
+  color: #aabcc6;
+}
+.kakao-setup {
+  margin-top: 12px;
+  text-align: left;
+  color: #5c7067;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.kakao-setup summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.kakao-setup ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.kakao-setup li + li {
+  margin-top: 6px;
+}
