@@ -187,6 +187,7 @@ lib/search/             검색
 | `POST`   | `/api/connections/instagram/messages`                                            | 연결된 프로페셔널 계정의 1:1 DM에서 대화별 최신 20개 본문을 읽어 응답. 더 오래된 본문은 조회하지 않으며 DB에 저장하지 않음                  |
 | `GET`    | `/api/cron/gmail-sync`                                                           | 새 메일 동기화. `Authorization: Bearer CRON_SECRET`이 없으면 401                                                                            |
 | `GET`    | `/api/cron/slack-signals`                                                        | 만료된 슬랙 새 메시지 신호 삭제. `Authorization: Bearer CRON_SECRET`이 없으면 401                                                           |
+| `DELETE` | `/api/account`                                                                   | 본문 `{ confirm: "탈퇴" }`. 채널 토큰 취소를 시도하고 사용자의 모든 데이터와 세션을 한 트랜잭션으로 삭제. 성공 204                          |
 | `DELETE` | `/api/connections/gmail`, `/api/connections/slack`, `/api/connections/instagram` | Gmail은 연결 및 관련 저장 데이터 삭제, Slack·Instagram은 연결 정보 삭제                                                                     |
 | `GET`    | `/api/contacts`                                                                  | 상대 목록(마지막 메시지 시각 내림차순)                                                                                                      |
 | `GET`    | `/api/contacts/{id}/merge-candidates`                                            | 이 상대와 합칠 후보 목록                                                                                                                    |
@@ -219,7 +220,7 @@ lib/search/             검색
 - 채널 토큰은 `TOKEN_ENCRYPTION_KEY`로 앱에서 따로 암호화해 서버 저장소에만 둔다. 브라우저 응답에 넣지 않는다.
 - 메시지 본문은 앱에서 따로 암호화하지 않는다. 호스팅의 저장 암호화와 전송 암호화(TLS)에 맡긴다. 본문까지 앱에서 암호화하면 부분 일치 검색을 할 수 없다.
 - 백업은 호스팅 기본 백업을 쓴다. 삭제한 데이터도 백업 보관 기간 동안 남을 수 있음을 사용자에게 안내한다.
-- 탈퇴하면 사용자의 모든 데이터와 채널 토큰을 지운다.
+- 탈퇴하면 사용자의 모든 데이터와 채널 토큰을 지운다. `DELETE /api/account`가 본문 `{ confirm: "탈퇴" }`를 확인하고(없으면 `400`), Gmail·Slack 토큰 취소를 시도한다(실패해도 계속). 그다음 `lib/db/account.ts`가 한 트랜잭션에서 슬랙 신호·상대 표시 연결·합치기 거절·메시지·대화방·신원·상대·연결과 `users` 행(세션·로그인 계정은 외래 키로 함께 삭제)을 지우며, 실패하면 롤백하고 `500`을 돌려준다. Instagram은 토큰 취소 API가 없어 취소하지 않고 삭제만 한다(TC-S75).
 - 모든 조회 쿼리에 사용자 ID 조건을 붙인다.
 - 로그에 메시지 본문과 토큰을 남기지 않는다.
 - 메일 본문의 링크는 화면에서 링크 칩으로만 보여 주고 서버와 브라우저 모두 링크 페이지에 미리 접속하지 않는다. 칩은 `http`·`https`만 만들고, 실제 접속할 도메인과 경로만 보여 주며 쿼리는 숨긴다. 누르면 `noopener noreferrer`로 새 탭에서 연다([ADR 0013](adr/product/0013-메일-링크-미리보기-방식.md)).

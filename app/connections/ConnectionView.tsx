@@ -167,6 +167,10 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
   const [disconnectError, setDisconnectError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
+  const [withdrawText, setWithdrawText] = useState("");
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [withdrawError, setWithdrawError] = useState("");
+  const withdrawRef = useRef<HTMLDialogElement>(null);
   const [periodDraft, setPeriodDraft] = useState<number>();
   const [savingPeriod, setSavingPeriod] = useState(false);
   const [periodResult, setPeriodResult] = useState<{ ok: boolean; message: string }>();
@@ -270,6 +274,25 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
     }
   }
 
+  /** 계정 탈퇴(TC-S77). 확인 문구를 보내 모든 데이터를 지우고 로그인 화면으로 돌아간다 */
+  async function withdraw() {
+    setWithdrawing(true);
+    setWithdrawError("");
+    try {
+      const response = await fetch("/api/account", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: withdrawText }),
+      });
+      if (!response.ok) throw new Error("탈퇴 실패");
+      await authClient.signOut().catch(() => undefined);
+      window.location.replace("/login");
+    } catch {
+      setWithdrawError("탈퇴를 완료하지 못했습니다. 다시 시도해 주세요.");
+      setWithdrawing(false);
+    }
+  }
+
   async function signOut() {
     setSigningOut(true);
     setSignOutError("");
@@ -331,6 +354,19 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
             }}
           >
             {signingOut ? "로그아웃 중…" : "로그아웃"}
+          </button>
+        )}
+        {!preview && (
+          <button
+            className="connect-logout"
+            type="button"
+            onClick={() => {
+              setWithdrawText("");
+              setWithdrawError("");
+              withdrawRef.current?.showModal();
+            }}
+          >
+            계정 탈퇴
           </button>
         )}
       </header>
@@ -607,6 +643,61 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
             </div>
           </div>
         )}
+      </dialog>
+      <dialog
+        ref={withdrawRef}
+        className="channel-dialog"
+        aria-labelledby="withdraw-dialog-title"
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !withdrawing) event.currentTarget.close();
+        }}
+      >
+        <div className="channel-sheet">
+          <div className="sheet-content">
+            <h2 id="withdraw-dialog-title">계정 탈퇴</h2>
+            <div className="sheet-confirm">
+              <p>
+                연결한 모든 채널의 토큰 취소를 시도하고, 가져온 메시지·상대·연결 정보와 로그인
+                정보를 모두 삭제합니다. 되돌릴 수 없고, 백업에는 보관 기간 동안 남을 수 있습니다.
+              </p>
+              <label className="withdraw-label">
+                계속하려면 <strong>탈퇴</strong>를 입력해 주세요
+                <input
+                  className="withdraw-input"
+                  value={withdrawText}
+                  disabled={withdrawing}
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setWithdrawText(event.target.value);
+                  }}
+                />
+              </label>
+              {withdrawError && (
+                <p className="sheet-error" role="alert">
+                  {withdrawError}
+                </p>
+              )}
+              <button
+                type="button"
+                className="sheet-danger"
+                disabled={withdrawing || withdrawText !== "탈퇴"}
+                onClick={() => {
+                  void withdraw();
+                }}
+              >
+                {withdrawing ? "삭제 중…" : "계정 삭제"}
+              </button>
+              <button
+                type="button"
+                className="sheet-secondary"
+                disabled={withdrawing}
+                onClick={() => withdrawRef.current?.close()}
+              >
+                취소
+              </button>
+            </div>
+          </div>
+        </div>
       </dialog>
     </main>
   );
