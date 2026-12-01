@@ -15,7 +15,8 @@ export function AttachmentList({
   return (
     <div className="attachments" aria-label="첨부 파일">
       {names.map((name, index) => {
-        const label = `${ATTACHMENT_KIND_LABELS[attachmentKind(name)]} · ${name}`;
+        const kind = attachmentKind(name);
+        const label = `${ATTACHMENT_KIND_LABELS[kind]} · ${name}`;
         const href = gmailAttachmentPreviewUrl(channel, messageId, index, name);
         return href ? (
           <a
@@ -25,7 +26,20 @@ export function AttachmentList({
             rel="noopener noreferrer"
             aria-label={`${label} 미리보기, 새 탭에서 열기`}
           >
-            {label}
+            {kind === "image" && (
+              // 인증된 원본 첨부 경로를 직접 사용하며 화면에 들어올 때만 불러온다.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                className="attachment-thumbnail"
+                src={href}
+                alt=""
+                loading="lazy"
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            )}
+            <span>{label}</span>
           </a>
         ) : (
           <span key={`${String(index)}-${name}`}>{label}</span>
