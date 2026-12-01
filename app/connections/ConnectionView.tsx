@@ -32,7 +32,7 @@ interface ChannelInfo {
 const CHANNELS: ChannelInfo[] = [
   {
     channel: "gmail",
-    browserLoginUrl: "https://accounts.google.com/",
+    browserLoginUrl: "https://mail.google.com/",
     scope: "받은 메일과 보낸 메일, 최근 3개월",
     startPath: "/api/connections/gmail/start",
   },

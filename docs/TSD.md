@@ -100,7 +100,7 @@ lib/search/             검색
 
 ## 4. 채널 연결
 
-- `/connections`는 연결된 Gmail 계정, Slack 워크스페이스, Instagram 프로페셔널 계정을 목록으로 보여 준다. 채널 추가에서 카카오톡은 Mac 로컬 보조 프로그램 연결로, Instagram은 프로페셔널 계정 OAuth로 이어진다. Gmail·Slack·Instagram은 권한 동의 뒤 연결 상태를 표시한다. KakaoTalk 메시지 본문은 현재 탭의 메모리에서만 사용한다. 정책·권한 게이트가 해결되지 않은 연결은 이유를 표시하고 비활성화한다. 받은편지함 이동 메뉴는 `/inbox`로 이동한다. `/preview/channels`는 실제 연결 없이 창의 흐름을 확인하는 미리보기다.
+- `/connections`는 연결된 Gmail 계정, Slack 워크스페이스, Instagram 프로페셔널 계정을 목록으로 보여 준다. 채널 추가에서 카카오톡은 Mac 로컬 보조 프로그램 연결로, Instagram은 프로페셔널 계정 OAuth로 이어진다. Gmail·Slack·Instagram은 권한 동의 뒤 연결 상태를 표시한다. KakaoTalk 메시지 본문은 현재 탭의 메모리에서만 사용한다. 정책·권한 게이트가 해결되지 않은 연결은 이유를 표시하고 비활성화한다. Gmail의 `브라우저에서 로그인하기` 링크는 Gmail 받은편지함을 새 탭으로 열며, 앱 연결은 별도 OAuth 경로를 쓴다. 받은편지함 이동 메뉴는 `/inbox`로 이동한다. `/preview/channels`는 실제 연결 없이 창의 흐름을 확인하는 미리보기다.
 
 ### 4-1. Gmail
 
