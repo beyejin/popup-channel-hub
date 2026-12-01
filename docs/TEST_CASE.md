@@ -791,3 +791,10 @@
 - **준비:** Gmail 채널 상세 창을 연다.
 - **행동:** `브라우저에서 로그인하기`를 누른다.
 - **기대:** 새 탭에서 Gmail 받은편지함이 열린다. 앱의 Gmail OAuth 연결은 시작되지 않고, 채널 추가의 Gmail 연결 동작과 별도로 유지된다.
+
+### TC-S74 — Slack 브라우저 로그인 후 앱 복귀 (수동)
+
+- **Endpoint:** 계정 연동 화면 `/connections`, `/api/connections/slack/start`, `/api/connections/slack/callback`
+- **준비:** 앱에 로그인한 상태에서 Slack 채널 상세 창을 연다.
+- **행동:** `브라우저에서 로그인하기`를 누르고 Slack 워크스페이스에서 앱 설치·권한 동의를 마친다.
+- **기대:** 새 탭의 OAuth 흐름이 `/connections?slack=connected`로 돌아오고 연결 상태가 `연결됨`으로 표시된다. 기존 탭은 유지된다.

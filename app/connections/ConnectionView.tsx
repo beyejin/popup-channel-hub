@@ -42,7 +42,7 @@ const CHANNELS: ChannelInfo[] = [
   },
   {
     channel: "slack",
-    browserLoginUrl: "https://slack.com/signin",
+    browserLoginUrl: "/api/connections/slack/start",
     details: [
       { label: "대화", value: "DM · 그룹 DM · 채널 · 스레드 답글" },
       { label: "가져오기", value: "최근 60일 · 받은편지함을 열 때" },
