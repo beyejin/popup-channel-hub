@@ -34,6 +34,7 @@ import {
 import { parseSearchQuery, searchMessages } from "@/lib/search";
 import { instagramStatusText, useInstagramImport } from "./instagram";
 import { kakaoStatusText, useKakaoImport } from "./kakao";
+import { KakaoExportImport } from "./KakaoExportImport";
 import { clearKakaoStore } from "./kakaoStore";
 import { useRoomAssignments } from "./rooms";
 import {
@@ -199,7 +200,11 @@ export function InboxView({
     !preview,
   );
   const instagramStatus = instagramStatusText(instagramState);
-  const { state: kakaoState, read: readKakao } = useKakaoImport(importBatch, !preview);
+  const {
+    state: kakaoState,
+    read: readKakao,
+    importExport: importKakaoExport,
+  } = useKakaoImport(importBatch, !preview);
   const gmail = useGmailStatus(initialGmail);
   const gmailStatus = gmailStatusLine(gmail.state, gmail.finishedWhileOpen);
   const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
@@ -1120,6 +1125,8 @@ export function InboxView({
               >
                 KakaoTalk 읽기
               </button>
+              <p>확장 프로그램 없이 KakaoTalk의 “대화 내보내기” 파일로도 가져올 수 있어요.</p>
+              <KakaoExportImport onImport={importKakaoExport} />
             </div>
           ) : visibleItems.length ? (
             visibleItems.map((item, index) => (

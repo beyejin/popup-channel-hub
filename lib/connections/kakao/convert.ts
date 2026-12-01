@@ -20,7 +20,7 @@ const UNKNOWN_SENDER_NAME = "발신자 미확인";
 
 type Direction = Message["direction"];
 
-interface Draft {
+export interface Draft {
   date?: string;
   minutes?: number;
   senderName?: string;
@@ -126,7 +126,11 @@ function sentAtOf(date: string, minutes: number, order: number): string {
 export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
   const drafts = toDrafts(read);
   fillMinutes(drafts);
+  return convertDrafts(drafts, read.roomTitle);
+}
 
+/** 이미 날짜·시각·방향이 정해진 메시지 초안을 공통 형식으로 바꾼다. 접근성 읽기와 내보내기 파일이 함께 쓴다. */
+export function convertDrafts(drafts: Draft[], roomTitle: string): KakaoLoadResult {
   // 받은 쪽 이름이 방 이름과 다른 사람이 보이면 단체 대화로 본다. 1:1은 상대 이름이 말풍선에 나오지 않는다.
   const receivedNames = new Set(
     drafts.flatMap((draft) =>
@@ -134,9 +138,9 @@ export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
     ),
   );
   const isGroup =
-    receivedNames.size > 1 || (receivedNames.size === 1 && !receivedNames.has(read.roomTitle));
+    receivedNames.size > 1 || (receivedNames.size === 1 && !receivedNames.has(roomTitle));
 
-  const conversationId = `${CONNECTION_ID}:conv:${read.roomTitle}`;
+  const conversationId = `${CONNECTION_ID}:conv:${roomTitle}`;
   const identities = new Map<string, Identity>();
   const addIdentity = (id: string, displayName: string, externalId: string): string => {
     if (!identities.has(id)) {
@@ -153,9 +157,9 @@ export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
   const personId = (name: string) => addIdentity(`${CONNECTION_ID}:user:${name}`, name, name);
   const unknownId = () =>
     addIdentity(
-      `${CONNECTION_ID}:unknown:${read.roomTitle}`,
+      `${CONNECTION_ID}:unknown:${roomTitle}`,
       UNKNOWN_SENDER_NAME,
-      `unknown:${read.roomTitle}`,
+      `unknown:${roomTitle}`,
     );
 
   const messages: Message[] = [];
@@ -178,7 +182,7 @@ export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
         lastReceivedName = draft.senderName;
       }
       if (name !== undefined) senderId = personId(name);
-      else if (draft.direction === "received" && !isGroup) senderId = personId(read.roomTitle);
+      else if (draft.direction === "received" && !isGroup) senderId = personId(roomTitle);
       else senderId = unknownId();
     }
 
@@ -203,7 +207,7 @@ export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
   }
 
   const memberIdentityIds = [...identities.keys()].filter(
-    (id) => id !== `${CONNECTION_ID}:unknown:${read.roomTitle}`,
+    (id) => id !== `${CONNECTION_ID}:unknown:${roomTitle}`,
   );
   const conversations: Conversation[] =
     messages.length > 0
@@ -212,9 +216,9 @@ export function convertKakaoRead(read: KakaoRawRead): KakaoLoadResult {
             id: conversationId,
             channel: "kakao",
             connectionId: CONNECTION_ID,
-            externalId: read.roomTitle,
+            externalId: roomTitle,
             kind: isGroup ? "group" : "direct",
-            title: read.roomTitle,
+            title: roomTitle,
             memberIdentityIds,
           },
         ]

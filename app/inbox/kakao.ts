@@ -8,6 +8,7 @@ import {
   type KakaoFailureReason,
 } from "../../lib/connections/kakao";
 import type { ImportBatch } from "../../lib/messages";
+import { convertKakaoExport } from "../../lib/connections/kakao/export";
 import { loadKakaoStore, saveKakaoBatch } from "./kakaoStore";
 
 export type KakaoImportState =
@@ -74,6 +75,8 @@ export function useKakaoImport(
 ): {
   state: KakaoImportState;
   read: () => void;
+  /** KakaoTalk '대화 내보내기' 텍스트를 가져온다. 확장 없이 쓸 수 있다 */
+  importExport: (raw: string, roomTitle: string, myName: string) => void;
 } {
   const [state, setState] = useState<KakaoImportState>({ status: "idle" });
 
@@ -108,7 +111,21 @@ export function useKakaoImport(
     });
   };
 
-  return { state, read };
+  const importExport = (raw: string, roomTitle: string, myName: string) => {
+    const { batch, skipped } = convertKakaoExport(raw, roomTitle, myName);
+    if (batch.messages.length > 0) {
+      onBatch(batch);
+      if (persist) void saveKakaoBatch(batch);
+    }
+    setState({
+      status: "done",
+      roomTitle: roomTitle.trim(),
+      count: batch.messages.length,
+      skipped,
+    });
+  };
+
+  return { state, read, importExport };
 }
 
 /** 받은편지함 위에 보여 줄 한 줄 상태. `hasMessages`는 이미 읽은 KakaoTalk 메시지가 화면에 있는지 */
