@@ -22,10 +22,16 @@ import { readMessageStore } from "../lib/db/read-messages";
             [user],
           )
         ).rows[0].id;
+        const contact = (
+          await client.query<{ id: string }>(
+            `insert into contacts (user_id, display_name) values ($1, '상대') returning id`,
+            [user],
+          )
+        ).rows[0].id;
         const identity = (
           await client.query<{ id: string }>(
-            `insert into identities (user_id, connection_id, external_id, display_name) values ($1, $2, $3, '상대') returning id`,
-            [user, connection, `${user}@example.com`],
+            `insert into identities (user_id, connection_id, contact_id, external_id, display_name) values ($1, $2, $3, $4, '상대') returning id`,
+            [user, connection, contact, `${user}@example.com`],
           )
         ).rows[0].id;
         const conversation = (
