@@ -59,6 +59,22 @@ export async function refreshTokensFor(userId: string, channel: ConnectionChanne
   );
 }
 
+/** 한 사용자의 특정 Gmail 연결에 저장한 refresh token만 돌려준다. */
+export async function getGmailRefreshToken(
+  userId: string,
+  connectionId: string,
+): Promise<string | null> {
+  const result = await pool.query<{ encrypted_credentials: string | null }>(
+    `select "encrypted_credentials" from "connections"
+     where "id" = $1 and "user_id" = $2 and "channel" = 'gmail'`,
+    [connectionId, userId],
+  );
+  const encryptedCredentials = result.rows.at(0)?.encrypted_credentials;
+  return encryptedCredentials === null || encryptedCredentials === undefined
+    ? null
+    : decryptToken(encryptedCredentials);
+}
+
 /** 이 사용자의 이 채널 연결만 지운다. 메시지·신원·대화방은 외래 키로 함께 지워진다(TC-S23) */
 export async function deleteConnections(userId: string, channel: ConnectionChannel) {
   await pool.query(`delete from "connections" where "user_id" = $1 and "channel" = $2`, [

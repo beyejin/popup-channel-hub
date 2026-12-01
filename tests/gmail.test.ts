@@ -92,6 +92,7 @@ function fakeGmail(
       const found = messages.find((m) => m.id === id);
       return found ? Promise.resolve(found) : Promise.reject(new Error("없음"));
     },
+    getAttachment: () => Promise.reject(new Error("없음")),
     getHistoryId: () => Promise.resolve("h-1"),
     listHistory: history,
   };
@@ -154,6 +155,35 @@ describe("Gmail 변환", () => {
       "가나 스튜디오",
     );
     expect(batch.conversations.map((c) => c.kind)).toEqual(["email_thread", "email_thread"]);
+  });
+});
+
+describe("TC-S43 Gmail 첨부 미리보기 API", () => {
+  it("메시지 첨부 ID를 읽기 토큰으로 조회한다", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ data: "cGRm", size: 3 }), { status: 200 }));
+    const api = createGmailApi("test-access-token", { fetch });
+    const getAttachment = (
+      api as unknown as {
+        getAttachment: (
+          messageId: string,
+          attachmentId: string,
+        ) => Promise<{
+          data?: string;
+          size?: number;
+        }>;
+      }
+    ).getAttachment;
+
+    await expect(getAttachment("message/1", "part+1")).resolves.toEqual({
+      data: "cGRm",
+      size: 3,
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "https://gmail.googleapis.com/gmail/v1/users/me/messages/message%2F1/attachments/part%2B1",
+      expect.objectContaining({ headers: { authorization: "Bearer test-access-token" } }),
+    );
   });
 });
 

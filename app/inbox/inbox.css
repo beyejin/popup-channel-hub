@@ -598,12 +598,20 @@
   gap: 6px;
   margin-top: 8px;
 }
-.attachments span {
+.attachments span,
+.attachments a {
+  display: inline-block;
   background: #fff;
   padding: 5px 8px;
   border-radius: 8px;
   color: var(--sub);
   font-size: 12px;
+}
+.attachments a {
+  text-decoration: none;
+}
+.attachments a:hover {
+  color: var(--ink);
 }
 .link-chips {
   display: flex;

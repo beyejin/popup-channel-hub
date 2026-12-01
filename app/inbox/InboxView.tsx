@@ -34,7 +34,7 @@ import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
 import { MailThread } from "./MailThread";
 import { MessageBody } from "./MessageBody";
-import { attachmentKind, ATTACHMENT_KIND_LABELS } from "./attachments";
+import { AttachmentList } from "./AttachmentList";
 import { groupMailThreads } from "./mail-thread";
 import { tidyPreview } from "./text";
 import {
@@ -838,15 +838,11 @@ export function InboxView({
                             subject={message.subject}
                             showLinks={message.channel === "gmail"}
                           />
-                          {message.attachmentNames.length > 0 && (
-                            <div className="attachments" aria-label="첨부 파일">
-                              {message.attachmentNames.map((name, index) => (
-                                <span key={`${String(index)}-${name}`}>
-                                  {ATTACHMENT_KIND_LABELS[attachmentKind(name)]} · {name}
-                                </span>
-                              ))}
-                            </div>
-                          )}
+                          <AttachmentList
+                            channel={message.channel}
+                            messageId={message.id}
+                            names={message.attachmentNames}
+                          />
                           {message.ccNames.length > 0 && (
                             <details className="quoted">
                               <summary>참조된 사람 보기</summary>

@@ -2,6 +2,27 @@ import type { ImportCheckpoint, ImportStore } from "../connections/gmail/import"
 import type { ImportBatch } from "../messages";
 import { pool } from "./index";
 
+export interface GmailAttachmentReference {
+  connectionId: string;
+  externalMessageId: string;
+  attachmentNames: string[];
+}
+
+/** 로그인 사용자 소유 Gmail 메시지와 연결된 원본 첨부 참조만 조회한다. */
+export async function getGmailAttachmentReference(
+  userId: string,
+  messageId: string,
+): Promise<GmailAttachmentReference | null> {
+  const result = await pool.query<GmailAttachmentReference>(
+    `select m."connection_id" as "connectionId", m."external_id" as "externalMessageId",
+            coalesce(m."attachment_names", '{}'::text[]) as "attachmentNames"
+     from "messages" m join "connections" c on c."id" = m."connection_id"
+     where m."id" = $1 and m."user_id" = $2 and c."user_id" = $2 and c."channel" = 'gmail'`,
+    [messageId, userId],
+  );
+  return result.rows.at(0) ?? null;
+}
+
 /** 한 사용자의 한 연결에 가져온 결과를 저장한다. 원본 ID가 같으면 한 번만 저장한다(TC-S02) */
 export function createImportStore(userId: string, connectionId: string): ImportStore {
   return {

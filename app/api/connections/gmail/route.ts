@@ -1,20 +1,129 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { createGmailApi, type GmailPart } from "@/lib/connections/gmail/api";
 import { disconnectGmail } from "@/lib/connections/gmail/disconnect";
-import { revokeToken } from "@/lib/connections/gmail/oauth";
+import { refreshAccessToken, revokeToken } from "@/lib/connections/gmail/oauth";
 import {
   deleteConnections,
+  getGmailRefreshToken,
   refreshTokensFor,
   retryGmailImport,
   updateGmailImportPeriod,
 } from "@/lib/db/connections";
+import { getGmailAttachmentReference } from "@/lib/db/messages";
 
 const MIN_IMPORT_PERIOD_MONTHS = 1;
 const MAX_IMPORT_PERIOD_MONTHS = 120;
+const MAX_PREVIEW_BYTES = 10 * 1024 * 1024;
+const MAX_BASE64URL_LENGTH = Math.ceil(MAX_PREVIEW_BYTES / 3) * 4;
+const MESSAGE_ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PREVIEW_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+
+function allParts(part: GmailPart): GmailPart[] {
+  return [part, ...(part.parts ?? []).flatMap(allParts)];
+}
+
+function encodedFilename(name: string): string {
+  return encodeURIComponent(name).replace(
+    /['()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+}
+
+function previewResponse(status: number, error: string): Response {
+  return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+}
 
 async function getUserId(request: Request): Promise<string | null> {
   const session = await auth.api.getSession({ headers: request.headers });
   return session?.user.id ?? null;
+}
+
+export async function GET(request: Request) {
+  const userId = await getUserId(request);
+  if (userId === null) return previewResponse(401, "로그인이 필요합니다");
+
+  const params = new URL(request.url).searchParams;
+  const messageId = params.get("messageId");
+  const rawIndex = params.get("index");
+  const index = rawIndex !== null && /^\d+$/.test(rawIndex) ? Number(rawIndex) : NaN;
+  if (
+    messageId === null ||
+    !MESSAGE_ID_PATTERN.test(messageId) ||
+    !Number.isSafeInteger(index) ||
+    index < 0
+  ) {
+    return previewResponse(400, "잘못된 요청입니다");
+  }
+
+  try {
+    const reference = await getGmailAttachmentReference(userId, messageId);
+    const filename = reference?.attachmentNames[index];
+    if (!reference || !filename) return previewResponse(404, "첨부 파일을 찾을 수 없습니다");
+
+    const extension = filename.slice(filename.lastIndexOf(".") + 1).toLowerCase();
+    const contentType = PREVIEW_TYPES[extension];
+    if (!contentType) return previewResponse(404, "미리보기를 지원하지 않는 파일입니다");
+
+    const refreshToken = await getGmailRefreshToken(userId, reference.connectionId);
+    if (!refreshToken) return previewResponse(404, "첨부 파일을 찾을 수 없습니다");
+
+    const accessToken = await refreshAccessToken(refreshToken);
+    const gmail = createGmailApi(accessToken);
+    const message = await gmail.getMessage(reference.externalMessageId);
+    const part = allParts(message.payload)
+      .filter((item) => item.filename)
+      .at(index);
+    if (part?.filename !== filename || !part.body) {
+      return previewResponse(404, "첨부 파일을 찾을 수 없습니다");
+    }
+    if (part.body.size !== undefined && part.body.size > MAX_PREVIEW_BYTES) {
+      return previewResponse(413, "첨부 파일이 너무 큽니다");
+    }
+
+    let data = part.body.data;
+    let size = part.body.size;
+    if (data === undefined && part.body.attachmentId !== undefined) {
+      const attachment = await gmail.getAttachment(
+        reference.externalMessageId,
+        part.body.attachmentId,
+      );
+      data = attachment.data;
+      size = attachment.size ?? size;
+    }
+    if (size !== undefined && size > MAX_PREVIEW_BYTES) {
+      return previewResponse(413, "첨부 파일이 너무 큽니다");
+    }
+    if (!data) return previewResponse(404, "첨부 파일을 찾을 수 없습니다");
+    if (data.length > MAX_BASE64URL_LENGTH) {
+      return previewResponse(413, "첨부 파일이 너무 큽니다");
+    }
+
+    const bytes = Buffer.from(data, "base64url");
+    if (bytes.byteLength > MAX_PREVIEW_BYTES) {
+      return previewResponse(413, "첨부 파일이 너무 큽니다");
+    }
+
+    return new Response(bytes, {
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `inline; filename*=UTF-8''${encodedFilename(filename)}`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  } catch {
+    return previewResponse(502, "Gmail 첨부 파일을 불러오지 못했습니다");
+  }
 }
 
 export async function PATCH(request: Request) {

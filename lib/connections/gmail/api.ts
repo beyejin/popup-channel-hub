@@ -4,7 +4,7 @@ export interface GmailPart {
   mimeType: string;
   filename?: string;
   headers?: { name: string; value: string }[];
-  body?: { data?: string; attachmentId?: string };
+  body?: { data?: string; attachmentId?: string; size?: number };
   parts?: GmailPart[];
 }
 
@@ -26,6 +26,7 @@ export interface GmailApi {
     pageToken?: string,
   ): Promise<{ messageIds: string[]; nextPageToken?: string }>;
   getMessage(id: string): Promise<GmailMessage>;
+  getAttachment(messageId: string, attachmentId: string): Promise<{ data?: string; size?: number }>;
   /** 이후 변경분 동기화(history.list)의 시작점 */
   getHistoryId(): Promise<string>;
   /** 시작점 이후 새로 들어온 메시지 ID와 새 시작점. 시작점이 너무 오래되면 404 오류 */
@@ -122,6 +123,10 @@ export function createGmailApi(
       };
     },
     getMessage: (id) => get<GmailMessage>(`/messages/${encodeURIComponent(id)}?format=full`),
+    getAttachment: (messageId, attachmentId) =>
+      get<{ data?: string; size?: number }>(
+        `/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
+      ),
     getHistoryId: async () => (await get<{ historyId: string }>("/profile")).historyId,
     async listHistory(startHistoryId) {
       const messageIds = new Set<string>();

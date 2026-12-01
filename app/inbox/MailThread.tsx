@@ -3,7 +3,7 @@ import { splitQuotedText } from "@/lib/quotes";
 import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
 import { MessageBody } from "./MessageBody";
-import { attachmentKind, ATTACHMENT_KIND_LABELS } from "./attachments";
+import { AttachmentList } from "./AttachmentList";
 import { tidyEmailText, tidyPreview } from "./text";
 import { fullTimeLabel } from "./time";
 
@@ -61,15 +61,11 @@ export function MailThread({
           <div className="mail-body">
             {mail.ccNames.length > 0 && <p className="mail-cc">참조: {mail.ccNames.join(", ")}</p>}
             <MessageBody bodyText={mail.bodyText} subject={mail.subject} showLinks />
-            {mail.attachmentNames.length > 0 && (
-              <div className="attachments" aria-label="첨부 파일">
-                {mail.attachmentNames.map((name, i) => (
-                  <span key={`${String(i)}-${name}`}>
-                    {ATTACHMENT_KIND_LABELS[attachmentKind(name)]} · {name}
-                  </span>
-                ))}
-              </div>
-            )}
+            <AttachmentList
+              channel={mail.channel}
+              messageId={mail.id}
+              names={mail.attachmentNames}
+            />
           </div>
         </details>
       ))}
