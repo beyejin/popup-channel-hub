@@ -2,9 +2,13 @@
 // 화면이 열려 있는 동안만 브라우저 메모리에 둔다. 한도에 걸리면 기다렸다가 이어서 불러온다(TC-S31).
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { SlackLoadResult, SlackRefreshTarget } from "../../lib/connections/slack";
-import { SLACK_REFRESH_WINDOW_SECONDS } from "../../lib/connections/slack/load";
+import {
+  SLACK_LOOKBACK_DAYS,
+  SLACK_REFRESH_WINDOW_SECONDS,
+} from "../../lib/connections/slack/load";
 import { defaultContacts, mergeContacts, type Contact } from "../../lib/conversations";
 import type { ImportBatch, MessageStore } from "../../lib/messages";
+import { clearSlackStore, loadSlackStore, saveSlackBatch } from "./slackStore";
 
 export type SlackImportState =
   | { status: "off" }
@@ -141,11 +145,16 @@ export async function isSlackConnected(): Promise<boolean> {
 async function loadPage(
   resume: SlackLoadResult["resume"],
   refresh?: SlackRefreshTarget[],
+  since?: number,
 ): Promise<SlackLoadResult> {
   const response = await fetch("/api/connections/slack/messages", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...(resume ? { resume } : {}), ...(refresh ? { refresh } : {}) }),
+    body: JSON.stringify({
+      ...(resume ? { resume } : {}),
+      ...(refresh ? { refresh } : {}),
+      ...(since !== undefined ? { since } : {}),
+    }),
     cache: "no-store",
   });
   if (!response.ok) {
@@ -237,6 +246,7 @@ async function fetchSignals(after?: number) {
 export function useSlackImport(
   onBatch: (batch: ImportBatch) => void,
   enabled = true,
+  userId?: string,
 ): {
   state: SlackImportState;
   retry: () => void;
@@ -253,6 +263,7 @@ export function useSlackImport(
     undefined,
   );
   const handleBatch = useEffectEvent(onBatch);
+  const currentUser = useEffectEvent(() => userId);
 
   useEffect(() => {
     if (!enabled) return;
@@ -266,6 +277,12 @@ export function useSlackImport(
     let polling = false;
     // 정리 함수가 바꾸는 값이라 await 뒤에도 최신 값을 읽도록 함수로 확인한다.
     const stopped = () => !isActive;
+    // 받은 묶음을 화면에 넣고, 이 브라우저에도 남겨 다음에 바로 보여 준다(ADR 0005).
+    const emit = (batch: ImportBatch) => {
+      handleBatch(batch);
+      const user = currentUser();
+      if (user) void saveSlackBatch(user, batch);
+    };
 
     // 새 메시지가 온 대화만 다시 불러온다. 한도에 걸리면 기다렸다가 이어서 받는다(TC-S69).
     async function refresh(targets: SlackRefreshTarget[]): Promise<void> {
@@ -273,7 +290,7 @@ export function useSlackImport(
       for (;;) {
         if (!isActive) return;
         if (result.batch.messages.length > 0 || result.batch.identities.length > 0) {
-          handleBatch(result.batch);
+          emit(result.batch);
         }
         if (result.resume === undefined) return;
         await new Promise((resolve) => {
@@ -348,16 +365,23 @@ export function useSlackImport(
     document.addEventListener("visibilitychange", onVisible);
 
     const loadStartedAt = Date.now();
-    async function run(resume?: SlackLoadResult["resume"]): Promise<void> {
-      const result = await loadPage(resume);
+    async function run(resume?: SlackLoadResult["resume"], since?: number): Promise<void> {
+      const result = await loadPage(resume, undefined, since);
       if (!isActive) return;
       if (result.batch.messages.length > 0 || result.batch.identities.length > 0) {
-        handleBatch(result.batch);
+        emit(result.batch);
       }
       const next = result.resume;
       if (next === undefined) {
         setState({ status: "done", progress: result.progress });
         lastLoaded = loadStartedAt;
+        const user = currentUser();
+        if (user)
+          void saveSlackBatch(
+            user,
+            { identities: [], conversations: [], messages: [] },
+            loadStartedAt,
+          );
         lastChecked = Date.now();
         scheduleCheck();
         return;
@@ -374,12 +398,29 @@ export function useSlackImport(
       }, seconds * 1000);
     }
 
+    const savedStore = currentUser()
+      ? loadSlackStore(currentUser() ?? "")
+      : Promise.resolve(undefined);
     isSlackConnected()
       .then(async (connected) => {
         if (!isActive) return;
         if (!connected) {
+          const user = currentUser();
+          if (user) void clearSlackStore(user);
           setState({ status: "off" });
           return;
+        }
+        // 저장된 대화가 있으면 먼저 보여 주고, 그 뒤에 생긴 메시지만 받아 합친다.
+        const saved = await savedStore;
+        if (stopped()) return;
+        let since: number | undefined;
+        if (saved) {
+          handleBatch(saved.batch);
+          if (saved.loadedAt !== undefined) {
+            // 마지막으로 받은 시각부터 지금까지에 여유 5분을 더해 되짚는다. 60일을 넘으면 전체를 받는다.
+            const seconds = Math.ceil((Date.now() - saved.loadedAt) / 1000) + 300;
+            if (seconds < SLACK_LOOKBACK_DAYS * 24 * 60 * 60) since = Math.max(seconds, 60);
+          }
         }
         setState({ status: "loading" });
         // 처음 불러오는 동안 온 메시지도 놓치지 않도록, 불러오기 전에 신호의 현재 위치를 기억한다.
@@ -387,7 +428,7 @@ export function useSlackImport(
           (signals) => signals.last,
           () => undefined,
         );
-        await run();
+        await run(undefined, since);
       })
       .catch((error: unknown) => {
         if (isActive) setState({ status: "failed", reason: failureReasonOf(error) });

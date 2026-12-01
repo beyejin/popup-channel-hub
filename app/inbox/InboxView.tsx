@@ -194,7 +194,7 @@ export function InboxView({
     retry: retrySlack,
     refreshing: slackRefreshing,
     refreshRecent: refreshSlack,
-  } = useSlackImport(importBatch, !preview);
+  } = useSlackImport(importBatch, !preview, sessionUserId);
   const slackStatus = slackStatusText(slackState);
   const { state: instagramState, retry: retryInstagram } = useInstagramImport(
     importBatch,

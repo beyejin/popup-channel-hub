@@ -203,6 +203,26 @@ describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
     expect(batch.identities.find((i) => i.externalId === "U_A")?.displayName).toBe("상대 A");
   });
 
+  it("TC-S87 되짚을 시간을 주면 그 뒤의 메시지만 전체 목록에서 가져온다", async () => {
+    const { api } = fakeApi({
+      conversations: { im: [{ id: "D_A", is_im: true, user: "U_A" }] },
+      history: {
+        D_A: [
+          { ts: ts(1), user: "U_A", text: "어제" },
+          { ts: ts(10), user: "U_A", text: "열흘 전" },
+        ],
+      },
+      replies: {},
+    });
+    const { batch } = await loadSlackMessages({
+      api,
+      connection,
+      now: NOW,
+      lookbackSeconds: 3 * DAY,
+    });
+    expect(batch.messages.map((message) => message.bodyText)).toEqual(["어제"]);
+  });
+
   it("TC-S31 한도에 걸리면 받은 데까지 돌려주고, 이어서 가져와도 같은 메시지가 두 번 나오지 않는다", async () => {
     const workspace: FakeWorkspace = {
       conversations: {

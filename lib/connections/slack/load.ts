@@ -67,6 +67,8 @@ export interface LoadOptions {
   resume?: SlackResume;
   /** 있으면 전체 목록 대신 이 대화들만 최근 `SLACK_REFRESH_WINDOW_SECONDS` 동안 다시 조회한다 */
   refresh?: SlackRefreshTarget[];
+  /** 있으면 전체 목록을 다시 훑되 이 초 만큼만 되짚는다. 브라우저에 저장된 대화 뒤의 새 메시지만 받는다 */
+  lookbackSeconds?: number;
   /** 이 시간(밀리초)이 지나면 받은 데까지 먼저 돌려주고 `resume`으로 이어받게 한다(TC-S85) */
   timeBudgetMs?: number;
   /** 시험용 시계 */
@@ -345,7 +347,9 @@ class Collector {
 export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoadResult> {
   const { api, connection, now = Date.now() } = options;
   const lookbackSeconds =
-    options.resume?.lookbackSeconds ?? (options.refresh ? SLACK_REFRESH_WINDOW_SECONDS : undefined);
+    options.resume?.lookbackSeconds ??
+    options.lookbackSeconds ??
+    (options.refresh ? SLACK_REFRESH_WINDOW_SECONDS : undefined);
   const oldest = String(
     Math.floor(now / 1000) - (lookbackSeconds ?? SLACK_LOOKBACK_DAYS * 24 * 60 * 60),
   );

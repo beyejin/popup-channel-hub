@@ -5,6 +5,7 @@ import {
   isDeadSlackToken,
   loadSlackMessages,
   slackFailureReason,
+  SLACK_LOOKBACK_DAYS,
   type SlackRefreshTarget,
   type SlackResume,
 } from "@/lib/connections/slack";
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
 
   let resume: SlackResume | undefined;
   let refresh: SlackRefreshTarget[] | undefined;
+  let lookbackSeconds: number | undefined;
   const text = await request.text();
   if (text !== "") {
     let body: unknown;
@@ -83,6 +85,19 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "다시 가져올 대화가 올바르지 않습니다." }, { status: 400 });
     }
     refresh = targets;
+    const since =
+      body !== null && typeof body === "object" && "since" in body ? body.since : undefined;
+    if (since !== undefined) {
+      if (
+        typeof since !== "number" ||
+        !Number.isInteger(since) ||
+        since < 60 ||
+        since > SLACK_LOOKBACK_DAYS * 24 * 60 * 60
+      ) {
+        return Response.json({ error: "되짚을 시간이 올바르지 않습니다." }, { status: 400 });
+      }
+      lookbackSeconds = since;
+    }
   }
 
   try {
@@ -91,6 +106,7 @@ export async function POST(request: NextRequest) {
       connection,
       resume,
       refresh,
+      lookbackSeconds,
       timeBudgetMs: TIME_BUDGET_MS,
     });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
