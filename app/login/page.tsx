@@ -52,16 +52,8 @@ export default function LoginPage() {
       </header>
       <div className="login-content">
         <section className="login-copy">
-          <h1>
-            대화는 여러 곳에,
-            <br />
-            <em>확인은 한곳에서.</em>
-          </h1>
-          <p>
-            메일부터 카카오톡, 슬랙과 인스타그램까지.
-            <br />
-            여러 채널의 대화를 사람별로 모아 확인하세요.
-          </p>
+          <h1>단지, 이곳에 모아봐</h1>
+          <p>여러 채널의 대화를 한곳에서</p>
           <button
             className="google-button"
             onClick={() => {
@@ -73,34 +65,60 @@ export default function LoginPage() {
           <p className="login-caption">로그인 후 필요한 채널을 직접 연결할 수 있어요.</p>
         </section>
         <section className="login-visual" aria-label="통합 대화 예시">
-          <div className="visual-heading">
-            <strong>가나 스튜디오</strong>
-            <small>3개 채널의 대화</small>
-          </div>
-          <div className="visual-cards">
-            {examples.map((item) => (
-              <article className="visual-card" key={item.channel}>
-                <span className="visual-avatar" aria-hidden="true">
-                  {item.name.slice(0, 1)}
-                  <ChannelLogo channel={item.style} size={18} className="visual-badge" />
-                </span>
-                <div className="visual-bubble">
-                  <strong>{item.name}</strong>
-                  <p>{item.text}</p>
-                  <time>
-                    {item.channel} · {item.time}
-                  </time>
+          <div className="visual-window">
+            <div className="visual-topbar">
+              <Image src={danjiMark} alt="" width={26} height={26} />
+              <strong>단지</strong>
+              <span>대화 예시</span>
+            </div>
+            <div className="visual-layout">
+              <div className="visual-list">
+                <div className="visual-search">대화 검색</div>
+                <div className="visual-contact visual-contact-active">
+                  <span className="visual-avatar">가</span>
+                  <div>
+                    <strong>가나 스튜디오</strong>
+                    <small>설치 일정도 함께 확인해 주세요.</small>
+                  </div>
                 </div>
-              </article>
-            ))}
-          </div>
-          <div className="visual-footer">
-            <span>✳</span> 채널이 달라도 대화는 이어서
+                <div className="visual-contact">
+                  <span className="visual-avatar visual-avatar-alt">나</span>
+                  <div>
+                    <strong>나래 디자이너</strong>
+                    <small>시안 확인했습니다.</small>
+                  </div>
+                </div>
+              </div>
+              <div className="visual-conversation">
+                <div className="visual-heading">
+                  <span className="visual-avatar">가</span>
+                  <div>
+                    <strong>가나 스튜디오</strong>
+                    <small>Gmail · 슬랙 · 카카오톡</small>
+                  </div>
+                </div>
+                <div className="visual-cards">
+                  {examples.map((item) => (
+                    <article className="visual-card" key={item.channel}>
+                      <ChannelLogo channel={item.style} size={24} className="visual-badge" />
+                      <div className="visual-message">
+                        <div className="visual-meta">
+                          <strong>{item.name}</strong>
+                          <span>
+                            {item.channel} · {item.time}
+                          </span>
+                        </div>
+                        <p className="visual-bubble">{item.text}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </div>
       <footer className="login-footer">
-        <span>팝업을 만드는 사람들을 위한 대화 공간</span>
         <nav aria-label="서비스 안내">
           <Link href="/guide#use">서비스 이용 안내</Link>
           <Link href="/guide#privacy">개인정보 처리 안내</Link>
