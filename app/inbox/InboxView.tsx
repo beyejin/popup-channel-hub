@@ -1417,7 +1417,9 @@ export function InboxView({
                           </span>
                         </span>
                         <span className="person-recent-add" aria-hidden="true">
-                          +
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                            <path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.5" />
+                          </svg>
                         </span>
                       </button>
                     ))}
