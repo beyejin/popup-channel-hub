@@ -4,7 +4,7 @@ Mac의 KakaoTalk 대화방을 접근성 트리에서 읽어 `/inbox`로 전달�
 
 ## 설치
 
-1. `chrome://extensions`에서 개발자 모드를 켜고 `extension` 폴더를 "압축해제된 확장 프로그램"으로 불러옵니다. 표시되는 확장 ID를 복사합니다. 확장은 `http://localhost:3000`에서만 동작합니다. 다른 주소에서 쓰려면 `extension/manifest.json`의 `matches`에 그 주소를 정확히 추가합니다.
+1. `chrome://extensions`에서 개발자 모드를 켜고 `extension` 폴더를 "압축해제된 확장 프로그램"으로 불러옵니다. 표시되는 확장 ID를 복사합니다. 확장은 `http://localhost:3000`과 `https://localhost:3000`(`next dev --experimental-https`)에서만 동작합니다. 운영 도메인은 카카오 서면 확인(#37) 전까지 넣지 않습니다. 다른 주소에서 쓰려면 `extension/manifest.json`의 `matches`에 그 주소를 정확히 추가합니다.
 2. `./install.sh <확장 ID>`를 실행합니다. 빌드한 실행 파일을 `~/Library/Application Support/PopupChannelHub/`에 두고 Chrome의 Native Messaging 호스트로 등록합니다.
 3. 시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 `kakao-reader`를 허용합니다. Chrome에 허용해야 할 수도 있으며 확인이 필요합니다. 시험이 끝나면 권한을 철회합니다.
 

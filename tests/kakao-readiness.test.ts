@@ -41,8 +41,10 @@ describe("TC-S44 카카오톡 연동 창의 설치·준비 상태", () => {
     expect(isMacUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)")).toBe(false);
   });
 
-  it("확장은 localhost:3000만 허용하므로 다른 출처에서는 manifest 수정을 안내한다", () => {
+  it("확장은 localhost:3000(http·https)만 허용하므로 다른 출처에서는 manifest 수정을 안내한다", () => {
     expect(kakaoOriginNote("http://localhost:3000")).toBeUndefined();
+    expect(kakaoOriginNote("https://localhost:3000")).toBeUndefined();
+    expect(kakaoOriginNote("http://localhost:3001")).toContain("manifest.json");
     const note = kakaoOriginNote("https://popup-channel-hub.vercel.app");
     expect(note).toContain("https://popup-channel-hub.vercel.app");
     expect(note).toContain("manifest.json");

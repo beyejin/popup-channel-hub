@@ -15,8 +15,11 @@ export interface ReadinessInput {
   isMac: boolean | undefined;
 }
 
-/** tools/kakao-reader/extension/manifest.json의 matches와 같아야 한다 */
-const SUPPORTED_ORIGIN = "http://localhost:3000";
+/**
+ * tools/kakao-reader/extension/manifest.json의 matches와 같아야 한다.
+ * 운영 도메인은 카카오 서면 확인(#37) 전까지 넣지 않는다(ADR 0021).
+ */
+const SUPPORTED_ORIGINS = ["http://localhost:3000", "https://localhost:3000"];
 
 export const KAKAO_SETUP_STEPS = [
   "chrome://extensions에서 개발자 모드를 켜고 tools/kakao-reader/extension 폴더를 압축해제된 확장 프로그램으로 불러옵니다. 표시되는 확장 ID를 복사합니다.",
@@ -65,8 +68,8 @@ export function kakaoReadiness({ bridgeInstalled, isMac }: ReadinessInput): Read
   ];
 }
 
-/** 확장은 localhost:3000에서만 동작한다. 다른 출처면 manifest.json에 그 주소를 추가하라고 안내한다 */
+/** 확장은 localhost:3000(http·https)에서만 동작한다. 다른 출처면 manifest.json에 그 주소를 추가하라고 안내한다 */
 export function kakaoOriginNote(origin: string): string | undefined {
-  if (origin === SUPPORTED_ORIGIN) return undefined;
-  return `확장은 ${SUPPORTED_ORIGIN}에서만 동작합니다. 지금 주소(${origin})에서 쓰려면 extension/manifest.json의 matches에 이 주소를 추가하고 확장을 다시 불러옵니다.`;
+  if (SUPPORTED_ORIGINS.includes(origin)) return undefined;
+  return `확장은 ${SUPPORTED_ORIGINS.join("·")}에서만 동작합니다. 지금 주소(${origin})에서 쓰려면 extension/manifest.json의 matches에 이 주소를 추가하고 확장을 다시 불러옵니다.`;
 }
