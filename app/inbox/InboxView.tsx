@@ -20,6 +20,7 @@ import {
   roomMessages,
   roomParticipants,
   roomsOfContact,
+  slackNameOf,
   splitContact,
   withoutAssignedRooms,
 } from "@/lib/conversations";
@@ -306,6 +307,11 @@ export function InboxView({
   const participants = selected?.kind === "room" ? roomParticipants(store, selected.id) : undefined;
   const identityById = new Map(store.identities.map((identity) => [identity.id, identity]));
   const messageById = new Map(store.messages.map((message) => [message.id, message]));
+  // 슬랙 본문의 `<@U1>` 멘션을 이름으로 보이게 한다(TC-S84).
+  const slackNameFor = (messageId: string) => {
+    const message = messageById.get(messageId);
+    return message ? slackNameOf(store, message) : undefined;
+  };
   // 열려 있는 대화에서 본문이 잘린 메일은 전체 본문을 받아 채운다.
   useFullBodies(
     messages
@@ -1483,6 +1489,9 @@ export function InboxView({
                               message.channel === "slack" ? message.linkPreviews : undefined
                             }
                             isSlack={message.channel === "slack"}
+                            slackNameOf={
+                              message.channel === "slack" ? slackNameFor(message.id) : undefined
+                            }
                           />
                           <AttachmentList
                             channel={message.channel}

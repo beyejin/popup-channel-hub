@@ -1,4 +1,5 @@
 import type { LinkPreview } from "../../lib/messages";
+import { slackPlainText } from "../../lib/plain-text";
 import { splitQuotedText } from "../../lib/quotes";
 import { findLinks } from "./links";
 import { splitPreview, tidyEmailText } from "./text";
@@ -32,12 +33,14 @@ export function MessageBody({
   showLinks,
   slackPreviews,
   isSlack = false,
+  slackNameOf,
 }: {
   bodyText?: string;
   subject?: string;
   showLinks: boolean;
   slackPreviews?: LinkPreview[];
   isSlack?: boolean;
+  slackNameOf?: (userId: string) => string | undefined;
 }) {
   if (bodyText === undefined) return <p>(본문 없음)</p>;
   const { body, quoted } = splitQuotedText(bodyText, { subject });
@@ -45,7 +48,9 @@ export function MessageBody({
   const { head, rest } = showLinks ? splitPreview(tidyEmailText(body)) : { head: body };
   return (
     <>
-      <p className="message-text">{isSlack || slackPreviews ? <SlackText text={head} /> : head}</p>
+      <p className="message-text">
+        {isSlack || slackPreviews ? <SlackText text={head} nameOf={slackNameOf} /> : head}
+      </p>
       {rest !== undefined && (
         <details className="quoted">
           <summary>이어서 보기</summary>
@@ -77,12 +82,20 @@ export function MessageBody({
   );
 }
 
-function SlackText({ text }: { text: string }) {
+// 슬랙 링크 표기는 링크로, 멘션·채널 표기와 `&lt;` 등은 읽을 수 있는 글로 바꾼다(TC-S81·S84).
+function SlackText({
+  text,
+  nameOf,
+}: {
+  text: string;
+  nameOf?: (userId: string) => string | undefined;
+}) {
   const pattern = /<((?:https?:\/\/)[^>|\s]+)(?:\|([^>]+))?>|https?:\/\/[^\s<>]+/gi;
+  const plain = (value: string) => slackPlainText(value, nameOf);
   const parts: React.ReactNode[] = [];
   let offset = 0;
   for (const match of text.matchAll(pattern)) {
-    const raw = match[1] || match[0];
+    const raw = plain(match[1] || match[0]);
     let url: URL;
     try {
       url = new URL(raw);
@@ -90,7 +103,7 @@ function SlackText({ text }: { text: string }) {
       continue;
     }
     if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-    parts.push(text.slice(offset, match.index));
+    parts.push(plain(text.slice(offset, match.index)));
     parts.push(
       <a
         key={match.index}
@@ -99,11 +112,11 @@ function SlackText({ text }: { text: string }) {
         rel="noopener noreferrer"
         referrerPolicy="no-referrer"
       >
-        {match[2] || raw}
+        {match[2] ? plain(match[2]) : raw}
       </a>,
     );
     offset = match.index + match[0].length;
   }
-  parts.push(text.slice(offset));
+  parts.push(plain(text.slice(offset)));
   return <>{parts}</>;
 }

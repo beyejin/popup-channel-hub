@@ -1,4 +1,5 @@
-// 메일 본문을 채팅 말풍선에 맞게 정리한다. 원문은 저장소에 그대로 두고 화면에서만 바꾼다. TC-S66.
+// 메일 본문을 채팅 말풍선에 맞게 정리한다. 원문은 저장소에 그대로 두고 화면에서만 바꾼다. TC-S66·S84.
+import { decodeHtmlEntities, stripCssRules } from "../../lib/plain-text";
 
 export const PREVIEW_LINES = 8;
 
@@ -17,10 +18,10 @@ function shortenLinks(text: string): string {
   });
 }
 
-/** 구분선과 긴 주소를 정리하고 빈 줄을 하나로 줄인다. */
+/** 섞여 들어온 CSS·HTML 엔티티, 구분선과 긴 주소를 정리하고 빈 줄을 하나로 줄인다. */
 export function tidyEmailText(text: string): string {
   return shortenLinks(
-    text
+    decodeHtmlEntities(stripCssRules(text))
       .split("\n")
       .filter((line) => !DECORATION_LINE.test(line))
       .join("\n"),

@@ -1,6 +1,7 @@
 // 상대 목록과 상대별 대화. PRD 6-3절과 ADR 0010을 따른다.
 import type { LinkPreview, Message, MessageStore, Participant, SourceChannel } from "../messages";
 import { compareLatestFirst } from "../messages";
+import { decodeHtmlEntities, slackPlainText, stripCssRules } from "../plain-text";
 import { splitQuotedText } from "../quotes";
 
 /** 사용자가 보는 사람. 여러 채널의 신원을 사용자가 직접 합칠 수 있다. */
@@ -89,9 +90,32 @@ export function defaultContacts(store: MessageStore): Contact[] {
     }));
 }
 
-function previewOf(message: Message): string {
+function previewOf(store: MessageStore, message: Message): string {
   const body = message.bodyText === undefined ? undefined : splitQuotedText(message.bodyText).body;
-  return (body ?? message.subject ?? "").replace(/\s+/g, " ").trim();
+  const text =
+    body === undefined
+      ? (message.subject ?? "")
+      : message.channel === "slack"
+        ? slackPlainText(body, slackNameOf(store, message))
+        : decodeHtmlEntities(stripCssRules(body));
+  return text.replace(/\s+/g, " ").trim();
+}
+
+/** 슬랙 사용자 ID로 같은 워크스페이스 신원의 표시 이름을 찾는다(TC-S84). */
+export function slackNameOf(
+  store: MessageStore,
+  message: Message,
+): (userId: string) => string | undefined {
+  const connectionId = store.conversations.find(
+    (conversation) => conversation.id === message.conversationId,
+  )?.connectionId;
+  return (userId) =>
+    store.identities.find(
+      (identity) =>
+        identity.channel === "slack" &&
+        identity.externalId === userId &&
+        (connectionId === undefined || identity.connectionId === connectionId),
+    )?.displayName;
 }
 
 function channelsOf(messages: Message[]): SourceChannel[] {
@@ -139,7 +163,7 @@ export function listConversations(
             id: contact.id,
             title: contact.displayName,
             lastMessageAt: latest.sentAt,
-            preview: previewOf(latest),
+            preview: previewOf(store, latest),
             channels: channelsOf(messages),
           },
         ]
@@ -159,7 +183,7 @@ export function listConversations(
               id: conversation.id,
               title: conversation.title ?? conversation.externalId,
               lastMessageAt: latest.sentAt,
-              preview: previewOf(latest),
+              preview: previewOf(store, latest),
               channels: [conversation.channel],
             },
           ]
