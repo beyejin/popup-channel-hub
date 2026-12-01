@@ -432,13 +432,13 @@
 }
 .conversation-card {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 0;
   min-width: 0;
   max-width: 100%;
   padding: 4px;
-  text-align: left;
+  text-align: center;
   border-radius: 10px;
   background: transparent;
   box-shadow: none;
@@ -451,6 +451,10 @@
 .conversation-title {
   min-width: 0;
   max-width: 100%;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: #25313a;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
 }
 .conversation-title h2 {
   font-family: var(--head-font);
@@ -459,11 +463,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.conversation-title p {
-  color: var(--sub);
-  font-size: 11px;
-  margin: 1px 0 0;
 }
 .room-participants {
   max-width: 100%;
@@ -1357,7 +1356,7 @@
   line-height: 1.32;
 }
 .conversation-card {
-  gap: 4px;
+  gap: 0;
 }
 .date-divider span {
   display: inline-block;
@@ -1766,12 +1765,15 @@
 .theme-light .hub-conversation {
   background: #fff;
 }
-.theme-light .conversation-card,
 .theme-light .conversation-info,
 .theme-light .merge-confirm,
 .theme-light .project-editor {
   background: #fff;
   color: var(--ink);
+}
+.theme-light .conversation-title {
+  background: #fff;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 12%);
 }
 .theme-light .hub-search,
 .theme-light .sync-status,

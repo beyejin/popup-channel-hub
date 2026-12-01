@@ -1259,6 +1259,11 @@ export function InboxView({
               type="button"
               disabled={!current}
               aria-expanded={infoOpen}
+              aria-label={
+                current
+                  ? `${current.title} ${selected?.kind === "contact" ? "사람 관리" : "대화 정보"}`
+                  : undefined
+              }
               aria-controls="conversation-info"
               onClick={() => {
                 setInfoOpen((value) => !value);
@@ -1273,11 +1278,6 @@ export function InboxView({
                 <h2>
                   {current?.title ?? "대화를 선택해 주세요"} <span aria-hidden="true">›</span>
                 </h2>
-                <p>
-                  {current
-                    ? `${current.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")} · ${selected?.kind === "contact" ? "사람 관리" : "대화 정보"}`
-                    : ""}
-                </p>
               </div>
             </button>
             <div className="conversation-actions">
