@@ -20,7 +20,10 @@ export class InstagramRateLimitError extends Error {
 
 /** Instagram이 오류를 돌려줬을 때. 오류 코드만 담고 토큰·본문은 넣지 않는다. */
 export class InstagramApiError extends Error {
-  constructor(readonly code: string) {
+  constructor(
+    readonly code: string,
+    readonly messagesDisabled = false,
+  ) {
     super(`Instagram API 오류: ${code}`);
     this.name = "InstagramApiError";
   }
@@ -63,7 +66,13 @@ export function createInstagramApi(token: string, fetchImpl: typeof fetch = fetc
     if (error !== undefined) {
       const code = typeof error.code === "number" ? error.code : 0;
       if (RATE_LIMIT_CODES.has(code)) throw new InstagramRateLimitError();
-      throw new InstagramApiError(String(code));
+      const message = typeof error.message === "string" ? error.message : "";
+      const messagesDisabled =
+        code === 200 &&
+        /account owner has disabled access to instagram direct messaging outside of instagram app/i.test(
+          message,
+        );
+      throw new InstagramApiError(String(code), messagesDisabled);
     }
     if (!response.ok) throw new InstagramApiError(`http_${String(response.status)}`);
     return body;

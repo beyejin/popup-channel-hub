@@ -39,7 +39,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // 오류 응답에 토큰·원문을 넣지 않는다(TC-F11).
     const reason =
-      error instanceof InstagramApiError ? instagramFailureReason(error.code) : "retry";
+      error instanceof InstagramApiError && error.messagesDisabled
+        ? "messages_disabled"
+        : error instanceof InstagramApiError
+          ? instagramFailureReason(error.code)
+          : "retry";
     return Response.json({ error: "Instagram을 불러오지 못했습니다.", reason }, { status: 502 });
   }
 }

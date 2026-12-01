@@ -10,10 +10,12 @@ export type InstagramImportState =
   | { status: "checking" }
   | { status: "loading" }
   | { status: "done"; progress: InstagramLoadResult["progress"]; truncated: boolean }
-  | { status: "failed"; reason: SlackFailureReason };
+  | { status: "failed"; reason: InstagramFailureReason };
+
+export type InstagramFailureReason = SlackFailureReason | "messages_disabled";
 
 class InstagramLoadError extends Error {
-  constructor(readonly reason: SlackFailureReason) {
+  constructor(readonly reason: InstagramFailureReason) {
     super(`Instagram 불러오기 실패: ${reason}`);
   }
 }
@@ -34,15 +36,20 @@ function isLoadResult(value: unknown): value is InstagramLoadResult {
 }
 
 /** 실패 원인을 고른다. 응답을 받지 못한 네트워크 오류는 다시 시도할 수 있다. */
-export function instagramFailureReasonOf(error: unknown): SlackFailureReason {
+export function instagramFailureReasonOf(error: unknown): InstagramFailureReason {
   return error instanceof InstagramLoadError ? error.reason : "retry";
+}
+
+function instagramFailureReasonFromResponse(status: number, body: unknown): InstagramFailureReason {
+  if (isRecord(body) && body.reason === "messages_disabled") return "messages_disabled";
+  return failureReasonFromResponse(status, body);
 }
 
 export async function isInstagramConnected(): Promise<boolean> {
   const response = await fetch("/api/connections/instagram", { cache: "no-store" });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
-    throw new InstagramLoadError(failureReasonFromResponse(response.status, body));
+    throw new InstagramLoadError(instagramFailureReasonFromResponse(response.status, body));
   }
   const body: unknown = await response.json();
   if (!isRecord(body) || typeof body.connected !== "boolean")
@@ -57,7 +64,7 @@ async function loadMessages(): Promise<InstagramLoadResult> {
   });
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => undefined);
-    throw new InstagramLoadError(failureReasonFromResponse(response.status, body));
+    throw new InstagramLoadError(instagramFailureReasonFromResponse(response.status, body));
   }
   const body: unknown = await response.json();
   if (!isLoadResult(body)) throw new Error("Instagram 응답 형식이 올바르지 않습니다");
@@ -131,6 +138,8 @@ export function instagramStatusText(state: InstagramImportState): string | undef
         : `Instagram 대화별 최신 20개 불러옴${count} · 현재 화면에서만 확인할 수 있습니다`;
     }
     case "failed":
+      if (state.reason === "messages_disabled")
+        return "Instagram 앱에서 설정 및 활동 > 메시지 및 스토리 답장 > 메시지 관리 > 연결된 도구 > 메시지 접근 허용을 켠 뒤 받은편지함을 새로고침해 주세요.";
       return state.reason === "reconnect"
         ? "Instagram 연결이 끊겼거나 만료되어 메시지를 불러오지 못했습니다. 계정 연동에서 다시 연결해 주세요."
         : "Instagram 메시지를 불러오지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.";
