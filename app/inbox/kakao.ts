@@ -1,6 +1,6 @@
 // 받은편지함에서 KakaoTalk을 읽는다. 사용자가 누를 때만 읽고, 본문은 서버로 보내지 않으며(ADR 0019)
-// 화면이 열려 있는 동안만 브라우저 메모리에 둔다. 읽기는 브라우저 확장과 Mac 보조 프로그램이 맡는다(ADR 0021).
-import { useState } from "react";
+// 이 브라우저의 IndexedDB에만 남긴다(새로고침해도 유지). 읽기는 브라우저 확장과 Mac 보조 프로그램이 맡는다(ADR 0021).
+import { useEffect, useState } from "react";
 import {
   convertKakaoRead,
   kakaoFailureText,
@@ -8,6 +8,7 @@ import {
   type KakaoFailureReason,
 } from "../../lib/connections/kakao";
 import type { ImportBatch } from "../../lib/messages";
+import { loadKakaoStore, saveKakaoBatch } from "./kakaoStore";
 
 export type KakaoImportState =
   | { status: "idle" }
@@ -67,11 +68,23 @@ export function requestKakaoRead(timeoutMs = READ_TIMEOUT_MS): Promise<ReadOutco
 }
 
 /** `read`를 부르면 열려 있는 KakaoTalk 대화방을 한 번 읽어 `onBatch`로 넘긴다. 실패해도 이미 읽은 메시지는 그대로 둔다. */
-export function useKakaoImport(onBatch: (batch: ImportBatch) => void): {
+export function useKakaoImport(
+  onBatch: (batch: ImportBatch) => void,
+  persist = false,
+): {
   state: KakaoImportState;
   read: () => void;
 } {
   const [state, setState] = useState<KakaoImportState>({ status: "idle" });
+
+  // 미리보기가 아니면 이 브라우저에 남겨 둔 메시지를 처음 한 번 불러온다.
+  useEffect(() => {
+    if (!persist) return;
+    void loadKakaoStore().then((saved) => {
+      if (saved) onBatch(saved);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persist]);
 
   const read = () => {
     if (state.status === "loading") return;
@@ -82,7 +95,10 @@ export function useKakaoImport(onBatch: (batch: ImportBatch) => void): {
         return;
       }
       const { batch, skipped } = convertKakaoRead(outcome.read);
-      if (batch.messages.length > 0) onBatch(batch);
+      if (batch.messages.length > 0) {
+        onBatch(batch);
+        if (persist) void saveKakaoBatch(batch);
+      }
       setState({
         status: "done",
         roomTitle: outcome.read.roomTitle,
@@ -110,7 +126,7 @@ export function kakaoStatusText(state: KakaoImportState, hasMessages: boolean): 
         state.skipped > 0
           ? ` 날짜나 시각을 알 수 없는 ${String(state.skipped)}개는 제외했습니다.`
           : "";
-      return `KakaoTalk '${state.roomTitle}' 대화 ${String(state.count)}개를 읽었습니다.${skipped} 서버로 보내지 않고 현재 화면에서만 확인할 수 있습니다.`;
+      return `KakaoTalk '${state.roomTitle}' 대화 ${String(state.count)}개를 읽었습니다.${skipped} 서버로 보내지 않고 이 브라우저에만 저장합니다.`;
     }
     case "failed":
       return `${kakaoFailureText(state.reason)}${hasMessages ? " 이미 읽은 메시지는 그대로 볼 수 있습니다." : ""}`;

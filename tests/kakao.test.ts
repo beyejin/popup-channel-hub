@@ -257,7 +257,7 @@ describe("TC-S71 받은편지함의 KakaoTalk 상태 문구", () => {
     );
     expect(done).toContain("가나 스튜디오");
     expect(done).toContain("3개");
-    expect(done).toContain("서버로 보내지 않");
+    expect(done).toContain("이 브라우저에만 저장");
   });
 
   it("TC-S71 제외한 메시지가 있으면 개수와 이유를 알려 준다", () => {

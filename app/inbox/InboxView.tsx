@@ -167,7 +167,7 @@ export function InboxView({
     !preview,
   );
   const instagramStatus = instagramStatusText(instagramState);
-  const { state: kakaoState, read: readKakao } = useKakaoImport(importBatch);
+  const { state: kakaoState, read: readKakao } = useKakaoImport(importBatch, !preview);
   const gmail = useGmailStatus(initialGmail);
   const gmailStatus = gmailStatusLine(gmail.state, gmail.finishedWhileOpen);
   const storeChannels = [...new Set(store.messages.map((message) => message.channel))].sort();
