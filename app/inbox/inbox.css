@@ -1372,3 +1372,160 @@
   border-radius: 50%;
   object-fit: cover;
 }
+
+/* 연결된 채널 로고를 프로필에 함께 표시한다. */
+.avatar-channel-badges {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  display: flex;
+  flex-direction: row-reverse;
+}
+.avatar-channel-badge {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--base);
+  border-radius: 50%;
+  background: #fff;
+  object-fit: cover;
+}
+.avatar-channel-badge + .avatar-channel-badge {
+  margin-right: -5px;
+}
+.conversation-row.current .avatar-channel-badge {
+  border-color: var(--select);
+}
+.conversation-row:hover .avatar-channel-badge {
+  border-color: #25313a;
+}
+.linked-indicator {
+  flex: none;
+  color: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.project-editor {
+  margin: 0 12px 8px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #202a30;
+  max-height: 42vh;
+  overflow: auto;
+  flex-shrink: 0;
+}
+.project-editor-head,
+.project-editor-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.project-editor button {
+  border: 0;
+  border-radius: 8px;
+  background: #35434a;
+  color: var(--ink);
+  padding: 7px 10px;
+}
+.project-editor button:disabled {
+  opacity: 0.5;
+}
+.project-editor form {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.project-editor form input {
+  min-width: 0;
+  flex: 1;
+  background: #121a20;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.project-editor p {
+  color: var(--sub);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.project-members {
+  display: grid;
+  gap: 4px;
+}
+.project-members label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+}
+.project-members label span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-members small {
+  color: var(--sub);
+}
+.project-notice {
+  margin-bottom: 0;
+}
+
+.folder-back {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 28px;
+  padding: 0 8px 0 0;
+  line-height: 1;
+}
+.folder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.folder-row:hover {
+  background: var(--select);
+}
+.folder-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: #35434a;
+  color: #d5eaf6;
+}
+.folder-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.folder-copy strong {
+  font-size: 15px;
+}
+.folder-copy span {
+  font-size: 12px;
+  color: var(--sub);
+}
+.folder-chevron {
+  color: var(--sub);
+  font-size: 24px;
+}

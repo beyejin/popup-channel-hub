@@ -178,13 +178,30 @@ export function InboxView({
   }, [searchOpen]);
   const [highlightId, setHighlightId] = useState<string>();
   const [channelFilter, setChannelFilter] = useState<string>(ALL_CHANNELS);
+  const [folders, setFolders] = useState<{ id: string; name: string; members: string[] }[]>(() =>
+    preview
+      ? [
+          {
+            id: "preview-project",
+            name: "팝업 프로젝트",
+            members: ["contact:preview-person", "room:ch-popup", "contact:i-a-slack"],
+          },
+        ]
+      : [],
+  );
+  const [folderId, setFolderId] = useState<string>();
+  const [folderEditor, setFolderEditor] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const folder = folders.find((entry) => entry.id === folderId);
+  const itemKey = (item: ConversationLocation) => `${item.kind}:${item.id}`;
   // 반응형 약속: 768px 이하에서는 목록과 대화를 한 화면씩 보여 준다. 더 넓으면 나란히 둔다.
   const [isListShown, setIsListShown] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [awayFromLatest, setAwayFromLatest] = useState(false);
   const visibleItems = items.filter(
     (item) =>
-      channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel),
+      (channelFilter === ALL_CHANNELS || item.channels.includes(channelFilter as SourceChannel)) &&
+      (!folder || folder.members.includes(itemKey(item))),
   );
 
   const upcomingChannel = upcomingChannels.find(
@@ -303,6 +320,7 @@ export function InboxView({
 
   function selectChannel(channel: string) {
     setMergeChoice(undefined);
+    setFolderId(undefined);
     setChannelFilter(channel);
     setQuery("");
     setIsListShown(true);
@@ -513,12 +531,50 @@ export function InboxView({
       </aside>
       <section className={`hub-list ${!isListShown ? "mobile-hidden" : ""}`} aria-label="대화 목록">
         <div className="list-head">
+          {folder && (
+            <button
+              type="button"
+              className="folder-back"
+              aria-label="전체 대화로 돌아가기"
+              onClick={() => {
+                setFolderId(undefined);
+                setFolderEditor(false);
+              }}
+            >
+              ‹
+            </button>
+          )}
           <h1>
-            {channelFilter === ALL_CHANNELS
-              ? "받은편지함"
-              : CHANNEL_LABELS[channelFilter as SourceChannel]}
+            {folder
+              ? folder.name
+              : channelFilter === ALL_CHANNELS
+                ? "받은편지함"
+                : CHANNEL_LABELS[channelFilter as SourceChannel]}
           </h1>
           <div className="list-tools">
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={folder ? "폴더 편집" : "폴더 만들기"}
+              onClick={() => {
+                setFolderEditor((value) => !value);
+              }}
+            >
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <path d="M12 10v6m-3-3h6" />
+              </svg>
+            </button>
             <button
               className="icon-button"
               type="button"
@@ -549,6 +605,96 @@ export function InboxView({
             </Link>
           </div>
         </div>
+        {folderEditor && (
+          <section className="project-editor" aria-label="대화 폴더 관리">
+            <div className="project-editor-head">
+              <strong>대화 폴더</strong>
+              <button
+                type="button"
+                onClick={() => {
+                  setFolderEditor(false);
+                }}
+                aria-label="폴더 관리 닫기"
+              >
+                ×
+              </button>
+            </div>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const name = folderName.trim();
+                if (!name) return;
+                const id = crypto.randomUUID();
+                setFolders((current) => [...current, { id, name, members: [] }]);
+                setFolderId(id);
+                setChannelFilter(ALL_CHANNELS);
+                setSelected(undefined);
+                setFolderName("");
+              }}
+            >
+              <input
+                value={folderName}
+                onChange={(event) => {
+                  setFolderName(event.target.value);
+                }}
+                maxLength={40}
+                placeholder="폴더 이름"
+                aria-label="폴더 이름"
+              />
+              <button type="submit" disabled={!folderName.trim()}>
+                만들기
+              </button>
+            </form>
+            {folder && (
+              <>
+                <div className="project-editor-title">
+                  <strong>{folder.name}</strong>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFolders((current) => current.filter((entry) => entry.id !== folder.id));
+                      setFolderId(undefined);
+                    }}
+                  >
+                    폴더 삭제
+                  </button>
+                </div>
+                <p>이 폴더에 함께 볼 대화를 선택하세요.</p>
+                <div className="project-members">
+                  {items.map((item) => (
+                    <label key={itemKey(item)}>
+                      <input
+                        type="checkbox"
+                        checked={folder.members.includes(itemKey(item))}
+                        onChange={(event) => {
+                          const key = itemKey(item);
+                          const checked = event.target.checked;
+                          setFolders((current) =>
+                            current.map((entry) =>
+                              entry.id === folder.id
+                                ? {
+                                    ...entry,
+                                    members: checked
+                                      ? [...entry.members, key]
+                                      : entry.members.filter((member) => member !== key),
+                                  }
+                                : entry,
+                            ),
+                          );
+                        }}
+                      />
+                      <span>{item.title}</span>
+                      <small>
+                        {item.channels.map((channel) => CHANNEL_LABELS[channel]).join(" · ")}
+                      </small>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            <p className="project-notice">폴더는 현재 열린 화면에서만 유지됩니다.</p>
+          </section>
+        )}
         {searchOpen && (
           <div className="search-panel" role="search">
             <label className="hub-search">
@@ -740,6 +886,47 @@ export function InboxView({
           </div>
         )}
         <div className="conversation-list">
+          {!folder &&
+            !parsed.ok &&
+            channelFilter === ALL_CHANNELS &&
+            folders.map((entry) => (
+              <button
+                type="button"
+                className="folder-row"
+                key={entry.id}
+                onClick={() => {
+                  setFolderId(entry.id);
+                  setFolderEditor(false);
+                  setQuery("");
+                  const first = items.find((item) => entry.members.includes(itemKey(item)));
+                  setSelected(first ? { kind: first.kind, id: first.id } : undefined);
+                }}
+              >
+                <span className="folder-icon" aria-hidden="true">
+                  <svg
+                    width="25"
+                    height="25"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                </span>
+                <span className="folder-copy">
+                  <strong>{entry.name}</strong>
+                  <span>
+                    대화 {items.filter((item) => entry.members.includes(itemKey(item))).length}개
+                  </span>
+                </span>
+                <span className="folder-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </button>
+            ))}
           {parsed.ok ? (
             results.length ? (
               results.map((result) => (
@@ -824,13 +1011,28 @@ export function InboxView({
                     name={item.title}
                     url={avatarOfItem(item)}
                   />
-                  {item.channels.at(0) && (
-                    <ChannelLogo channel={item.channels[0]} size={22} className="avatar-badge" />
-                  )}
+                  <span className="avatar-channel-badges" aria-hidden="true">
+                    {item.channels.map((channel) => (
+                      <ChannelLogo
+                        key={channel}
+                        channel={channel}
+                        size={22}
+                        className="avatar-channel-badge"
+                      />
+                    ))}
+                  </span>
                 </span>
                 <span className="row-content">
                   <span className="row-top">
                     <strong>{item.title}</strong>
+                    {item.kind === "contact" && item.channels.length > 1 && (
+                      <span
+                        className="linked-indicator"
+                        aria-label={`${item.channels.map((channel) => CHANNEL_LABELS[channel]).join(", ")} 대화가 함께 표시됨`}
+                      >
+                        {item.channels.length}개 채널
+                      </span>
+                    )}
                     <time>{listTimeLabel(item.lastMessageAt, now)}</time>
                   </span>
                   <span className="row-preview">{tidyPreview(item.preview)}</span>
@@ -838,7 +1040,9 @@ export function InboxView({
               </button>
             ))
           ) : (
-            <p className="empty-list">해당하는 대화가 없습니다.</p>
+            <p className="empty-list">
+              {folder ? "폴더 관리에서 대화를 추가해 주세요." : "해당하는 대화가 없습니다."}
+            </p>
           )}
         </div>
       </section>
@@ -905,7 +1109,7 @@ export function InboxView({
                     if (option) setMergeChoice({ id: option.value, label: option.label });
                   }}
                 >
-                  <option value="">사람 합치기</option>
+                  <option value="">같은 사람 연결</option>
                   {mergeOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
@@ -970,7 +1174,7 @@ export function InboxView({
               )}
               {selectedIdentities.length > 0 && (
                 <>
-                  <h3>상대 정보</h3>
+                  <h3>채널별 이름</h3>
                   {selectedIdentities.map((identity) => (
                     <p className="info-identity" key={identity.identityId}>
                       {identity.label}
