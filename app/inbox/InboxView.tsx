@@ -239,11 +239,13 @@ export function InboxView({
               : isSlackOnlyContact(item.id)))),
     )
     .map((item) => ({ value: item.id, label: item.title }));
-  // 대상 상대의 원래 신원은 뗄 수 없으므로 뺀다.
+  const selectedIdentities =
+    selected?.kind === "contact" ? contactIdentities(store, contacts, selected.id) : [];
+  // 신원 하나로 된 상대는 나눌 수 없고, 임시 묶음의 원래 신원은 유지한다.
   const splitOptions =
-    selected?.kind === "contact"
-      ? contactIdentities(store, contacts, selected.id)
-          .filter((identity) => `contact:${identity.identityId}` !== selected.id)
+    selectedIdentities.length > 1
+      ? selectedIdentities
+          .filter((identity) => `contact:${identity.identityId}` !== selected?.id)
           .filter(
             (identity) =>
               !persistContactChanges ||
