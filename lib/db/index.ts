@@ -8,4 +8,6 @@ export const pool = new Pool({
   ssl: { ca: SUPABASE_CA },
   max: 3,
   idleTimeoutMillis: 10_000,
+  // 풀이 가득 차도 무한정 기다리지 않고 빨리 실패시켜 함수 제한 시간까지 걸리지 않게 한다.
+  connectionTimeoutMillis: 5_000,
 });
