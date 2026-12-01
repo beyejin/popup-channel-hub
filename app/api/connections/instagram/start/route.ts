@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
   response.cookies.set(
     STATE_COOKIE,
     encryptToken(JSON.stringify({ state, userId: session.user.id })),
-    { ...COOKIE_OPTIONS, maxAge: 10 * 60 },
+    { ...COOKIE_OPTIONS, maxAge: 60 * 60 },
   );
   return response;
 }
