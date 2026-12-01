@@ -73,10 +73,33 @@ interface SlackMessage {
   thread_ts?: string;
   reply_count?: number;
   files?: { name?: string }[];
+  attachments?: unknown[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
+}
+
+export function slackLinkPreviews(
+  attachments: unknown[],
+): { url: string; title?: string; description?: string }[] {
+  return attachments.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    const raw = item.title_link ?? item.original_url ?? item.from_url;
+    if (typeof raw !== "string") return [];
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return [];
+      const title = typeof item.title === "string" ? item.title : undefined;
+      const description = typeof item.text === "string" ? item.text : undefined;
+      if (!title && !description) return [];
+      return [
+        { url: url.href, ...(title ? { title } : {}), ...(description ? { description } : {}) },
+      ];
+    } catch {
+      return [];
+    }
+  });
 }
 
 function ensureOk(response: unknown): Record<string, unknown> {
@@ -221,6 +244,7 @@ class Collector {
       direction: message.user === this.meId ? "sent" : "received",
       participants: [{ identityId: sender, role: "sender" }],
       bodyText: message.text ?? "",
+      linkPreviews: slackLinkPreviews(message.attachments ?? []),
       ...(attachments.length > 0 ? { attachments } : {}),
       sourceUrl: `https://app.slack.com/client/${this.teamId}/${room.channel}`,
       sentAt: new Date(Number(message.ts) * 1000).toISOString(),

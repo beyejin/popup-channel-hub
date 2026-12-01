@@ -1,4 +1,5 @@
-import { splitQuotedText } from "@/lib/quotes";
+import type { LinkPreview } from "../../lib/messages";
+import { splitQuotedText } from "../../lib/quotes";
 import { findLinks } from "./links";
 import { splitPreview, tidyEmailText } from "./text";
 
@@ -29,10 +30,14 @@ export function MessageBody({
   bodyText,
   subject,
   showLinks,
+  slackPreviews,
+  isSlack = false,
 }: {
   bodyText?: string;
   subject?: string;
   showLinks: boolean;
+  slackPreviews?: LinkPreview[];
+  isSlack?: boolean;
 }) {
   if (bodyText === undefined) return <p>(본문 없음)</p>;
   const { body, quoted } = splitQuotedText(bodyText, { subject });
@@ -40,7 +45,7 @@ export function MessageBody({
   const { head, rest } = showLinks ? splitPreview(tidyEmailText(body)) : { head: body };
   return (
     <>
-      <p className="message-text">{head}</p>
+      <p className="message-text">{isSlack || slackPreviews ? <SlackText text={head} /> : head}</p>
       {rest !== undefined && (
         <details className="quoted">
           <summary>이어서 보기</summary>
@@ -48,6 +53,20 @@ export function MessageBody({
         </details>
       )}
       {showLinks && <LinkChips text={body} />}
+      {slackPreviews?.map((preview, index) => (
+        <a
+          className="slack-preview"
+          href={preview.url}
+          key={`${preview.url}-${String(index)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+        >
+          <span>{new URL(preview.url).hostname}</span>
+          {preview.title && <strong>{preview.title}</strong>}
+          {preview.description && <span>{preview.description}</span>}
+        </a>
+      ))}
       {quoted !== undefined && (
         <details className="quoted">
           <summary>이전 메일 보기</summary>
@@ -56,4 +75,35 @@ export function MessageBody({
       )}
     </>
   );
+}
+
+function SlackText({ text }: { text: string }) {
+  const pattern = /<((?:https?:\/\/)[^>|\s]+)(?:\|([^>]+))?>|https?:\/\/[^\s<>]+/gi;
+  const parts: React.ReactNode[] = [];
+  let offset = 0;
+  for (const match of text.matchAll(pattern)) {
+    const raw = match[1] || match[0];
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
+    parts.push(text.slice(offset, match.index));
+    parts.push(
+      <a
+        key={match.index}
+        href={url.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerPolicy="no-referrer"
+      >
+        {match[2] || raw}
+      </a>,
+    );
+    offset = match.index + match[0].length;
+  }
+  parts.push(text.slice(offset));
+  return <>{parts}</>;
 }

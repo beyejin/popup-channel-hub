@@ -1,5 +1,5 @@
 // 상대 목록과 상대별 대화. PRD 6-3절과 ADR 0010을 따른다.
-import type { Message, MessageStore, Participant, SourceChannel } from "../messages";
+import type { LinkPreview, Message, MessageStore, Participant, SourceChannel } from "../messages";
 import { compareLatestFirst } from "../messages";
 import { splitQuotedText } from "../quotes";
 
@@ -34,6 +34,7 @@ export interface ChatMessage {
   ccNames: string[];
   /** 첨부 파일 이름. 내용은 읽지 않는다(PRD 가정 A-11) */
   attachmentNames: string[];
+  linkPreviews?: LinkPreview[];
   /** 슬랙 스레드의 답글이면 true. 스레드 원글은 false다 */
   isThreadReply: boolean;
 }
@@ -188,6 +189,7 @@ function toChatMessage(store: MessageStore, message: Message): ChatMessage {
     sentAt: message.sentAt,
     subject: message.subject,
     bodyText: message.bodyText,
+    linkPreviews: message.linkPreviews,
     ccNames: message.participants
       .filter((p) => p.role === "cc")
       .map((p) => identityName(store, p.identityId)),

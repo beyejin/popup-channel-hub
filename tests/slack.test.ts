@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { roomMessages } from "../lib/conversations";
 import {
   SLACK_USER_SCOPES,
   SlackRateLimitError,
@@ -32,6 +33,7 @@ interface FakeMessage {
   subtype?: string;
   thread_ts?: string;
   reply_count?: number;
+  attachments?: unknown[];
 }
 
 interface FakeWorkspace {
@@ -97,6 +99,27 @@ function fakeApi(workspace: FakeWorkspace, options: { pageSize?: number; failAt?
 const connection = { teamId: "T_TEST", userId: "U_ME", token: "xoxp-test" };
 
 describe("슬랙 연결: 조회할 때만 가져오기 (ADR 0005)", () => {
+  it("TC-S81 슬랙 미리보기를 조회 결과에서 대화 화면까지 전달한다", async () => {
+    const { api } = fakeApi({
+      conversations: { "public_channel,private_channel": [{ id: "C_POPUP", name: "popup" }] },
+      history: {
+        C_POPUP: [
+          {
+            ts: ts(1),
+            user: "U_A",
+            text: "https://example.com/doc",
+            attachments: [{ title_link: "https://example.com/doc", title: "문서", text: "내용" }],
+          },
+        ],
+      },
+      replies: {},
+    });
+    const { batch } = await loadSlackMessages({ api, connection, now: NOW });
+    expect(roomMessages(batch, batch.conversations[0].id)[0].linkPreviews).toEqual([
+      { url: "https://example.com/doc", title: "문서", description: "내용" },
+    ]);
+  });
+
   it("TC-S03 DM, 채널 메시지, 스레드 답글을 가져오고 60일보다 오래된 메시지는 뺀다", async () => {
     const parent = ts(3);
     const { api } = fakeApi({

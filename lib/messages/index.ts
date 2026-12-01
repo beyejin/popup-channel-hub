@@ -41,6 +41,12 @@ export interface Attachment {
   name: string;
 }
 
+export interface LinkPreview {
+  url: string;
+  title?: string;
+  description?: string;
+}
+
 export interface Message {
   id: string;
   channel: SourceChannel;
@@ -55,6 +61,7 @@ export interface Message {
   subject?: string;
   bodyText?: string;
   attachments?: Attachment[];
+  linkPreviews?: LinkPreview[];
   /** 원래 앱에서 이 메시지를 여는 주소 */
   sourceUrl?: string;
   /** 오프셋이 포함된 ISO 8601 문자열 */

@@ -1412,6 +1412,10 @@ export function InboxView({
                             bodyText={message.bodyText}
                             subject={message.subject}
                             showLinks={message.channel === "gmail"}
+                            slackPreviews={
+                              message.channel === "slack" ? message.linkPreviews : undefined
+                            }
+                            isSlack={message.channel === "slack"}
                           />
                           <AttachmentList
                             channel={message.channel}
