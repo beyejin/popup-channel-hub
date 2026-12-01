@@ -14,7 +14,7 @@ export {
   type InstagramLoadResult,
 } from "./load";
 export {
-  INSTAGRAM_SCOPES,
+  InstagramMultipleAccountsError,
   InstagramUnsupportedAccountError,
   buildInstagramAuthorizeUrl,
   exchangeInstagramCode,

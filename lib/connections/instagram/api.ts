@@ -1,10 +1,10 @@
-// Instagram Login API(graph.instagram.com) 호출. 서버 코드에서만 쓴다. 테스트에서는 InstagramApi를 가짜 함수로 바꾼다.
+// Instagram API with Unified Login(graph.facebook.com) 호출. 서버 코드에서만 쓴다.
 // 토큰은 요청 주소에 실리므로 오류 메시지와 로그에 주소·응답 본문을 넣지 않는다(ADR 0019).
 
 export const INSTAGRAM_GRAPH_VERSION = "v27.0";
-const GRAPH_BASE = `https://graph.instagram.com/${INSTAGRAM_GRAPH_VERSION}`;
+const GRAPH_BASE = `https://graph.facebook.com/${INSTAGRAM_GRAPH_VERSION}`;
 
-/** Graph 경로(`/me/conversations` 등) 하나를 GET으로 부른다. 응답 JSON을 그대로 돌려준다. */
+/** Graph 경로(`/me`, `/{ig-user-id}/conversations` 등) 하나를 GET으로 부른다. */
 export type InstagramApi = (
   path: string,
   params?: Record<string, string | undefined>,

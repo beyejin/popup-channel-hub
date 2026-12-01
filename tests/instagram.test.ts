@@ -30,7 +30,7 @@ function fakeApi(conversations: Record<string, unknown[]>): { api: InstagramApi;
   const calls: string[] = [];
   const api: InstagramApi = (path) => {
     calls.push(path);
-    if (path === "/me/conversations")
+    if (path === `/${ME}/conversations`)
       return Promise.resolve({ data: Object.keys(conversations).map((id) => ({ id })) });
     const id = path.slice(1);
     return Promise.resolve({ messages: { data: conversations[id] ?? [] } });
@@ -43,14 +43,14 @@ describe("TC-S72 Instagram 공식 API 읽기", () => {
     const url = new URL(
       buildInstagramAuthorizeUrl({
         clientId: "app",
+        configId: "config",
         redirectUri: "https://x.example/cb",
         state: "s",
       }),
     );
-    expect(url.origin + url.pathname).toBe("https://www.instagram.com/oauth/authorize");
-    expect(url.searchParams.get("scope")).toBe(
-      "instagram_business_basic,instagram_business_manage_messages",
-    );
+    expect(url.origin + url.pathname).toBe("https://www.facebook.com/dialog/oauth");
+    expect(url.searchParams.get("config_id")).toBe("config");
+    expect(url.searchParams.has("scope")).toBe(false);
     expect(url.searchParams.get("state")).toBe("s");
   });
 
@@ -93,7 +93,7 @@ describe("TC-S72 Instagram 공식 API 읽기", () => {
     const calls: string[] = [];
     const api: InstagramApi = (path) => {
       calls.push(path);
-      if (path === "/me/conversations") return Promise.resolve({ data: [{ id: "c1" }] });
+      if (path === `/${ME}/conversations`) return Promise.resolve({ data: [{ id: "c1" }] });
       if (path === "/c1") return Promise.resolve({ messages: { data: [{ id: "m0" }] } });
       return Promise.resolve(message(0, false));
     };
@@ -107,7 +107,7 @@ describe("TC-F11 Instagram 읽기 실패", () => {
   it("TC-F11 한도에 걸리면 받은 대화까지 돌려주고 일부만 읽었다고 표시한다", async () => {
     let call = 0;
     const api: InstagramApi = (path) => {
-      if (path === "/me/conversations")
+      if (path === `/${ME}/conversations`)
         return Promise.resolve({ data: [{ id: "c1" }, { id: "c2" }] });
       call += 1;
       if (call === 2) return Promise.reject(new InstagramRateLimitError());
@@ -156,36 +156,42 @@ describe("TC-F11 Instagram 읽기 실패", () => {
 });
 
 describe("TC-F23 개인 Instagram 계정 연결 제한", () => {
-  function oauthFetch(accountType: string): typeof fetch {
+  function oauthFetch(accounts: unknown[]): typeof fetch {
     return (input: RequestInfo | URL) => {
       const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-      if (url.startsWith("https://api.instagram.com/oauth/access_token"))
-        return Promise.resolve(Response.json({ access_token: "short", user_id: 1 }));
-      if (url.startsWith("https://graph.instagram.com/access_token"))
+      if (url.startsWith("https://graph.facebook.com/v27.0/oauth/access_token"))
         return Promise.resolve(Response.json({ access_token: "long", expires_in: 5183944 }));
-      return Promise.resolve(
-        Response.json({ user_id: "1000", username: "me.example", account_type: accountType }),
-      );
+      if (url.startsWith("https://graph.facebook.com/v27.0/me?"))
+        return Promise.resolve(Response.json({ client_business_id: "business-1" }));
+      if (url.startsWith("https://graph.facebook.com/v27.0/me/assigned_instagram_accounts?"))
+        return Promise.resolve(Response.json({ data: accounts }));
+      return Promise.resolve(Response.json({ error: { code: 100 } }, { status: 400 }));
     };
   }
   const options = {
     clientId: "app",
     clientSecret: "secret",
+    configId: "config",
     code: "code",
-    redirectUri: "https://x.example/cb",
   };
 
   it("TC-F23 개인 계정은 연결 정보를 만들지 않고 거절한다", async () => {
-    await expect(exchangeInstagramCode(options, oauthFetch("PERSONAL"))).rejects.toBeInstanceOf(
+    await expect(exchangeInstagramCode(options, oauthFetch([]))).rejects.toBeInstanceOf(
       InstagramUnsupportedAccountError,
     );
   });
 
-  it("TC-S72 프로페셔널 계정은 장기 토큰과 만료 시각을 돌려준다", async () => {
+  it("TC-S72 선택된 프로페셔널 계정과 SUAT 만료 시각을 돌려준다", async () => {
     const now = new Date("2026-12-01T00:00:00.000Z");
-    const connection = await exchangeInstagramCode(options, oauthFetch("MEDIA_CREATOR"), () => now);
+    const connection = await exchangeInstagramCode(
+      options,
+      oauthFetch([{ id: "1000", username: "me.example" }]),
+      () => now,
+    );
     expect(connection).toEqual({
       userId: "1000",
+      businessId: "business-1",
+      configId: "config",
       username: "me.example",
       token: "long",
       expiresAt: new Date(now.getTime() + 5183944 * 1000).toISOString(),

@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(
     buildInstagramAuthorizeUrl({
       clientId: client.clientId,
+      configId: client.configId,
       redirectUri: redirectUri(request),
       state,
     }),

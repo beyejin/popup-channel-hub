@@ -30,6 +30,8 @@ export async function saveInstagramForUser(
         encryptToken(
           JSON.stringify({
             userId: connection.userId,
+            ...(connection.businessId ? { businessId: connection.businessId } : {}),
+            ...(connection.configId ? { configId: connection.configId } : {}),
             token: connection.token,
             ...(connection.username ? { username: connection.username } : {}),
             ...(connection.expiresAt ? { expiresAt: connection.expiresAt } : {}),
@@ -69,6 +71,12 @@ export async function getInstagramForUser(
   return {
     userId: value.userId,
     token: value.token,
+    ...("businessId" in value && typeof value.businessId === "string"
+      ? { businessId: value.businessId }
+      : {}),
+    ...("configId" in value && typeof value.configId === "string"
+      ? { configId: value.configId }
+      : {}),
     ...("username" in value && typeof value.username === "string"
       ? { username: value.username }
       : {}),

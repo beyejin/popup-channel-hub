@@ -17,10 +17,12 @@ export function redirectUri(request: NextRequest): string {
   );
 }
 
-export function instagramClient(): { clientId: string; clientSecret: string } | undefined {
+export function instagramClient():
+  { clientId: string; clientSecret: string; configId: string } | undefined {
   const clientId = process.env.INSTAGRAM_CLIENT_ID;
   const clientSecret = process.env.INSTAGRAM_CLIENT_SECRET;
-  return clientId && clientSecret ? { clientId, clientSecret } : undefined;
+  const configId = process.env.INSTAGRAM_CONFIG_ID;
+  return clientId && clientSecret && configId ? { clientId, clientSecret, configId } : undefined;
 }
 
 /** 연결 화면으로 돌아가 결과를 보여 준다. `unsupported`는 프로페셔널이 아닌 계정이다. 남은 state 쿠키는 지운다. */

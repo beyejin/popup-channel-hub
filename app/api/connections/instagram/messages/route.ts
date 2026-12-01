@@ -18,7 +18,13 @@ export async function POST(request: NextRequest) {
   const connection = await getInstagramForUser(session.user.id);
   if (!connection)
     return Response.json({ error: "Instagram이 연결되지 않았습니다." }, { status: 404 });
-  // 장기 토큰은 60일 뒤 만료된다. 만료됐으면 호출하지 않고 다시 연결하도록 안내한다.
+  // 구형 Instagram Login 토큰은 Unified Login API에서 쓸 수 없으므로 다시 연결하도록 안내한다.
+  if (!connection.businessId || !connection.configId)
+    return Response.json(
+      { error: "Instagram을 다시 연결해 주세요.", reason: "reconnect" },
+      { status: 502 },
+    );
+  // 만료 기간을 설정한 Meta 구성이라면 만료 후 다시 연결하도록 안내한다.
   if (connection.expiresAt && new Date(connection.expiresAt).getTime() <= Date.now())
     return Response.json(
       { error: "Instagram 연결이 만료되었습니다.", reason: "reconnect" },

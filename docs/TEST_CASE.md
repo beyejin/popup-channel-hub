@@ -6,7 +6,7 @@
 ## 문서 해석
 
 - 각 케이스는 검증할 동작을 적는다. `제안`은 미구현 설계다. 일부만 구현되거나 자동 테스트가 일부만 확인하는 경우 검증 범위를 적는다.
-- 상대 목록·대화·검색 API의 구현 범위는 저장된 Gmail(`coverage: ["gmail"]`)이다. `/inbox`는 저장된 Gmail과 불러온 슬랙 데이터로 동작한다. KakaoTalk Mac 손쉬운 사용 읽기는 ADR 0019와 TC-S71의 제안이며 아직 구현되지 않았다. Instagram 공식 API는 서버 경로와 변환이 구현되어 있고 `tests/instagram.test.ts`가 TC-S72·F11·F23의 일부를 가짜 응답으로 확인한다. `/connections`와 `/inbox` 화면 연결을 구현했고 상태 문구는 `tests/inbox-instagram.test.ts`가 확인한다. 실제 프로페셔널 계정 검증(TC-S72 수동)은 남아 있다.
+- 상대 목록·대화·검색 API의 구현 범위는 저장된 Gmail(`coverage: ["gmail"]`)이다. `/inbox`는 저장된 Gmail과 불러온 슬랙 데이터로 동작한다. KakaoTalk Mac 손쉬운 사용 읽기는 ADR 0019와 TC-S71의 제안이며 아직 구현되지 않았다. Instagram Unified Login은 서버 경로와 변환을 구현했고 `tests/instagram.test.ts`가 TC-S72·F11·F23의 일부를 가짜 응답으로 확인한다. `/connections`와 `/inbox` 화면 연결을 구현했고 상태 문구는 `tests/inbox-instagram.test.ts`가 확인한다. 실제 프로페셔널 계정 검증(TC-S72 수동)은 남아 있다.
 - 주제 분류는 1차에서 하지 않는다. 주제 분류 케이스(TC-S10·S11·S17·F07)는 지웠고, 사람별 대화 안의 필터로 넣을 때 다시 쓴다. 요약은 MVP에서 제외한다.
 
 ## 공통 기준
@@ -528,11 +528,11 @@
 - [ ] **Expected response:** 접근성 트리에 노출된 메시지 텍스트와 메타데이터가 채팅과 검색에 표시된다. 보조 프로그램은 KakaoTalk을 클릭·스크롤하거나 메시지를 보내지 않는다. 메시지 본문은 브라우저 메모리에서만 다루며 서버 요청이나 DB에 저장되지 않는다. 새로고침하면 다시 연결해야 한다.
 - [ ] **검증 범위:** 접근성 트리에서 노출되지 않는 필드, 과거 메시지 추가 로딩, 첨부 식별은 별도 검증 전까지 지원한다고 표시하지 않는다. 제품 구현은 Mac 로컬 보조 프로그램 PoC 뒤 확인한다.
 
-### TC-S72 — Instagram 프로페셔널 계정 공식 API 읽기 (수동)
+### TC-S72 — Instagram 프로페셔널 계정 Unified Login 읽기 (수동)
 
 - [ ] **Endpoint:** `/api/connections/instagram/start`, `/callback`, `/messages`
-- [ ] **준비:** Meta 앱의 개발자·테스터 역할로 등록된 Instagram 프로페셔널 시험 계정과 필요한 권한, 메시지가 21개 이상 있는 시험 대화 하나
-- [ ] **행동:** OAuth로 연결한 뒤 시험 대화를 요청한다.
+- [ ] **준비:** Meta 앱의 개발자·테스터 역할로 등록된 Instagram 프로페셔널 시험 계정, `instagram_basic`·`instagram_manage_messages` 권한이 있는 Unified Login 구성, 메시지가 21개 이상 있는 시험 대화 하나
+- [ ] **행동:** Meta 동의 화면에서 Instagram 계정 하나를 선택해 연결한 뒤 시험 대화를 요청한다.
 - [ ] **Expected response:** 계정 이름과 그 대화의 최신 메시지 20개만 표시된다. 21번째보다 오래된 메시지의 본문은 조회하지 않고 이전 페이지도 제공하지 않는다. 검색은 현재 불러온 최신 20개에서만 된다. 메시지 본문은 DB에 저장되지 않는다. 개인 계정은 지원하지 않는다고 안내한다.
 - [ ] **검증 범위:** 앱 검토 전 역할이 없는 계정의 연결과 공개 배포는 이 케이스로 검증하지 않는다.
 

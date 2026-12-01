@@ -101,7 +101,7 @@ export async function loadInstagramMessages(
     return id;
   };
 
-  const list = await api("/me/conversations", { platform: "instagram" });
+  const list = await api(`/${me.userId}/conversations`, { platform: "instagram" });
   const entries = isRecord(list) && Array.isArray(list.data) ? (list.data as unknown[]) : [];
   const ids = entries
     .flatMap((entry) => (isRecord(entry) && typeof entry.id === "string" ? [entry.id] : []))

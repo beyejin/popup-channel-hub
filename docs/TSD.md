@@ -31,16 +31,16 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 
 설정값:
 
-| 이름                                                                       | 용도                                         | 상태                                       |
-| -------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------ |
-| `ANTHROPIC_API_KEY`                                                        | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음 | 사용 중                                    |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                 | Google 로그인·Gmail 연결                     | 사용 중                                    |
-| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`           | 슬랙 연결·이벤트 검증                        | 코드에서 사용, 실제 워크스페이스 검증 필요 |
-| `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET`, `INSTAGRAM_REDIRECT_URI` | Instagram 로그인(프로페셔널 계정) 연결       | 코드에서 사용, 실계정 검증 필요            |
-| `TOKEN_ENCRYPTION_KEY`                                                     | 채널 토큰 암호화 (`lib/db/tokens.ts`)        | 사용 중                                    |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                    | Better Auth 세션 서명과 주소                 | 사용 중                                    |
-| `CRON_SECRET`                                                              | 동기화 크론 호출 확인                        | 사용 중                                    |
-| `DATABASE_URL`                                                             | Supabase PostgreSQL Session pooler 주소      | 사용 중                                    |
+| 이름                                                                                              | 용도                                          | 상태                                       |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------ |
+| `ANTHROPIC_API_KEY`                                                                               | 기존 데모 요약 API 호출. MVP에서는 쓰지 않음  | 사용 중                                    |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                        | Google 로그인·Gmail 연결                      | 사용 중                                    |
+| `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET`                                  | 슬랙 연결·이벤트 검증                         | 코드에서 사용, 실제 워크스페이스 검증 필요 |
+| `INSTAGRAM_CLIENT_ID`, `INSTAGRAM_CLIENT_SECRET`, `INSTAGRAM_CONFIG_ID`, `INSTAGRAM_REDIRECT_URI` | Instagram Unified Login(프로페셔널 계정) 연결 | 코드에서 사용, 실계정 검증 필요            |
+| `TOKEN_ENCRYPTION_KEY`                                                                            | 채널 토큰 암호화 (`lib/db/tokens.ts`)         | 사용 중                                    |
+| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                                           | Better Auth 세션 서명과 주소                  | 사용 중                                    |
+| `CRON_SECRET`                                                                                     | 동기화 크론 호출 확인                         | 사용 중                                    |
+| `DATABASE_URL`                                                                                    | Supabase PostgreSQL Session pooler 주소       | 사용 중                                    |
 
 ## 3. 구성
 
@@ -60,7 +60,7 @@ PRD의 목표 동작과 현재 구현 범위를 함께 기록한다. 팀 확인�
 Gmail API → Supabase PostgreSQL → 상대·대화·검색 조회 API
 Slack Web API → /inbox의 메모리
 KakaoTalk 접근성 트리 → Mac 로컬 보조 프로그램 → 로컬 브라우저 메모리
-Instagram Login API → 서버 프록시 → /inbox의 메모리
+Facebook Login for Business → Instagram Unified Login API → 서버 프록시 → /inbox의 메모리
 /preview → 샘플 데이터로 상대·대화·검색 표시
 ```
 
@@ -70,7 +70,7 @@ Instagram Login API → 서버 프록시 → /inbox의 메모리
 app/                    화면과 API 라우트
 lib/connections/gmail/  Gmail 연결, 가져오기, 공통 메시지 변환
 lib/connections/slack/  슬랙 연결, 가져오기, 이벤트 수신, 공통 메시지 변환
-lib/connections/instagram/ Instagram Login OAuth와 읽기 API
+lib/connections/instagram/ Instagram Unified Login OAuth와 읽기 API
 macOS 로컬 보조 프로그램  KakaoTalk 접근성 트리 읽기 (구현 폴더와 브라우저 연결 방식은 PoC 뒤 결정)
 lib/parsers/kakao.ts    기존 데모의 카카오톡 TXT 파서 (MVP Mac 읽기 경로에는 사용하지 않음)
 lib/messages/           메시지 저장·조회, 원본 ID로 중복 방지
@@ -127,7 +127,7 @@ lib/search/             검색
 
 - 두 채널의 연결 경계는 [ADR 0019](adr/channels/0019-카카오톡-인스타-연결-경로.md)를 따른다. 카카오톡 경로는 제안이며 구현·실제 계정 검증 전에는 연결 화면을 비활성으로 둔다. 인스타그램은 서버 경로와 `/connections`·`/inbox` 화면을 구현했고 실제 계정 검증이 남아 있다. Meta 앱 환경 변수가 없으면 연결 시작은 실패로 돌아온다.
 - **카카오톡:** Mac에서 KakaoTalk을 실행하고 사용자가 직접 대상 대화방을 연다. 손쉬운 사용 권한을 받은 로컬 보조 프로그램이 접근성 트리에 노출된 텍스트와 메타데이터를 읽어 브라우저 메모리로 전달한다. 본문은 서버로 전송하거나 저장하지 않는다. 보조 프로그램은 KakaoTalk을 클릭·스크롤하거나 메시지를 보내지 않는다. 노출 필드, 접근 가능한 과거 범위, 보조 프로그램과 브라우저 사이의 전송 방법은 PoC에서 정한다. 허용된 기존 그룹 대화 한 곳만 TC-S55의 기술 시험 자료로 사용할 수 있다.
-- **인스타그램:** 공식 Instagram Login API를 사용하는 프로페셔널 계정(비즈니스·크리에이터)의 1:1 DM 연결이다. OAuth 토큰은 기존 연결 저장소에 암호화하고, 메시지 본문은 API 응답으로만 전달해 DB에 쓰지 않는다. 대화를 열거나 새로고침할 때 요청마다 최신 20개 메시지 본문을 불러와 화면 메모리에 유지한다. 21번째보다 오래된 메시지 본문은 API로 조회할 수 없어 이전 페이지는 제공하지 않는다. 개인 계정·그룹 DM은 지원하지 않는다.
+- **인스타그램:** Facebook Login for Business 기반 Instagram API with Unified Login으로 프로페셔널 계정(비즈니스·크리에이터) 하나의 1:1 DM을 연결한다. Meta 설정의 `instagram_basic`·`instagram_manage_messages` 권한을 사용한다. 콜백에서 SUAT, 사업체 ID, Instagram 계정 ID와 구성 ID를 확인하고 토큰과 메타데이터를 기존 연결 저장소에 암호화한다. 대화를 열거나 새로고침할 때 Graph API의 Instagram 계정 ID를 명시해 대화별 최신 20개 메시지를 가져온다. 본문은 응답으로만 전달해 DB에 쓰지 않는다. 개인 계정·그룹 DM은 지원하지 않는다.
 - Instagram 개인 계정, 비공식 쿠키 API, 앱·웹 화면 자동 읽기와 배경 동기화는 지원하지 않는다. 개발 모드에서는 Meta 앱에 역할이 있는 프로페셔널 계정만 연결되며, 앱 검토 전에는 그 밖의 사용자 계정 연결을 공개하지 않는다.
 
 ### 4-4. 공통
@@ -173,7 +173,7 @@ lib/search/             검색
 | `POST`   | `/api/connections/slack/messages`                                                | 최근 60일을 슬랙에서 불러와 응답으로만 돌려줌. 본문 `{ resume?, refresh? }`(`refresh`는 신호가 있는 대화 최대 10개를 최근 30분만 다시 조회) |
 | `GET`    | `/api/connections/slack/signals`                                                 | 로그인 사용자의 새 메시지 신호(대화 ID)를 `after` 뒤부터 돌려줌. 본문 없음                                                                  |
 | `POST`   | `/api/connections/slack/events`                                                  | 슬랙 이벤트 수신, 서명 검증, 메시지 이벤트를 신호로 보관                                                                                    |
-| `GET`    | `/api/connections/instagram/start`                                               | Instagram Login OAuth 시작                                                                                                                  |
+| `GET`    | `/api/connections/instagram/start`                                               | Meta Facebook Login for Business OAuth 구성으로 Instagram Unified Login 시작                                                                |
 | `GET`    | `/api/connections/instagram/callback`                                            | 승인된 프로페셔널 계정 연결 토큰 저장                                                                                                       |
 | `GET`    | `/api/connections/instagram`                                                     | 로그인 사용자의 Instagram 연결 상태                                                                                                         |
 | `POST`   | `/api/connections/instagram/messages`                                            | 연결된 프로페셔널 계정의 1:1 DM에서 대화별 최신 20개 본문을 읽어 응답. 더 오래된 본문은 조회하지 않으며 DB에 저장하지 않음                  |
