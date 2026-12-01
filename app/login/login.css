@@ -90,10 +90,6 @@
   font-weight: 700;
   color: #fff;
 }
-.login-copy .login-caption {
-  margin-top: 12px;
-  font-size: 12px;
-}
 .google-button:focus-visible,
 .login-top a:focus-visible,
 .login-footer a:focus-visible {

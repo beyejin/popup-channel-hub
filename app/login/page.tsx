@@ -62,7 +62,6 @@ export default function LoginPage() {
           >
             <span className="google-g">G</span> Google로 계속하기
           </button>
-          <p className="login-caption">로그인 후 필요한 채널을 직접 연결할 수 있어요.</p>
         </section>
         <section className="login-visual" aria-label="통합 대화 예시">
           <div className="visual-window">
