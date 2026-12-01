@@ -53,7 +53,7 @@ const CHANNELS: ChannelInfo[] = [
   {
     channel: "kakao",
     details: [
-      { label: "연결 방식", value: "Mac 보조 프로그램과 브라우저 확장 · 손쉬운 사용 권한" },
+      { label: "연결 방식", value: "Mac 보조 프로그램 · 손쉬운 사용 권한" },
       { label: "보관", value: "메시지 본문을 서버로 보내지 않음" },
     ],
     blockedReason:

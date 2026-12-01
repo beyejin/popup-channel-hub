@@ -230,7 +230,7 @@ describe("TC-F10 KakaoTalk 읽기 실패", () => {
     expect(kakaoFailureText("not_running")).toContain("실행");
     expect(kakaoFailureText("no_permission")).toContain("손쉬운 사용");
     expect(kakaoFailureText("no_chat_window")).toContain("대화방");
-    expect(kakaoFailureText("no_extension")).toContain("확장");
+    expect(kakaoFailureText("no_extension")).toContain("보조 프로그램");
     expect(kakaoFailureText("timeout")).toContain("다시");
   });
 

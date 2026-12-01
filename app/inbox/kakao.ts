@@ -17,55 +17,45 @@ export type KakaoImportState =
   | { status: "done"; roomTitle: string; count: number; skipped: number }
   | { status: "failed"; reason: KakaoFailureReason };
 
-const REQUEST_SOURCE = "popup-channel-hub";
-const RESPONSE_SOURCE = "popup-channel-hub-extension";
-/** 확장이 페이지에 심는 표시. 확장이 설치되어 있으면 페이지 로드 직후 값이 있다 */
-const BRIDGE_ATTRIBUTE = "popupKakaoBridge";
+/** 보조 프로그램(kakao-reader --serve)이 이 Mac의 127.0.0.1에서만 받는 주소. 브라우저 확장은 쓰지 않는다(ADR 0021) */
+const HELPER_URL = "http://127.0.0.1:47831";
+const HELPER_HEADERS = { "X-Popup-Read": "1" };
 const READ_TIMEOUT_MS = 10_000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object";
-}
 
 type ReadOutcome =
   | { ok: true; read: Parameters<typeof convertKakaoRead>[0] }
   | { ok: false; reason: KakaoFailureReason };
 
-/** 확장이 이 페이지에 설치되어 있는지. 읽기를 요청하지 않고 표시만 확인한다 */
-export function isKakaoBridgeInstalled(): boolean {
-  return document.documentElement.dataset[BRIDGE_ATTRIBUTE] === "1";
+async function callHelper(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  return fetch(`${HELPER_URL}${path}`, {
+    ...init,
+    headers: HELPER_HEADERS,
+    cache: "no-store",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
-/** 확장에 읽기를 요청하고 응답을 기다린다. 확장이 없거나 응답이 없으면 사유와 함께 실패한다 */
-export function requestKakaoRead(timeoutMs = READ_TIMEOUT_MS): Promise<ReadOutcome> {
-  if (!isKakaoBridgeInstalled()) {
-    return Promise.resolve({ ok: false, reason: "no_extension" });
+/** 보조 프로그램이 실행 중인지. 읽기를 요청하지 않고 응답 여부만 확인한다 */
+export async function pingKakaoHelper(): Promise<boolean> {
+  try {
+    return (await callHelper("/ping", { method: "GET" }, 2_000)).ok;
+  } catch {
+    return false;
   }
-  const requestId = crypto.randomUUID();
-  return new Promise((resolve) => {
-    const finish = (outcome: ReadOutcome) => {
-      window.clearTimeout(timer);
-      window.removeEventListener("message", onMessage);
-      resolve(outcome);
-    };
-    const onMessage = (event: MessageEvent) => {
-      const data: unknown = event.data;
-      if (event.source !== window || event.origin !== window.location.origin) return;
-      if (!isRecord(data) || data.source !== RESPONSE_SOURCE || data.requestId !== requestId)
-        return;
-      const response = parseKakaoReadResponse(data.response);
-      if (!response) finish({ ok: false, reason: "bad_response" });
-      else finish(response);
-    };
-    const timer = window.setTimeout(() => {
-      finish({ ok: false, reason: "timeout" });
-    }, timeoutMs);
-    window.addEventListener("message", onMessage);
-    window.postMessage(
-      { source: REQUEST_SOURCE, type: "kakao.read", requestId },
-      window.location.origin,
-    );
-  });
+}
+
+/** 보조 프로그램에 읽기를 요청한다. 연결하지 못하거나 응답이 없으면 사유와 함께 실패한다 */
+export async function requestKakaoRead(timeoutMs = READ_TIMEOUT_MS): Promise<ReadOutcome> {
+  let response: Response;
+  try {
+    response = await callHelper("/read", { method: "POST" }, timeoutMs);
+  } catch (error) {
+    const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+    return { ok: false, reason: timedOut ? "timeout" : "no_extension" };
+  }
+  if (!response.ok) return { ok: false, reason: "no_extension" };
+  const parsed = parseKakaoReadResponse(await response.json().catch(() => undefined));
+  return parsed ?? { ok: false, reason: "bad_response" };
 }
 
 /** `read`를 부르면 열려 있는 KakaoTalk 대화방을 한 번 읽어 `onBatch`로 넘긴다. 실패해도 이미 읽은 메시지는 그대로 둔다. */

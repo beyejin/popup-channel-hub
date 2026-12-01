@@ -1,35 +1,39 @@
 #!/bin/sh
-# kakao-reader를 빌드해 Chrome의 Native Messaging 호스트로 등록한다. 사용법: ./install.sh <확장 ID>
-# 확장 ID는 chrome://extensions에서 `extension` 폴더를 "압축해제된 확장 프로그램"으로 불러오면 보인다.
+# kakao-reader를 빌드해 설치하고 로그인할 때마다 자동으로 실행되게 등록한다. 사용법: ./install.sh [허용할 출처 ...]
+# 브라우저 확장은 필요 없다. 보조 프로그램은 127.0.0.1에서만 받고 허용한 출처(기본 localhost:3000)의 요청만 처리한다.
 set -eu
-
-if [ $# -ne 1 ]; then
-  echo "사용법: $0 <확장 ID>" >&2
-  exit 1
-fi
-EXTENSION_ID="$1"
-case "$EXTENSION_ID" in
-  *[!a-p]* | "") echo "확장 ID는 a~p 소문자 32자입니다." >&2; exit 1 ;;
-esac
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 INSTALL_DIR="$HOME/Library/Application Support/PopupChannelHub"
-HOST_DIR="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts"
-HOST_NAME="com.popup_channel_hub.kakao_reader"
+PLIST="$HOME/Library/LaunchAgents/com.popup_channel_hub.kakao_reader.plist"
+LABEL="com.popup_channel_hub.kakao_reader"
+
+ORIGIN_ARGS=""
+for origin in "$@"; do
+  ORIGIN_ARGS="$ORIGIN_ARGS
+    <string>--origin</string><string>$origin</string>"
+done
 
 (cd "$DIR" && swift build -c release)
-mkdir -p "$INSTALL_DIR" "$HOST_DIR"
+mkdir -p "$INSTALL_DIR" "$(dirname "$PLIST")"
 cp "$DIR/.build/release/kakao-reader" "$INSTALL_DIR/kakao-reader"
 
-cat > "$HOST_DIR/$HOST_NAME.json" <<EOF
-{
-  "name": "$HOST_NAME",
-  "description": "팝업 채널 허브 KakaoTalk 읽기",
-  "path": "$INSTALL_DIR/kakao-reader",
-  "type": "stdio",
-  "allowed_origins": ["chrome-extension://$EXTENSION_ID/"]
-}
-EOF
+cat > "$PLIST" <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$LABEL</string>
+  <key>ProgramArguments</key><array>
+    <string>$INSTALL_DIR/kakao-reader</string><string>--serve</string>$ORIGIN_ARGS
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict></plist>
+PLIST_EOF
 
-echo "설치했습니다: $INSTALL_DIR/kakao-reader"
-echo "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 이 파일(또는 Chrome)을 허용해야 읽을 수 있습니다."
+launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$PLIST"
+
+echo "설치하고 실행했습니다: $INSTALL_DIR/kakao-reader"
+echo "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 kakao-reader를 허용해야 읽을 수 있습니다."
+echo "제거: launchctl bootout gui/$(id -u)/$LABEL && rm \"$PLIST\""

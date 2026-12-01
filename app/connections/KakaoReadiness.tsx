@@ -1,7 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { isKakaoBridgeInstalled } from "../inbox/kakao";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { pingKakaoHelper } from "../inbox/kakao";
 import {
   KAKAO_SETUP_STEPS,
   isMacUserAgent,
@@ -20,11 +20,10 @@ const noSubscribe = () => () => undefined;
 
 /** 서버 렌더에서는 undefined, 브라우저에서는 확장·Mac 여부. 읽기를 요청하지 않고 연결 상태도 바꾸지 않는다 */
 function useBrowserReadiness() {
-  const bridgeInstalled = useSyncExternalStore(
-    noSubscribe,
-    isKakaoBridgeInstalled,
-    () => undefined,
-  );
+  const [bridgeInstalled, setBridgeInstalled] = useState<boolean>();
+  useEffect(() => {
+    void pingKakaoHelper().then(setBridgeInstalled);
+  }, []);
   const isMac = useSyncExternalStore(
     noSubscribe,
     () => isMacUserAgent(navigator.userAgent),

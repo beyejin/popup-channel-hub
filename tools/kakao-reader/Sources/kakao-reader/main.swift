@@ -4,6 +4,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import Network
 
 let kakaoBundleId = "com.kakao.KakaoTalkMac"
 /// 친구 목록 등 대화방이 아닌 메인 창의 제목
@@ -188,8 +189,87 @@ func writeResponse(_ object: [String: Any]) {
     FileHandle.standardOutput.write(data)
 }
 
+// MARK: - 로컬 HTTP(--serve): 브라우저 확장 없이 /inbox가 직접 읽기를 요청한다.
+// 127.0.0.1에서만 받고, 허용한 출처(Origin)의 요청만 처리한다. 아무 웹사이트나 대화를 읽어 가지 못하게 하는 장치다.
+
+let servePort: UInt16 = 47831
+let allowedOrigins: Set<String> = {
+    let args = CommandLine.arguments
+    var origins: Set<String> = ["http://localhost:3000", "https://localhost:3000"]
+    var index = 0
+    while index < args.count {
+        if args[index] == "--origin", index + 1 < args.count { origins.insert(args[index + 1]) }
+        index += 1
+    }
+    return origins
+}()
+
+func httpResponse(status: String, origin: String?, body: Data = Data()) -> Data {
+    var head = "HTTP/1.1 \(status)\r\nContent-Length: \(body.count)\r\nConnection: close\r\nCache-Control: no-store\r\n"
+    if let origin = origin, allowedOrigins.contains(origin) {
+        head += "Access-Control-Allow-Origin: \(origin)\r\nVary: Origin\r\n"
+        head += "Access-Control-Allow-Methods: POST, GET, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, X-Popup-Read\r\n"
+        head += "Access-Control-Allow-Private-Network: true\r\n"
+    }
+    if !body.isEmpty { head += "Content-Type: application/json\r\n" }
+    head += "\r\n"
+    var data = Data(head.utf8)
+    data.append(body)
+    return data
+}
+
+func handleHTTP(_ raw: String) -> Data {
+    let lines = raw.components(separatedBy: "\r\n")
+    let parts = (lines.first ?? "").split(separator: " ")
+    guard parts.count >= 2 else { return httpResponse(status: "400 Bad Request", origin: nil) }
+    let method = String(parts[0])
+    let path = String(parts[1])
+    var headers: [String: String] = [:]
+    for line in lines.dropFirst() {
+        guard let colon = line.firstIndex(of: ":") else { continue }
+        headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+    }
+    // 출처가 없거나 허용 목록 밖이면 거절한다.
+    guard let origin = headers["origin"], allowedOrigins.contains(origin) else {
+        return httpResponse(status: "403 Forbidden", origin: nil)
+    }
+    if method == "OPTIONS" { return httpResponse(status: "204 No Content", origin: origin) }
+    // 폼 전송 같은 단순 요청으로는 호출할 수 없게 사용자 지정 헤더를 요구한다.
+    guard headers["x-popup-read"] == "1" else { return httpResponse(status: "403 Forbidden", origin: origin) }
+    if method == "GET", path == "/ping" {
+        let body = (try? JSONSerialization.data(withJSONObject: ["ok": true])) ?? Data()
+        return httpResponse(status: "200 OK", origin: origin, body: body)
+    }
+    if method == "POST", path == "/read" {
+        let body = (try? JSONSerialization.data(withJSONObject: readChat())) ?? Data()
+        return httpResponse(status: "200 OK", origin: origin, body: body)
+    }
+    return httpResponse(status: "404 Not Found", origin: origin)
+}
+
+func serve() {
+    let parameters = NWParameters.tcp
+    parameters.requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: servePort)!)
+    guard let listener = try? NWListener(using: parameters) else {
+        FileHandle.standardError.write(Data("포트 \(servePort)를 열지 못했습니다.\n".utf8))
+        exit(1)
+    }
+    let queue = DispatchQueue(label: "kakao-reader.http")
+    listener.newConnectionHandler = { connection in
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8_192) { data, _, _, _ in
+            let raw = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            connection.send(content: handleHTTP(raw), completion: .contentProcessed { _ in connection.cancel() })
+        }
+    }
+    listener.start(queue: queue)
+    dispatchMain()
+}
+
 if CommandLine.arguments.contains("--structure") {
     dumpStructure()
+} else if CommandLine.arguments.contains("--serve") {
+    serve()
 } else if let request = readRequest(), request["type"] as? String == "read" {
     writeResponse(readChat())
 }

@@ -100,10 +100,10 @@ export function kakaoFailureText(reason: KakaoFailureReason): string {
     case "no_chat_window":
       return "열려 있는 대화방 창을 찾지 못했습니다. KakaoTalk에서 읽을 대화방을 연 뒤 다시 시도해 주세요.";
     case "no_extension":
-      return "브라우저 확장이 연결되지 않았습니다. 확장과 보조 프로그램을 설치했는지 확인해 주세요.";
+      return "보조 프로그램에 연결하지 못했습니다. 보조 프로그램을 설치하고 실행 중인지 확인해 주세요.";
     case "timeout":
       return "KakaoTalk에서 응답이 없습니다. 잠시 뒤 다시 시도해 주세요.";
     case "bad_response":
-      return "보조 프로그램의 응답을 이해하지 못했습니다. 확장과 보조 프로그램을 최신으로 설치했는지 확인해 주세요.";
+      return "보조 프로그램의 응답을 이해하지 못했습니다. 보조 프로그램을 최신으로 설치했는지 확인해 주세요.";
   }
 }

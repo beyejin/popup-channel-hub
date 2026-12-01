@@ -16,15 +16,14 @@ export interface ReadinessInput {
 }
 
 /**
- * tools/kakao-reader/extension/manifest.json의 matches와 같아야 한다.
+ * 보조 프로그램이 기본으로 허용하는 출처. tools/kakao-reader/Sources/kakao-reader/main.swift의 allowedOrigins와 같아야 한다.
  * 운영 도메인은 카카오 서면 확인(#37) 전까지 넣지 않는다(ADR 0021).
  */
 const SUPPORTED_ORIGINS = ["http://localhost:3000", "https://localhost:3000"];
 
 export const KAKAO_SETUP_STEPS = [
-  "chrome://extensions에서 개발자 모드를 켜고 tools/kakao-reader/extension 폴더를 압축해제된 확장 프로그램으로 불러옵니다. 표시되는 확장 ID를 복사합니다.",
-  "tools/kakao-reader에서 ./install.sh <확장 ID>를 실행해 Chrome의 Native Messaging 호스트로 등록합니다.",
-  "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 kakao-reader를 허용합니다. Chrome에도 필요할 수 있으며 확인이 필요합니다. 시험이 끝나면 권한을 철회합니다.",
+  "tools/kakao-reader에서 ./install.sh를 실행합니다. 보조 프로그램을 빌드해 설치하고 로그인할 때마다 자동으로 실행되게 등록합니다. 브라우저 확장은 필요 없습니다.",
+  "시스템 설정 > 개인정보 보호 및 보안 > 손쉬운 사용에서 kakao-reader를 허용합니다. 이 허용은 macOS가 사용자에게만 받을 수 있습니다. 시험이 끝나면 권한을 철회합니다.",
 ];
 
 export function isMacUserAgent(userAgent: string): boolean {
@@ -43,14 +42,14 @@ export function kakaoReadiness({ bridgeInstalled, isMac }: ReadinessInput): Read
   return [
     {
       id: "extension",
-      label: "브라우저 확장",
+      label: "보조 프로그램",
       status: statusOf(bridgeInstalled),
       text:
         bridgeInstalled === undefined
           ? "확인하는 중입니다."
           : bridgeInstalled
             ? "설치되어 있습니다."
-            : "이 페이지에서 확장이 감지되지 않았습니다. 아래 절차로 설치한 뒤 새로고침하세요.",
+            : "보조 프로그램에 연결하지 못했습니다. 아래 절차로 설치하고 실행한 뒤 새로고침하세요.",
     },
     {
       id: "mac",
@@ -68,8 +67,8 @@ export function kakaoReadiness({ bridgeInstalled, isMac }: ReadinessInput): Read
   ];
 }
 
-/** 확장은 localhost:3000(http·https)에서만 동작한다. 다른 출처면 manifest.json에 그 주소를 추가하라고 안내한다 */
+/** 보조 프로그램은 localhost:3000(http·https)만 허용한다. 다른 출처면 --origin으로 그 주소를 추가하라고 안내한다 */
 export function kakaoOriginNote(origin: string): string | undefined {
   if (SUPPORTED_ORIGINS.includes(origin)) return undefined;
-  return `확장은 ${SUPPORTED_ORIGINS.join("·")}에서만 동작합니다. 지금 주소(${origin})에서 쓰려면 extension/manifest.json의 matches에 이 주소를 추가하고 확장을 다시 불러옵니다.`;
+  return `보조 프로그램은 ${SUPPORTED_ORIGINS.join("·")}만 허용합니다. 지금 주소(${origin})에서 쓰려면 보조 프로그램을 --origin ${origin} 옵션으로 실행합니다.`;
 }
