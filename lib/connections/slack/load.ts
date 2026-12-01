@@ -349,7 +349,7 @@ export async function loadSlackMessages(options: LoadOptions): Promise<SlackLoad
 }
 
 /** 한 번에 동시에 부르는 슬랙 조회 수. 속도 제한(429)에 걸리면 이어받기로 처리한다 */
-const FETCH_CONCURRENCY = 4;
+const FETCH_CONCURRENCY = 8;
 
 function countLeadingFetches(tasks: Task[]): number {
   let count = 0;
