@@ -8,7 +8,7 @@ import { SUPABASE_CA } from "./supabase-ca.ts";
 const dir = join(import.meta.dirname, "migrations");
 const client = new pg.Client({
   connectionString: process.env.DATABASE_URL,
-  ssl: { ca: SUPABASE_CA },
+  ssl: process.env.DATABASE_SSL === "off" ? false : { ca: SUPABASE_CA },
 });
 
 await client.connect();
