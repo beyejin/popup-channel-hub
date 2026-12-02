@@ -75,9 +75,11 @@ export interface Message {
 /** 본문이 `limit`자보다 길면 앞부분만 남기고 `bodyTruncated`를 표시한다. 짧은 메시지는 그대로 둔다 */
 export function truncateBodies(messages: Message[], limit: number): Message[] {
   return messages.map((message) =>
-    message.bodyText !== undefined && message.bodyText.length > limit
-      ? { ...message, bodyText: message.bodyText.slice(0, limit), bodyTruncated: true }
-      : message,
+    message.channel === "gmail" && message.bodyText === ""
+      ? { ...message, bodyTruncated: true }
+      : message.bodyText !== undefined && message.bodyText.length > limit
+        ? { ...message, bodyText: message.bodyText.slice(0, limit), bodyTruncated: true }
+        : message,
   );
 }
 

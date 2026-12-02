@@ -35,10 +35,13 @@ function decode(data: string): string {
   return Buffer.from(data, "base64url").toString("utf8");
 }
 
-function bodyText(payload: GmailPart): string | undefined {
+export function bodyText(payload: GmailPart): string | undefined {
   const parts = allParts(payload).filter((p) => !p.filename);
   const plain = parts.find((p) => p.mimeType === "text/plain" && p.body?.data !== undefined);
-  if (plain?.body?.data !== undefined) return decode(plain.body.data);
+  if (plain?.body?.data !== undefined) {
+    const text = decode(plain.body.data);
+    if (text.trim() !== "") return text;
+  }
   const html = parts.find((p) => p.mimeType === "text/html" && p.body?.data !== undefined);
   if (html?.body?.data === undefined) return undefined;
   // 원문 우선이지만 HTML만 있는 메일은 태그를 걷어 글자만 남긴다.

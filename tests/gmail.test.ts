@@ -141,6 +141,20 @@ afterEach(() => {
 });
 
 describe("Gmail 변환", () => {
+  it("TC-S92 빈 일반 텍스트 대신 HTML 본문을 가져온다", () => {
+    const message = gmailMessage({
+      id: "html",
+      sentAt: "2026-12-01T00:00:00Z",
+      from: "a@example.com",
+      to: ME,
+    });
+    message.payload.parts = [
+      { mimeType: "text/plain", body: { data: "" } },
+      { mimeType: "text/html", body: { data: b64("<div>안녕하세요</div><div>답장입니다.</div>") } },
+    ];
+    const result = toImportBatch([message], { connectionId: "c", myAddress: ME });
+    expect(result.messages[0]?.bodyText).toBe("안녕하세요\n답장입니다.");
+  });
   it("보낸 사람·받는 사람·참조, 본문, 첨부 이름과 방향을 바꾼다", () => {
     const batch = toImportBatch([ONE_MONTH, TWO_MONTHS], { connectionId: "c1", myAddress: ME });
     const received = batch.messages.find((m) => m.externalId === "g1");

@@ -40,6 +40,10 @@ describe("TC-S12 첫 화면 본문 줄이기", () => {
     expect(none.bodyText).toBeUndefined();
   });
 
+  it("TC-S92 이미 저장된 빈 Gmail 본문을 대화를 열 때 다시 확인한다", () => {
+    expect(truncateBodies([message("empty", "")], 3)[0]?.bodyTruncated).toBe(true);
+  });
+
   it("로그인 전에는 전체 본문을 받을 수 없다", async () => {
     deps.session.mockResolvedValue(null);
     expect((await POST(request({ ids: [ID] }))).status).toBe(401);

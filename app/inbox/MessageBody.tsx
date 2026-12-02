@@ -42,7 +42,7 @@ export function MessageBody({
   isSlack?: boolean;
   slackNameOf?: (userId: string) => string | undefined;
 }) {
-  if (bodyText === undefined) return <p>(본문 없음)</p>;
+  if (bodyText === undefined || bodyText.trim() === "") return <p>(본문 없음)</p>;
   const { body, quoted } = splitQuotedText(bodyText, { subject });
   // 메일은 구분선과 긴 주소를 정리하고, 긴 본문은 앞부분만 먼저 보여 준다.
   const { head, rest } = showLinks ? splitPreview(tidyEmailText(body)) : { head: body };
