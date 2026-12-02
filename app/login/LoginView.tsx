@@ -37,7 +37,7 @@ const examples: {
   },
 ];
 
-export function LoginView() {
+export function LoginView({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="login-page">
       <header className="login-top">
@@ -53,14 +53,20 @@ export function LoginView() {
         <section className="login-copy">
           <h1>단지, 이곳에 모아봐</h1>
           <p>여러 채널의 대화를 한곳에서</p>
-          <button
-            className="google-button"
-            onClick={() => {
-              void authClient.signIn.social({ provider: "google", callbackURL: "/start" });
-            }}
-          >
-            <span className="google-g">G</span> Google로 계속하기
-          </button>
+          {signedIn ? (
+            <Link className="google-button" href="/start">
+              받은편지함으로 이동
+            </Link>
+          ) : (
+            <button
+              className="google-button"
+              onClick={() => {
+                void authClient.signIn.social({ provider: "google", callbackURL: "/start" });
+              }}
+            >
+              <span className="google-g">G</span> Google로 계속하기
+            </button>
+          )}
         </section>
         <section className="login-visual" aria-label="통합 대화 예시">
           <div className="visual-window">

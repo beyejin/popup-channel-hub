@@ -81,6 +81,7 @@
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
 }
 .google-button:hover {
   background: #51463c;

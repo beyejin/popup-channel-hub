@@ -11,9 +11,7 @@ export default async function LoginPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { home } = await searchParams;
-  if (home === undefined) {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (session) redirect("/start");
-  }
-  return <LoginView />;
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (home === undefined && session) redirect("/start");
+  return <LoginView signedIn={Boolean(session)} />;
 }
