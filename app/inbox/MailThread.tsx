@@ -30,9 +30,7 @@ export function MailThread({
           id={`message-${mail.id}`}
         >
           {!mail.isMine && (
-            <Avatar className="msg-avatar" name={mail.senderLabel} url={avatarOf(mail)}>
-              <ChannelLogo channel="gmail" size={16} className="avatar-badge" />
-            </Avatar>
+            <Avatar className="msg-avatar" name={mail.senderLabel} url={avatarOf(mail)} />
           )}
           <div className="msg-col">
             <div className="message-card">
@@ -42,7 +40,10 @@ export function MailThread({
                 messageId={mail.id}
                 names={mail.attachmentNames}
               />
-              <time className="message-time">Gmail · {messageTimeLabel(mail.sentAt)}</time>
+            </div>
+            <div className="message-origin">
+              <ChannelLogo channel="gmail" size={16} />
+              <time className="message-time">{messageTimeLabel(mail.sentAt)}</time>
             </div>
           </div>
         </article>

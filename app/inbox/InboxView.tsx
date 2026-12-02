@@ -1554,13 +1554,7 @@ export function InboxView({
                           className={`msg-avatar ${message.showTime ? "" : "ghost"}`}
                           name={message.senderLabel}
                           url={avatarOfMessage(message)}
-                        >
-                          <ChannelLogo
-                            channel={message.channel}
-                            size={16}
-                            className="avatar-badge"
-                          />
-                        </Avatar>
+                        />
                       )}
                       <div className="msg-col">
                         <div className="message-card">
@@ -1600,13 +1594,13 @@ export function InboxView({
                               <p>{message.ccNames.join(", ")}</p>
                             </details>
                           )}
-                          {message.showTime && (
-                            <time className="message-time">
-                              {message.isMine ? `${CHANNEL_LABELS[message.channel]} · ` : ""}
-                              {messageTimeLabel(message.sentAt)}
-                            </time>
-                          )}
                         </div>
+                        {message.showTime && (
+                          <div className="message-origin">
+                            <ChannelLogo channel={message.channel} size={16} />
+                            <time className="message-time">{messageTimeLabel(message.sentAt)}</time>
+                          </div>
+                        )}
                       </div>
                     </article>
                   ),

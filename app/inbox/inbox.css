@@ -595,7 +595,7 @@
 .timeline {
   width: 100%;
   max-width: 820px;
-  margin: auto auto 0;
+  margin: 0 auto;
   padding: 8px 24px 24px;
 }
 .date-divider {
@@ -699,6 +699,21 @@
   color: var(--sub);
   font-size: 11px;
   white-space: nowrap;
+}
+.message-origin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 5px 4px 0;
+}
+.message-origin .message-time {
+  margin: 0;
+}
+.message-origin .channel-logo {
+  border-radius: 4px;
+}
+.mine .message-origin {
+  justify-content: flex-end;
 }
 .mine .message-time {
   color: #496879;
@@ -1070,9 +1085,9 @@
 .mail-thread-head {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 8px;
-  margin-bottom: 14px;
+  margin: 0 0 10px 46px;
   color: var(--sub);
 }
 .mail-thread-logo {
@@ -1662,8 +1677,7 @@
   background: #205df3;
   color: #fff;
 }
-.hub-conversation .mine .message-card .message-text,
-.hub-conversation .mine .message-time {
+.hub-conversation .mine .message-card .message-text {
   color: #fff;
 }
 .hub-conversation .message-time {
