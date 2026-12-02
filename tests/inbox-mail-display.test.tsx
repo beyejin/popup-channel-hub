@@ -34,6 +34,17 @@ describe("TC-S62 Gmail 대화 표시", () => {
     expect(html).not.toContain("<summary>");
     expect(html).toMatch(/class="message-card"><div class="mail-thread-head">/);
     expect(html.match(/class="message-origin"/g)).toHaveLength(2);
-    expect(html).toMatch(/<\/div><div class="message-origin">.*?<time class="message-time">/);
+    expect(html).toMatch(/<\/div><div class="message-origin">.*?<time class="message-time"/);
+  });
+
+  it("TC-S93 여러 날짜의 메일에 각각 한국 시간 기준 날짜와 시각을 표시한다", () => {
+    const first = { ...mail("one", true, "문의"), sentAt: "2026-11-20T14:00:00Z" };
+    const reply = { ...mail("two", false, "답장"), sentAt: "2026-11-25T01:00:00Z" };
+    const html = renderToStaticMarkup(
+      <MailThread subject="일정" mails={[first, reply]} avatarOf={() => undefined} />,
+    );
+    expect(html).toContain("2026. 11. 20. 23:00");
+    expect(html).toContain("2026. 11. 25. 10:00");
+    expect(html).toContain('dateTime="2026-11-20T14:00:00Z"');
   });
 });

@@ -1519,10 +1519,14 @@ export function InboxView({
               </div>
             ) : (
               <div className="timeline">
-                {toChatOrder(groupChatTimeline(timelineSource, now)).map((message) =>
+                {toChatOrder(groupChatTimeline(timelineSource, now)).map((message, index, items) =>
                   message.type === "day" ? (
                     <div className="date-divider" key={message.key}>
-                      <span>{message.label}</span>
+                      <span>
+                        {items[index + 1]?.type === "message" && "thread" in items[index + 1]
+                          ? `최근 메일 · ${message.label}`
+                          : message.label}
+                      </span>
                     </div>
                   ) : "thread" in message ? (
                     <MailThread

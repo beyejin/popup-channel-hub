@@ -3,7 +3,7 @@ import { Avatar } from "./Avatar";
 import { ChannelLogo } from "./ChannelLogo";
 import { MessageBody } from "./MessageBody";
 import { AttachmentList } from "./AttachmentList";
-import { messageTimeLabel } from "./time";
+import { fullTimeLabel } from "./time";
 
 /** 같은 Gmail 스레드의 메일을 순서대로 대화 말풍선으로 보여 준다. TC-S62. */
 export function MailThread({
@@ -45,7 +45,9 @@ export function MailThread({
             </div>
             <div className="message-origin">
               <ChannelLogo channel="gmail" size={16} />
-              <time className="message-time">{messageTimeLabel(mail.sentAt)}</time>
+              <time className="message-time" dateTime={mail.sentAt}>
+                {fullTimeLabel(mail.sentAt)}
+              </time>
             </div>
           </div>
         </article>
