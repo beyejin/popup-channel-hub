@@ -51,7 +51,15 @@
   display: grid;
   place-items: center;
   margin-bottom: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
   background: transparent;
+  cursor: pointer;
+}
+.hub-brand:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .hub-brand img {
   width: 44px;
