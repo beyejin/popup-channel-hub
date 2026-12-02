@@ -32,6 +32,7 @@ describe("TC-S62 Gmail 대화 표시", () => {
     expect(html).toContain("현장.png");
     expect(html).toContain("attachment-thumbnail");
     expect(html).not.toContain("<summary>");
+    expect(html).toMatch(/class="message-card"><div class="mail-thread-head">/);
     expect(html.match(/class="message-origin"/g)).toHaveLength(2);
     expect(html).toMatch(/<\/div><div class="message-origin">.*?<time class="message-time">/);
   });

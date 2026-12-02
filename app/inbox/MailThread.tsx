@@ -19,11 +19,7 @@ export function MailThread({
 }) {
   return (
     <section className="mail-thread" aria-label="메일 스레드">
-      <header className={`mail-thread-head ${mails[0]?.isMine ? "sent" : ""}`}>
-        <ChannelLogo channel="gmail" size={18} className="mail-thread-logo" />
-        <h3>{subject ?? "(제목 없음)"}</h3>
-      </header>
-      {mails.map((mail) => (
+      {mails.map((mail, index) => (
         <article
           className={`timeline-message ${mail.isMine ? "mine" : ""} ${mail.id === highlightId ? "highlighted" : ""}`}
           key={mail.id}
@@ -34,6 +30,12 @@ export function MailThread({
           )}
           <div className="msg-col">
             <div className="message-card">
+              {index === 0 && (
+                <div className="mail-thread-head">
+                  <ChannelLogo channel="gmail" size={18} className="mail-thread-logo" />
+                  <h3>{subject ?? "(제목 없음)"}</h3>
+                </div>
+              )}
               <MessageBody bodyText={mail.bodyText} subject={mail.subject} showLinks />
               <AttachmentList
                 channel={mail.channel}

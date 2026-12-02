@@ -1084,27 +1084,21 @@
 }
 .mail-thread-head {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
-  justify-content: flex-start;
   gap: 8px;
-  margin: 0 0 10px 46px;
-  color: var(--sub);
+  margin-bottom: 8px;
+  color: inherit;
 }
 .mail-thread-logo {
   flex: none;
   border-radius: 5px;
 }
-.mail-thread-head.sent {
-  justify-content: flex-end;
-  margin: 0 4px 10px 0;
-}
 .mail-thread-head h3 {
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .mail-thread .timeline-message {
   margin-bottom: 12px;
