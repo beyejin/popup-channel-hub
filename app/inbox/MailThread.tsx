@@ -19,7 +19,7 @@ export function MailThread({
 }) {
   return (
     <section className="mail-thread" aria-label="메일 스레드">
-      <header className="mail-thread-head">
+      <header className={`mail-thread-head ${mails[0]?.isMine ? "sent" : ""}`}>
         <ChannelLogo channel="gmail" size={18} className="mail-thread-logo" />
         <h3>{subject ?? "(제목 없음)"}</h3>
       </header>

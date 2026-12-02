@@ -1094,6 +1094,10 @@
   flex: none;
   border-radius: 5px;
 }
+.mail-thread-head.sent {
+  justify-content: flex-end;
+  margin: 0 4px 10px 0;
+}
 .mail-thread-head h3 {
   min-width: 0;
   margin: 0;
