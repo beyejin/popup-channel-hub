@@ -442,18 +442,6 @@ export function InboxView({
     setSelected(first && { kind: first.kind, id: first.id });
   }
 
-  // 단지 아이콘: 받은편지함을 처음 열었을 때처럼 전체 채널·첫 대화로 되돌린다(TC-S91).
-  function goHome() {
-    selectChannel(ALL_CHANNELS);
-    const first = items.at(0);
-    setSelected(first && { kind: first.kind, id: first.id });
-    setSearchOpen(false);
-    setInfoOpen(false);
-    setFolderEditor(false);
-    setPersonSearch("");
-    setShowAllPeople(false);
-  }
-
   function selectChannel(channel: string) {
     setMergeChoice(undefined);
     setFolderId(undefined);
@@ -622,15 +610,14 @@ export function InboxView({
   return (
     <main className={`hub-shell ${theme === "light" ? "theme-light" : ""}`}>
       <aside className="hub-nav" aria-label="주 메뉴">
-        <button
-          type="button"
+        <Link
+          href="/login?home"
           className="hub-brand"
-          title="처음 화면으로"
-          aria-label="단지 처음 화면으로"
-          onClick={goHome}
+          title="단지 첫 화면"
+          aria-label="단지 첫 화면"
         >
           <DanjiIcon kind="brand" size={44} />
-        </button>
+        </Link>
         <button
           className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
           title={`전체 채널 (${String(items.length)})`}
