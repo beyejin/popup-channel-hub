@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ChannelLogo } from "../inbox/ChannelLogo";
 import "./connections.css";
 import { authClient } from "@/lib/auth/client";
 import { CHANNEL_LABELS } from "@/lib/conversations";
@@ -496,7 +496,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
                   }}
                 >
                   <span className={`connect-channel-icon ${channel}`} aria-hidden="true">
-                    <Image src={`/channel-icons/${channel}.jpg`} alt="" width={64} height={64} />
+                    <ChannelLogo channel={channel} size={64} />
                   </span>
                   <span className="choice-text">
                     <strong>{CHANNEL_LABELS[channel]}</strong>
@@ -551,7 +551,7 @@ export function ConnectionView({ preview = false }: { preview?: boolean }) {
             </div>
             <div className="sheet-content">
               <span className={"sheet-icon " + active.channel}>
-                <Image src={`/channel-icons/${active.channel}.jpg`} alt="" width={72} height={72} />
+                <ChannelLogo channel={active.channel} size={72} />
               </span>
               <h2 id="channel-dialog-title">{CHANNEL_LABELS[active.channel]} 연동</h2>
               {activeState === "connected" ? (

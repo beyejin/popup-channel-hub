@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useHotkeys } from "@astryxdesign/core/hooks";
 import Link from "next/link";
-import Image from "next/image";
-import danjiMark from "./danji-mark.png";
+import { DanjiIcon } from "./DanjiIcon";
 import "./inbox.css";
 import type {
   ChatMessage as ChatMessageData,
@@ -612,7 +611,7 @@ export function InboxView({
     <main className={`hub-shell ${theme === "light" ? "theme-light" : ""}`}>
       <aside className="hub-nav" aria-label="주 메뉴">
         <div className="hub-brand" title="단지">
-          <Image src={danjiMark} alt="단지" width={44} height={44} />
+          <DanjiIcon kind="brand" size={44} label="단지" />
         </div>
         <button
           className={`nav-item ${channelFilter === ALL_CHANNELS ? "channel-selected" : ""}`}
@@ -623,22 +622,7 @@ export function InboxView({
             selectChannel(ALL_CHANNELS);
           }}
         >
-          <span className="all-channel">
-            <svg
-              viewBox="0 0 24 24"
-              width="24"
-              height="24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 12 6.5 5h11L20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-6Z" />
-              <path d="M4 12h5l1.5 2h3L15 12h5" />
-            </svg>
-          </span>
+          <DanjiIcon kind="inbox" size={40} className="all-channel" />
         </button>
         <div className="rail-divider" aria-hidden="true" />
         {DISPLAY_CHANNELS.map((channel) => {

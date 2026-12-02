@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
-import danjiMark from "../inbox/danji-mark.png";
+import { DanjiIcon } from "../inbox/DanjiIcon";
 import { authClient } from "@/lib/auth/client";
 import type { SourceChannel } from "@/lib/messages";
 import { ChannelLogo } from "../inbox/ChannelLogo";
@@ -43,7 +42,7 @@ export default function LoginPage() {
     <main className="login-page">
       <header className="login-top">
         <div className="login-brand">
-          <Image src={danjiMark} alt="" width={36} height={36} />
+          <DanjiIcon kind="brand" size={36} />
           <strong>단지</strong>
         </div>
         <Link href="/preview">
@@ -66,7 +65,7 @@ export default function LoginPage() {
         <section className="login-visual" aria-label="통합 대화 예시">
           <div className="visual-window">
             <div className="visual-topbar">
-              <Image src={danjiMark} alt="" width={26} height={26} />
+              <DanjiIcon kind="brand" size={26} />
               <strong>단지</strong>
               <span>대화 예시</span>
             </div>

@@ -94,7 +94,7 @@
   border-radius: 17px;
   overflow: hidden;
 }
-.connect-channel-icon img {
+.connect-channel-icon svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -191,7 +191,7 @@
   border-radius: 18px;
   overflow: hidden;
 }
-.sheet-icon img {
+.sheet-icon svg {
   display: block;
   width: 100%;
   height: 100%;

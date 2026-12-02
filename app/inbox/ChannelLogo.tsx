@@ -1,7 +1,7 @@
-import Image from "next/image";
+import { DanjiIcon } from "./DanjiIcon";
 import type { SourceChannel } from "@/lib/messages";
 
-// 채널의 실제 앱 로고. 이미지는 public/channel-icons에 있다.
+// 모든 화면에서 단지 모양의 채널 아이콘을 함께 쓴다.
 export function ChannelLogo({
   channel,
   size,
@@ -11,13 +11,5 @@ export function ChannelLogo({
   size: number;
   className?: string;
 }) {
-  return (
-    <Image
-      className={className}
-      src={`/channel-icons/${channel}.jpg`}
-      alt=""
-      width={size}
-      height={size}
-    />
-  );
+  return <DanjiIcon className={className} kind={channel} size={size} />;
 }
